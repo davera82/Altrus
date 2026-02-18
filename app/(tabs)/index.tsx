@@ -1,29 +1,423 @@
-// template
-import { StyleSheet, Text, View } from "react-native";
+import React, { useState, useMemo } from "react";
+import {
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  FlatList,
+  Pressable,
+  ScrollView,
+  Platform,
+  useColorScheme,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons, Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
+import Colors from "@/constants/colors";
+import {
+  fondosData,
+  getTopPerformers,
+  filterFondos,
+  getRiskColor,
+  AGFS,
+  CATEGORIAS,
+  type FondoMutuo,
+} from "@/lib/fondos-data";
 
-export default function TabOneScreen() {
+function FondoCard({ fondo, isDark }: { fondo: FondoMutuo; isDark: boolean }) {
+  const colors = isDark ? Colors.dark : Colors.light;
+  const isPositive = fondo.rentabilidad30d >= 0;
+
+  const handlePress = () => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push({ pathname: "/fondo/[id]", params: { id: fondo.id } });
+  };
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Your Replit app will be here</Text>
-      <Text style={styles.text}>Please wait until we finish building it</Text>
+    <Pressable
+      onPress={handlePress}
+      style={({ pressed }) => [
+        styles.fondoCard,
+        {
+          backgroundColor: colors.card,
+          borderColor: colors.cardBorder,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+          opacity: pressed ? 0.9 : 1,
+        },
+      ]}
+    >
+      <View style={styles.fondoCardTop}>
+        <View style={styles.fondoCardInfo}>
+          <Text
+            style={[styles.fondoNombre, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}
+            numberOfLines={1}
+          >
+            {fondo.nombre}
+          </Text>
+          <Text style={[styles.fondoAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+            {fondo.agf}
+          </Text>
+        </View>
+        <View style={styles.fondoCardRight}>
+          <Text
+            style={[
+              styles.fondoRentabilidad,
+              {
+                color: isPositive ? colors.positive : colors.negative,
+                fontFamily: "Inter_700Bold",
+              },
+            ]}
+          >
+            {isPositive ? "+" : ""}
+            {fondo.rentabilidad30d.toFixed(2)}%
+          </Text>
+          <Text style={[styles.fondoPeriodo, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+            30 dias
+          </Text>
+        </View>
+      </View>
+      <View style={styles.fondoCardBottom}>
+        <View style={styles.fondoTag}>
+          <Text style={[styles.fondoTagText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+            {fondo.categoria}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.riskBadge,
+            { backgroundColor: getRiskColor(fondo.riesgo, isDark) + "20" },
+          ]}
+        >
+          <Text
+            style={[
+              styles.riskText,
+              {
+                color: getRiskColor(fondo.riesgo, isDark),
+                fontFamily: "Inter_500Medium",
+              },
+            ]}
+          >
+            {fondo.riesgo}
+          </Text>
+        </View>
+        <Text style={[styles.tacText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+          TAC {fondo.tac}%
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function TopPerformerCard({
+  fondo,
+  rank,
+  isDark,
+}: {
+  fondo: FondoMutuo;
+  rank: number;
+  isDark: boolean;
+}) {
+  const colors = isDark ? Colors.dark : Colors.light;
+
+  const handlePress = () => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push({ pathname: "/fondo/[id]", params: { id: fondo.id } });
+  };
+
+  return (
+    <Pressable
+      onPress={handlePress}
+      style={({ pressed }) => [
+        styles.topCard,
+        {
+          opacity: pressed ? 0.85 : 1,
+          transform: [{ scale: pressed ? 0.97 : 1 }],
+        },
+      ]}
+    >
+      <LinearGradient
+        colors={
+          isDark
+            ? ["#0F2A1D", "#0A1628"]
+            : ["#ECFDF5", "#F0FDF4"]
+        }
+        style={[styles.topCardGradient, { borderColor: isDark ? "#1A3D2E" : "#A7F3D0" }]}
+      >
+        <View style={styles.topRankContainer}>
+          <Text style={[styles.topRank, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>
+            #{rank}
+          </Text>
+        </View>
+        <Text
+          style={[styles.topNombre, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}
+          numberOfLines={2}
+        >
+          {fondo.nombre}
+        </Text>
+        <Text style={[styles.topAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+          {fondo.agf}
+        </Text>
+        <Text style={[styles.topRent, { color: colors.positive, fontFamily: "Inter_700Bold" }]}>
+          +{fondo.rentabilidad30d.toFixed(2)}%
+        </Text>
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
+export default function DashboardScreen() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const colors = isDark ? Colors.dark : Colors.light;
+  const insets = useSafeAreaInsets();
+  const [search, setSearch] = useState("");
+  const [selectedAgf, setSelectedAgf] = useState("Todos");
+  const [selectedCategoria, setSelectedCategoria] = useState("Todas");
+
+  const topPerformers = useMemo(() => getTopPerformers(5), []);
+  const filteredFondos = useMemo(
+    () => filterFondos(selectedAgf, selectedCategoria, search),
+    [selectedAgf, selectedCategoria, search]
+  );
+
+  const webTopPadding = Platform.OS === "web" ? 67 : 0;
+
+  const renderHeader = () => (
+    <View>
+      <LinearGradient
+        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+        style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+      >
+        <View style={styles.headerContent}>
+          <View>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>
+              Clarity Fondos
+            </Text>
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+              Fondos Mutuos Chile 2026
+            </Text>
+          </View>
+          <View style={styles.headerIcon}>
+            <Ionicons name="trending-up" size={28} color={Colors.emeraldLight} />
+          </View>
+        </View>
+
+        <View style={[styles.searchBar, { backgroundColor: isDark ? Colors.navyLight : "rgba(255,255,255,0.12)" }]}>
+          <Feather name="search" size={18} color="#94A3B8" />
+          <TextInput
+            style={[styles.searchInput, { color: "#F1F5F9", fontFamily: "Inter_400Regular" }]}
+            placeholder="Buscar fondo o AGF..."
+            placeholderTextColor="#64748B"
+            value={search}
+            onChangeText={setSearch}
+          />
+          {search.length > 0 && (
+            <Pressable onPress={() => setSearch("")}>
+              <Feather name="x" size={18} color="#64748B" />
+            </Pressable>
+          )}
+        </View>
+      </LinearGradient>
+
+      <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          {AGFS.map((agf) => (
+            <Pressable
+              key={agf}
+              onPress={() => {
+                if (Platform.OS !== "web") Haptics.selectionAsync();
+                setSelectedAgf(agf);
+              }}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: selectedAgf === agf ? colors.chipBgActive : colors.chipBg,
+                  borderColor: selectedAgf === agf ? Colors.emerald : colors.cardBorder,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color: selectedAgf === agf ? colors.chipTextActive : colors.chipText,
+                    fontFamily: selectedAgf === agf ? "Inter_600SemiBold" : "Inter_500Medium",
+                  },
+                ]}
+              >
+                {agf}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          {CATEGORIAS.map((cat) => (
+            <Pressable
+              key={cat}
+              onPress={() => {
+                if (Platform.OS !== "web") Haptics.selectionAsync();
+                setSelectedCategoria(cat);
+              }}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: selectedCategoria === cat ? colors.chipBgActive : colors.chipBg,
+                  borderColor: selectedCategoria === cat ? Colors.emerald : colors.cardBorder,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color: selectedCategoria === cat ? colors.chipTextActive : colors.chipText,
+                    fontFamily: selectedCategoria === cat ? "Inter_600SemiBold" : "Inter_500Medium",
+                  },
+                ]}
+              >
+                {cat}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </View>
+
+      {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && (
+        <View style={[styles.topSection, { backgroundColor: colors.background }]}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="trophy" size={20} color={Colors.emerald} />
+            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+              Top Performers del Mes
+            </Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topRow}>
+            {topPerformers.map((fondo, i) => (
+              <TopPerformerCard key={fondo.id} fondo={fondo} rank={i + 1} isDark={isDark} />
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      <View style={[styles.listHeader, { backgroundColor: colors.background }]}>
+        <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+          {search || selectedAgf !== "Todos" || selectedCategoria !== "Todas"
+            ? `${filteredFondos.length} fondos encontrados`
+            : "Todos los Fondos"}
+        </Text>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <FlatList
+        data={filteredFondos}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => <FondoCard fondo={item} isDark={isDark} />}
+        ListHeaderComponent={renderHeader}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
+        showsVerticalScrollIndicator={false}
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <Feather name="search" size={48} color={colors.textTertiary} />
+            <Text style={[styles.emptyText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+              No se encontraron fondos
+            </Text>
+            <Text style={[styles.emptySubtext, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+              Intenta con otro filtro o busqueda
+            </Text>
+          </View>
+        }
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  container: { flex: 1 },
+  header: { paddingBottom: 20, paddingHorizontal: 20 },
+  headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
+  headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
+  headerSubtitle: { fontSize: 14, color: "#94A3B8", marginTop: 2 },
+  headerIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  searchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    height: 44,
+    borderRadius: 12,
+    gap: 10,
+  },
+  searchInput: { flex: 1, fontSize: 15, height: 44 },
+  filtersSection: { paddingTop: 12, gap: 8 },
+  filterRow: { paddingHorizontal: 16, gap: 8 },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  chipText: { fontSize: 13 },
+  topSection: { paddingTop: 20 },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: "bold",
-  },
-  text: {
-    fontSize: 16,
-    textAlign: "center",
     paddingHorizontal: 20,
+    marginBottom: 12,
   },
+  sectionTitle: { fontSize: 18 },
+  topRow: { paddingHorizontal: 16, gap: 12, paddingBottom: 4 },
+  topCard: { width: 155 },
+  topCardGradient: {
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    minHeight: 140,
+    justifyContent: "space-between",
+  },
+  topRankContainer: { marginBottom: 8 },
+  topRank: { fontSize: 14 },
+  topNombre: { fontSize: 14, lineHeight: 18, marginBottom: 2 },
+  topAgf: { fontSize: 12, marginBottom: 8 },
+  topRent: { fontSize: 20 },
+  listHeader: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 8 },
+  listContent: {},
+  fondoCard: {
+    marginHorizontal: 16,
+    marginBottom: 10,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+  },
+  fondoCardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 },
+  fondoCardInfo: { flex: 1, marginRight: 12 },
+  fondoNombre: { fontSize: 15, marginBottom: 2 },
+  fondoAgf: { fontSize: 13 },
+  fondoCardRight: { alignItems: "flex-end" },
+  fondoRentabilidad: { fontSize: 18 },
+  fondoPeriodo: { fontSize: 11, marginTop: 2 },
+  fondoCardBottom: { flexDirection: "row", alignItems: "center", gap: 8 },
+  fondoTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    backgroundColor: "rgba(59, 130, 246, 0.1)",
+  },
+  fondoTagText: { fontSize: 11 },
+  riskBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  riskText: { fontSize: 11 },
+  tacText: { fontSize: 11, marginLeft: "auto" as const },
+  emptyState: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },
+  emptyText: { fontSize: 16 },
+  emptySubtext: { fontSize: 14 },
 });

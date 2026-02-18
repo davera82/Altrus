@@ -1,0 +1,429 @@
+import React, { useState, useMemo } from "react";
+import {
+  StyleSheet,
+  Text,
+  View,
+  ScrollView,
+  Pressable,
+  Platform,
+  useColorScheme,
+  Modal,
+  FlatList,
+  TextInput,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons, Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
+import Colors from "@/constants/colors";
+import { fondosData, getRiskColor, type FondoMutuo } from "@/lib/fondos-data";
+
+function CompareRow({
+  label,
+  values,
+  isDark,
+  isHighlight,
+  formatter,
+}: {
+  label: string;
+  values: (string | number)[];
+  isDark: boolean;
+  isHighlight?: boolean;
+  formatter?: (v: string | number) => { text: string; color?: string };
+}) {
+  const colors = isDark ? Colors.dark : Colors.light;
+
+  return (
+    <View
+      style={[
+        styles.compareRow,
+        {
+          backgroundColor: isHighlight
+            ? isDark
+              ? "rgba(16, 185, 129, 0.06)"
+              : "rgba(16, 185, 129, 0.04)"
+            : "transparent",
+          borderBottomColor: colors.separator,
+        },
+      ]}
+    >
+      <View style={styles.compareLabel}>
+        <Text style={[styles.compareLabelText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+          {label}
+        </Text>
+      </View>
+      {values.map((val, i) => {
+        const formatted = formatter ? formatter(val) : { text: String(val) };
+        return (
+          <View key={i} style={styles.compareValue}>
+            <Text
+              style={[
+                styles.compareValueText,
+                {
+                  color: formatted.color || colors.text,
+                  fontFamily: "Inter_600SemiBold",
+                },
+              ]}
+              numberOfLines={2}
+            >
+              {formatted.text}
+            </Text>
+          </View>
+        );
+      })}
+      {values.length < 3 &&
+        Array.from({ length: 3 - values.length }).map((_, i) => (
+          <View key={`empty-${i}`} style={styles.compareValue}>
+            <Text style={[styles.compareValueText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+              --
+            </Text>
+          </View>
+        ))}
+    </View>
+  );
+}
+
+export default function ComparadorScreen() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const colors = isDark ? Colors.dark : Colors.light;
+  const insets = useSafeAreaInsets();
+  const [selected, setSelected] = useState<FondoMutuo[]>([]);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [modalSearch, setModalSearch] = useState("");
+  const webTopPadding = Platform.OS === "web" ? 67 : 0;
+
+  const availableFondos = useMemo(
+    () =>
+      fondosData.filter(
+        (f) =>
+          !selected.find((s) => s.id === f.id) &&
+          (!modalSearch ||
+            f.nombre.toLowerCase().includes(modalSearch.toLowerCase()) ||
+            f.agf.toLowerCase().includes(modalSearch.toLowerCase()))
+      ),
+    [selected, modalSearch]
+  );
+
+  const addFondo = (fondo: FondoMutuo) => {
+    if (selected.length < 3) {
+      if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setSelected([...selected, fondo]);
+      setModalVisible(false);
+      setModalSearch("");
+    }
+  };
+
+  const removeFondo = (id: string) => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelected(selected.filter((f) => f.id !== id));
+  };
+
+  const rentFormatter = (v: string | number) => {
+    const num = Number(v);
+    return {
+      text: `${num >= 0 ? "+" : ""}${num.toFixed(2)}%`,
+      color: num >= 0 ? colors.positive : colors.negative,
+    };
+  };
+
+  const volFormatter = (v: string | number) => ({
+    text: `${Number(v).toFixed(1)}%`,
+    color: Number(v) > 15 ? colors.negative : Number(v) > 8 ? colors.warning : colors.positive,
+  });
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <LinearGradient
+        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+        style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+      >
+        <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Comparador</Text>
+        <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+          Selecciona hasta 3 fondos
+        </Text>
+      </LinearGradient>
+
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.selectionArea}>
+          {[0, 1, 2].map((idx) => {
+            const fondo = selected[idx];
+            return (
+              <Pressable
+                key={idx}
+                onPress={() => {
+                  if (fondo) {
+                    removeFondo(fondo.id);
+                  } else if (selected.length < 3) {
+                    setModalVisible(true);
+                  }
+                }}
+                style={[
+                  styles.slotCard,
+                  {
+                    backgroundColor: fondo ? colors.card : isDark ? Colors.navyLight : "#F1F5F9",
+                    borderColor: fondo ? Colors.emerald : colors.cardBorder,
+                    borderStyle: fondo ? "solid" as const : "dashed" as const,
+                  },
+                ]}
+              >
+                {fondo ? (
+                  <>
+                    <View style={styles.slotHeader}>
+                      <Text
+                        style={[styles.slotNombre, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}
+                        numberOfLines={1}
+                      >
+                        {fondo.nombre}
+                      </Text>
+                      <Pressable onPress={() => removeFondo(fondo.id)} hitSlop={8}>
+                        <Feather name="x-circle" size={18} color={colors.textTertiary} />
+                      </Pressable>
+                    </View>
+                    <Text style={[styles.slotAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+                      {fondo.agf}
+                    </Text>
+                  </>
+                ) : (
+                  <View style={styles.slotEmpty}>
+                    <Ionicons name="add-circle-outline" size={28} color={colors.textTertiary} />
+                    <Text style={[styles.slotEmptyText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+                      Agregar fondo
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {selected.length >= 2 && (
+          <View style={[styles.tableContainer, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+            <View style={styles.tableHeader}>
+              <View style={styles.compareLabel}>
+                <Text style={[styles.tableHeaderText, { color: colors.textTertiary, fontFamily: "Inter_600SemiBold" }]}>
+                  Metrica
+                </Text>
+              </View>
+              {selected.map((f) => (
+                <View key={f.id} style={styles.compareValue}>
+                  <Text
+                    style={[styles.tableHeaderText, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}
+                    numberOfLines={1}
+                  >
+                    {f.nombre.length > 12 ? f.nombre.slice(0, 12) + "..." : f.nombre}
+                  </Text>
+                </View>
+              ))}
+              {selected.length < 3 &&
+                Array.from({ length: 3 - selected.length }).map((_, i) => (
+                  <View key={`empty-h-${i}`} style={styles.compareValue} />
+                ))}
+            </View>
+
+            <CompareRow label="AGF" values={selected.map((f) => f.agf)} isDark={isDark} />
+            <CompareRow label="Categoria" values={selected.map((f) => f.categoria)} isDark={isDark} />
+            <CompareRow label="TAC" values={selected.map((f) => `${f.tac}%`)} isDark={isDark} />
+            <CompareRow
+              label="Riesgo"
+              values={selected.map((f) => f.riesgo)}
+              isDark={isDark}
+              formatter={(v) => ({
+                text: String(v),
+                color: getRiskColor(String(v), isDark),
+              })}
+            />
+            <CompareRow
+              label="Rent. 30d"
+              values={selected.map((f) => f.rentabilidad30d)}
+              isDark={isDark}
+              isHighlight
+              formatter={rentFormatter}
+            />
+            <CompareRow
+              label="Rent. 1 Ano"
+              values={selected.map((f) => f.rentabilidad1y)}
+              isDark={isDark}
+              isHighlight
+              formatter={rentFormatter}
+            />
+            <CompareRow
+              label="Rent. YTD"
+              values={selected.map((f) => f.rentabilidadYTD)}
+              isDark={isDark}
+              formatter={rentFormatter}
+            />
+            <CompareRow
+              label="Volatilidad"
+              values={selected.map((f) => f.volatilidadAnual)}
+              isDark={isDark}
+              formatter={volFormatter}
+            />
+            <CompareRow label="Moneda" values={selected.map((f) => f.moneda)} isDark={isDark} />
+            <CompareRow label="Foco" values={selected.map((f) => f.focoInversion)} isDark={isDark} />
+          </View>
+        )}
+
+        {selected.length < 2 && (
+          <View style={styles.instructionArea}>
+            <Ionicons name="git-compare" size={48} color={colors.textTertiary} />
+            <Text style={[styles.instructionText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+              Selecciona al menos 2 fondos para comparar
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+
+      <Modal visible={modalVisible} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.backgroundSecondary }]}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+                Seleccionar Fondo
+              </Text>
+              <Pressable onPress={() => { setModalVisible(false); setModalSearch(""); }}>
+                <Feather name="x" size={24} color={colors.text} />
+              </Pressable>
+            </View>
+            <View
+              style={[
+                styles.modalSearch,
+                { backgroundColor: colors.searchBg, borderColor: colors.searchBorder },
+              ]}
+            >
+              <Feather name="search" size={16} color={colors.textTertiary} />
+              <TextInput
+                style={[styles.modalSearchInput, { color: colors.text, fontFamily: "Inter_400Regular" }]}
+                placeholder="Buscar..."
+                placeholderTextColor={colors.textTertiary}
+                value={modalSearch}
+                onChangeText={setModalSearch}
+              />
+            </View>
+            <FlatList
+              data={availableFondos}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <Pressable
+                  onPress={() => addFondo(item)}
+                  style={({ pressed }) => [
+                    styles.modalItem,
+                    {
+                      backgroundColor: pressed ? colors.chipBg : "transparent",
+                      borderBottomColor: colors.separator,
+                    },
+                  ]}
+                >
+                  <View>
+                    <Text style={[styles.modalItemName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+                      {item.nombre}
+                    </Text>
+                    <Text style={[styles.modalItemAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+                      {item.agf} - {item.categoria}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.modalItemRent,
+                      {
+                        color: item.rentabilidad30d >= 0 ? colors.positive : colors.negative,
+                        fontFamily: "Inter_700Bold",
+                      },
+                    ]}
+                  >
+                    {item.rentabilidad30d >= 0 ? "+" : ""}
+                    {item.rentabilidad30d.toFixed(2)}%
+                  </Text>
+                </Pressable>
+              )}
+              showsVerticalScrollIndicator={false}
+            />
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: { paddingHorizontal: 20, paddingBottom: 20 },
+  headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
+  headerSubtitle: { fontSize: 14, color: "#94A3B8", marginTop: 4 },
+  scrollContent: { paddingTop: 16 },
+  selectionArea: { flexDirection: "row", paddingHorizontal: 16, gap: 10, marginBottom: 20 },
+  slotCard: {
+    flex: 1,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    padding: 12,
+    minHeight: 80,
+    justifyContent: "center",
+  },
+  slotHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  slotNombre: { fontSize: 13, flex: 1, marginRight: 4 },
+  slotAgf: { fontSize: 11, marginTop: 4 },
+  slotEmpty: { alignItems: "center", gap: 6 },
+  slotEmptyText: { fontSize: 12, textAlign: "center" as const },
+  tableContainer: { marginHorizontal: 16, borderRadius: 16, borderWidth: 1, overflow: "hidden" },
+  tableHeader: {
+    flexDirection: "row",
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(0,0,0,0.1)",
+  },
+  tableHeaderText: { fontSize: 11, textAlign: "center" as const },
+  compareRow: { flexDirection: "row", paddingVertical: 12, paddingHorizontal: 12, borderBottomWidth: 1 },
+  compareLabel: { width: 80, justifyContent: "center" },
+  compareLabelText: { fontSize: 12 },
+  compareValue: { flex: 1, justifyContent: "center", alignItems: "center" },
+  compareValueText: { fontSize: 12, textAlign: "center" as const },
+  instructionArea: { alignItems: "center", paddingTop: 60, gap: 16 },
+  instructionText: { fontSize: 15, textAlign: "center" as const, paddingHorizontal: 40 },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
+  modalContent: { height: "75%", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 8 },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#94A3B8",
+    alignSelf: "center",
+    marginBottom: 8,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  modalTitle: { fontSize: 20 },
+  modalSearch: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginHorizontal: 20,
+    paddingHorizontal: 12,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 8,
+    marginBottom: 8,
+  },
+  modalSearchInput: { flex: 1, fontSize: 14, height: 40 },
+  modalItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  modalItemName: { fontSize: 14 },
+  modalItemAgf: { fontSize: 12, marginTop: 2 },
+  modalItemRent: { fontSize: 15 },
+});
