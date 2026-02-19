@@ -9,6 +9,7 @@ import {
   ScrollView,
   Platform,
   useColorScheme,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather } from "@expo/vector-icons";
@@ -16,19 +17,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import {
-  fondosData,
-  getTopPerformers,
-  filterFondos,
-  getRiskColor,
-  AGFS,
-  CATEGORIAS,
-  type FondoMutuo,
-} from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, type CMFFondo } from "@/lib/fondos-data";
+import { useFondos } from "@/lib/fondos-context";
 
-function FondoCard({ fondo, isDark }: { fondo: FondoMutuo; isDark: boolean }) {
+const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Otros"];
+
+function FondoCard({ fondo, isDark }: { fondo: CMFFondo; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
-  const isPositive = fondo.rentabilidad30d >= 0;
+  const rent1a = fondo.rentNominal1a;
+  const isPositive = rent1a !== null && rent1a >= 0;
+  const riesgo = getRiskFromRent(fondo);
 
   const handlePress = () => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -38,6 +36,7 @@ function FondoCard({ fondo, isDark }: { fondo: FondoMutuo; isDark: boolean }) {
   return (
     <Pressable
       onPress={handlePress}
+      testID={`fondo-card-${fondo.id}`}
       style={({ pressed }) => [
         styles.fondoCard,
         {
@@ -57,7 +56,7 @@ function FondoCard({ fondo, isDark }: { fondo: FondoMutuo; isDark: boolean }) {
             {fondo.nombre}
           </Text>
           <Text style={[styles.fondoAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-            {fondo.agf}
+            {fondo.agf} | Serie {fondo.serie}
           </Text>
         </View>
         <View style={styles.fondoCardRight}>
@@ -65,16 +64,15 @@ function FondoCard({ fondo, isDark }: { fondo: FondoMutuo; isDark: boolean }) {
             style={[
               styles.fondoRentabilidad,
               {
-                color: isPositive ? colors.positive : colors.negative,
+                color: getRentColor(rent1a, isDark),
                 fontFamily: "Inter_700Bold",
               },
             ]}
           >
-            {isPositive ? "+" : ""}
-            {fondo.rentabilidad30d.toFixed(2)}%
+            {formatRent(rent1a)}
           </Text>
           <Text style={[styles.fondoPeriodo, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-            30 dias
+            Rent. 1 Ano
           </Text>
         </View>
       </View>
@@ -87,23 +85,23 @@ function FondoCard({ fondo, isDark }: { fondo: FondoMutuo; isDark: boolean }) {
         <View
           style={[
             styles.riskBadge,
-            { backgroundColor: getRiskColor(fondo.riesgo, isDark) + "20" },
+            { backgroundColor: getRiskColor(riesgo, isDark) + "20" },
           ]}
         >
           <Text
             style={[
               styles.riskText,
               {
-                color: getRiskColor(fondo.riesgo, isDark),
+                color: getRiskColor(riesgo, isDark),
                 fontFamily: "Inter_500Medium",
               },
             ]}
           >
-            {fondo.riesgo}
+            {riesgo}
           </Text>
         </View>
         <Text style={[styles.tacText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-          TAC {fondo.tac}%
+          {fondo.claseInversionista}
         </Text>
       </View>
     </Pressable>
@@ -115,7 +113,7 @@ function TopPerformerCard({
   rank,
   isDark,
 }: {
-  fondo: FondoMutuo;
+  fondo: CMFFondo;
   rank: number;
   isDark: boolean;
 }) {
@@ -157,10 +155,10 @@ function TopPerformerCard({
           {fondo.nombre}
         </Text>
         <Text style={[styles.topAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-          {fondo.agf}
+          {fondo.agf} | {fondo.serie}
         </Text>
         <Text style={[styles.topRent, { color: colors.positive, fontFamily: "Inter_700Bold" }]}>
-          +{fondo.rentabilidad30d.toFixed(2)}%
+          {formatRent(fondo.rentNominal1a)}
         </Text>
       </LinearGradient>
     </Pressable>
@@ -176,11 +174,36 @@ export default function DashboardScreen() {
   const [selectedAgf, setSelectedAgf] = useState("Todos");
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
 
-  const topPerformers = useMemo(() => getTopPerformers(5), []);
-  const filteredFondos = useMemo(
-    () => filterFondos(selectedAgf, selectedCategoria, search),
-    [selectedAgf, selectedCategoria, search]
-  );
+  const { fondos, agfs, fechaReporte, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
+
+  const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
+
+  const topPerformers = useMemo(() => {
+    return [...fondos]
+      .filter((f) => f.rentNominal1a !== null && f.rentNominal1a > 0)
+      .sort((a, b) => (b.rentNominal1a ?? 0) - (a.rentNominal1a ?? 0))
+      .slice(0, 5);
+  }, [fondos]);
+
+  const filteredFondos = useMemo(() => {
+    let result = fondos;
+    if (selectedAgf !== "Todos") {
+      result = result.filter((f) => f.agf === selectedAgf);
+    }
+    if (selectedCategoria !== "Todas") {
+      result = result.filter((f) => f.categoria === selectedCategoria);
+    }
+    if (search) {
+      const q = search.toLowerCase();
+      result = result.filter(
+        (f) =>
+          f.nombre.toLowerCase().includes(q) ||
+          f.agf.toLowerCase().includes(q) ||
+          f.categoriaDetalle.toLowerCase().includes(q)
+      );
+    }
+    return result;
+  }, [fondos, selectedAgf, selectedCategoria, search]);
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
@@ -196,11 +219,22 @@ export default function DashboardScreen() {
               Clarity Fondos
             </Text>
             <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-              Fondos Mutuos Chile 2026
+              {fechaReporte ? `Datos CMF al ${fechaReporte}` : "Fondos Mutuos Chile"}
             </Text>
           </View>
-          <View style={styles.headerIcon}>
-            <Ionicons name="trending-up" size={28} color={Colors.emeraldLight} />
+          <View style={styles.headerStats}>
+            <View style={styles.headerStat}>
+              <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
+                {totalFondosUnicos}
+              </Text>
+              <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>Fondos</Text>
+            </View>
+            <View style={styles.headerStat}>
+              <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
+                {totalAGFs}
+              </Text>
+              <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>AGFs</Text>
+            </View>
           </View>
         </View>
 
@@ -212,6 +246,7 @@ export default function DashboardScreen() {
             placeholderTextColor="#64748B"
             value={search}
             onChangeText={setSearch}
+            testID="search-input"
           />
           {search.length > 0 && (
             <Pressable onPress={() => setSearch("")}>
@@ -223,7 +258,7 @@ export default function DashboardScreen() {
 
       <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {AGFS.map((agf) => (
+          {agfChips.map((agf) => (
             <Pressable
               key={agf}
               onPress={() => {
@@ -253,7 +288,7 @@ export default function DashboardScreen() {
           ))}
         </ScrollView>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {CATEGORIAS.map((cat) => (
+          {ALL_CATS.map((cat) => (
             <Pressable
               key={cat}
               onPress={() => {
@@ -284,12 +319,12 @@ export default function DashboardScreen() {
         </ScrollView>
       </View>
 
-      {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && (
+      {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && topPerformers.length > 0 && (
         <View style={[styles.topSection, { backgroundColor: colors.background }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="trophy" size={20} color={Colors.emerald} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-              Top Performers del Mes
+              Top Rentabilidad 1 Ano
             </Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topRow}>
@@ -304,11 +339,49 @@ export default function DashboardScreen() {
         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
           {search || selectedAgf !== "Todos" || selectedCategoria !== "Todas"
             ? `${filteredFondos.length} fondos encontrados`
-            : "Todos los Fondos"}
+            : `Todos los Fondos (${fondos.length})`}
         </Text>
       </View>
     </View>
   );
+
+  if (isLoading) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <LinearGradient
+          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+        >
+          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Clarity Fondos</Text>
+          <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+            Cargando datos CMF...
+          </Text>
+        </LinearGradient>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Colors.emerald} />
+          <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+            Descargando datos oficiales de la CMF
+          </Text>
+          <Text style={[styles.loadingSubtext, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+            Esto puede tomar unos segundos...
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.loadingContainer}>
+          <Feather name="alert-circle" size={48} color={colors.negative} />
+          <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+            Error al cargar datos
+          </Text>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -319,6 +392,9 @@ export default function DashboardScreen() {
         ListHeaderComponent={renderHeader}
         contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={15}
+        maxToRenderPerBatch={20}
+        windowSize={10}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Feather name="search" size={48} color={colors.textTertiary} />
@@ -340,15 +416,11 @@ const styles = StyleSheet.create({
   header: { paddingBottom: 20, paddingHorizontal: 20 },
   headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
-  headerSubtitle: { fontSize: 14, color: "#94A3B8", marginTop: 2 },
-  headerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "rgba(16, 185, 129, 0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
+  headerStats: { flexDirection: "row", gap: 16 },
+  headerStat: { alignItems: "center" },
+  headerStatValue: { fontSize: 20, color: Colors.emeraldLight },
+  headerStatLabel: { fontSize: 11, color: "#94A3B8", marginTop: 2 },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -420,4 +492,7 @@ const styles = StyleSheet.create({
   emptyState: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },
   emptyText: { fontSize: 16 },
   emptySubtext: { fontSize: 14 },
+  loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 40 },
+  loadingText: { fontSize: 16, textAlign: "center" as const },
+  loadingSubtext: { fontSize: 14, textAlign: "center" as const },
 });

@@ -1,0 +1,167 @@
+import * as XLSX from "xlsx";
+import * as https from "https";
+import * as fs from "fs";
+import * as path from "path";
+
+export interface CMFFondo {
+  id: string;
+  foRun: number;
+  serie: string;
+  nombre: string;
+  agf: string;
+  categoria: string;
+  categoriaDetalle: string;
+  claseInversionista: string;
+  serieDigital: boolean;
+  fechaReporte: string;
+  rentNominal1a: number | null;
+  rentReal1a: number | null;
+  rentNominal3a: number | null;
+  rentReal3a: number | null;
+  rentNominal5a: number | null;
+  rentReal5a: number | null;
+  rentNominal10a: number | null;
+  rentReal10a: number | null;
+  indRarPond: number | null;
+}
+
+const CMF_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91848_document_2.xlsx";
+const CACHE_FILE = path.join("/tmp", "cmf_fondos_cache.xlsx");
+const CACHE_JSON = path.join("/tmp", "cmf_fondos_parsed.json");
+const CACHE_TTL = 6 * 60 * 60 * 1000;
+
+let cachedData: CMFFondo[] | null = null;
+let lastFetchTime = 0;
+
+function downloadFile(url: string, dest: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const file = fs.createWriteStream(dest);
+    https.get(url, { timeout: 30000 }, (response) => {
+      if (response.statusCode === 301 || response.statusCode === 302) {
+        const redirectUrl = response.headers.location;
+        if (redirectUrl) {
+          file.close();
+          downloadFile(redirectUrl, dest).then(resolve).catch(reject);
+          return;
+        }
+      }
+      response.pipe(file);
+      file.on("finish", () => {
+        file.close();
+        resolve();
+      });
+    }).on("error", (err) => {
+      fs.unlink(dest, () => {});
+      reject(err);
+    });
+  });
+}
+
+function mapCategoria(familiaVisual: string): string {
+  if (!familiaVisual) return "Otros";
+  const f = familiaVisual.toLowerCase();
+  if (f.includes("accionario")) return "Accionario";
+  if (f.includes("deuda")) return "Deuda";
+  if (f.includes("balanceado")) return "Balanceado";
+  if (f.includes("estructurado")) return "Estructurado";
+  return "Otros";
+}
+
+function parseExcel(filePath: string): CMFFondo[] {
+  const wb = XLSX.readFile(filePath);
+  const ws = wb.Sheets["datos_rentabilidades"];
+  if (!ws) throw new Error("Sheet 'datos_rentabilidades' not found");
+
+  const rows: any[] = XLSX.utils.sheet_to_json(ws);
+  const fondos: CMFFondo[] = [];
+
+  for (const row of rows) {
+    const foRun = row.fo_run;
+    const serie = row.fm_serie || "";
+    const id = `${foRun}-${serie}`;
+
+    fondos.push({
+      id,
+      foRun,
+      serie,
+      nombre: row.nombre_fondo || "",
+      agf: row.nombre_agf || "",
+      categoria: mapCategoria(row.familia_visualizador),
+      categoriaDetalle: row.familia_visualizador || "",
+      claseInversionista: row.clase_inversionista || "",
+      serieDigital: row.serie_digital === 1,
+      fechaReporte: String(row.fm_fecha || ""),
+      rentNominal1a: row.rent_nominal_1a ?? null,
+      rentReal1a: row.rent_real_1a ?? null,
+      rentNominal3a: row.rent_nominal_3a_ann ?? null,
+      rentReal3a: row.rent_real_3a_ann ?? null,
+      rentNominal5a: row.rent_nominal_5a_ann ?? null,
+      rentReal5a: row.rent_real_5a_ann ?? null,
+      rentNominal10a: row.rent_nominal_10a_ann ?? null,
+      rentReal10a: row.rent_real_10a_ann ?? null,
+      indRarPond: row.ind_rar_pond ?? null,
+    });
+  }
+
+  return fondos;
+}
+
+export async function getCMFData(forceRefresh = false): Promise<CMFFondo[]> {
+  const now = Date.now();
+
+  if (!forceRefresh && cachedData && now - lastFetchTime < CACHE_TTL) {
+    return cachedData;
+  }
+
+  if (!forceRefresh && fs.existsSync(CACHE_JSON)) {
+    try {
+      const stat = fs.statSync(CACHE_JSON);
+      if (now - stat.mtimeMs < CACHE_TTL) {
+        const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
+        cachedData = JSON.parse(jsonData);
+        lastFetchTime = now;
+        return cachedData!;
+      }
+    } catch {}
+  }
+
+  try {
+    console.log("[CMF] Downloading fresh data from CMF...");
+    await downloadFile(CMF_URL, CACHE_FILE);
+    console.log("[CMF] Parsing Excel file...");
+    cachedData = parseExcel(CACHE_FILE);
+    fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
+    lastFetchTime = now;
+    console.log(`[CMF] Parsed ${cachedData.length} fund entries successfully`);
+    return cachedData;
+  } catch (err) {
+    console.error("[CMF] Error fetching CMF data:", err);
+
+    if (fs.existsSync(CACHE_JSON)) {
+      const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
+      cachedData = JSON.parse(jsonData);
+      lastFetchTime = now;
+      return cachedData!;
+    }
+
+    if (fs.existsSync(CACHE_FILE)) {
+      cachedData = parseExcel(CACHE_FILE);
+      lastFetchTime = now;
+      return cachedData;
+    }
+
+    throw new Error("No CMF data available");
+  }
+}
+
+export function getAGFList(data: CMFFondo[]): string[] {
+  return [...new Set(data.map((f) => f.agf))].sort();
+}
+
+export function getCategoriaList(data: CMFFondo[]): string[] {
+  return [...new Set(data.map((f) => f.categoria))].sort();
+}
+
+export function getCategoriaDetalleList(data: CMFFondo[]): string[] {
+  return [...new Set(data.map((f) => f.categoriaDetalle))].sort();
+}

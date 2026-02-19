@@ -10,13 +10,15 @@ import {
   Modal,
   FlatList,
   TextInput,
+  TouchableOpacity,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { fondosData, getRiskColor, type FondoMutuo } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, type CMFFondo } from "@/lib/fondos-data";
+import { useFondos } from "@/lib/fondos-context";
 
 function CompareRow({
   label,
@@ -26,10 +28,10 @@ function CompareRow({
   formatter,
 }: {
   label: string;
-  values: (string | number)[];
+  values: (string | number | null)[];
   isDark: boolean;
   isHighlight?: boolean;
-  formatter?: (v: string | number) => { text: string; color?: string };
+  formatter?: (v: string | number | null) => { text: string; color?: string };
 }) {
   const colors = isDark ? Colors.dark : Colors.light;
 
@@ -53,7 +55,7 @@ function CompareRow({
         </Text>
       </View>
       {values.map((val, i) => {
-        const formatted = formatter ? formatter(val) : { text: String(val) };
+        const formatted = formatter ? formatter(val) : { text: val !== null ? String(val) : "N/D" };
         return (
           <View key={i} style={styles.compareValue}>
             <Text
@@ -88,24 +90,26 @@ export default function ComparadorScreen() {
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
-  const [selected, setSelected] = useState<FondoMutuo[]>([]);
+  const [selected, setSelected] = useState<CMFFondo[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [modalSearch, setModalSearch] = useState("");
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
+  const { fondos } = useFondos();
+
   const availableFondos = useMemo(
     () =>
-      fondosData.filter(
+      fondos.filter(
         (f) =>
           !selected.find((s) => s.id === f.id) &&
           (!modalSearch ||
             f.nombre.toLowerCase().includes(modalSearch.toLowerCase()) ||
             f.agf.toLowerCase().includes(modalSearch.toLowerCase()))
       ),
-    [selected, modalSearch]
+    [fondos, selected, modalSearch]
   );
 
-  const addFondo = (fondo: FondoMutuo) => {
+  const addFondo = (fondo: CMFFondo) => {
     if (selected.length < 3) {
       if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setSelected([...selected, fondo]);
@@ -119,7 +123,8 @@ export default function ComparadorScreen() {
     setSelected(selected.filter((f) => f.id !== id));
   };
 
-  const rentFormatter = (v: string | number) => {
+  const rentFormatter = (v: string | number | null) => {
+    if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
     const num = Number(v);
     return {
       text: `${num >= 0 ? "+" : ""}${num.toFixed(2)}%`,
@@ -127,9 +132,9 @@ export default function ComparadorScreen() {
     };
   };
 
-  const volFormatter = (v: string | number) => ({
-    text: `${Number(v).toFixed(1)}%`,
-    color: Number(v) > 15 ? colors.negative : Number(v) > 8 ? colors.warning : colors.positive,
+  const riskFormatter = (v: string | number | null) => ({
+    text: String(v ?? "N/D"),
+    color: getRiskColor(String(v), isDark),
   });
 
   return (
@@ -154,6 +159,7 @@ export default function ComparadorScreen() {
             return (
               <Pressable
                 key={idx}
+                testID={`slot-${idx}`}
                 onPress={() => {
                   if (fondo) {
                     removeFondo(fondo.id);
@@ -225,45 +231,47 @@ export default function ComparadorScreen() {
             </View>
 
             <CompareRow label="AGF" values={selected.map((f) => f.agf)} isDark={isDark} />
-            <CompareRow label="Categoria" values={selected.map((f) => f.categoria)} isDark={isDark} />
-            <CompareRow label="TAC" values={selected.map((f) => `${f.tac}%`)} isDark={isDark} />
+            <CompareRow label="Categoria" values={selected.map((f) => f.categoriaDetalle)} isDark={isDark} />
+            <CompareRow label="Serie" values={selected.map((f) => f.serie)} isDark={isDark} />
+            <CompareRow label="Clase" values={selected.map((f) => f.claseInversionista)} isDark={isDark} />
             <CompareRow
               label="Riesgo"
-              values={selected.map((f) => f.riesgo)}
+              values={selected.map((f) => getRiskFromRent(f))}
               isDark={isDark}
-              formatter={(v) => ({
-                text: String(v),
-                color: getRiskColor(String(v), isDark),
-              })}
-            />
-            <CompareRow
-              label="Rent. 30d"
-              values={selected.map((f) => f.rentabilidad30d)}
-              isDark={isDark}
-              isHighlight
-              formatter={rentFormatter}
+              formatter={riskFormatter}
             />
             <CompareRow
               label="Rent. 1 Ano"
-              values={selected.map((f) => f.rentabilidad1y)}
+              values={selected.map((f) => f.rentNominal1a)}
               isDark={isDark}
               isHighlight
               formatter={rentFormatter}
             />
             <CompareRow
-              label="Rent. YTD"
-              values={selected.map((f) => f.rentabilidadYTD)}
+              label="Rent. 3 Anos"
+              values={selected.map((f) => f.rentNominal3a)}
+              isDark={isDark}
+              isHighlight
+              formatter={rentFormatter}
+            />
+            <CompareRow
+              label="Rent. 5 Anos"
+              values={selected.map((f) => f.rentNominal5a)}
               isDark={isDark}
               formatter={rentFormatter}
             />
             <CompareRow
-              label="Volatilidad"
-              values={selected.map((f) => f.volatilidadAnual)}
+              label="Rent. 10 Anos"
+              values={selected.map((f) => f.rentNominal10a)}
               isDark={isDark}
-              formatter={volFormatter}
+              formatter={rentFormatter}
             />
-            <CompareRow label="Moneda" values={selected.map((f) => f.moneda)} isDark={isDark} />
-            <CompareRow label="Foco" values={selected.map((f) => f.focoInversion)} isDark={isDark} />
+            <CompareRow
+              label="Rent. Real 1A"
+              values={selected.map((f) => f.rentReal1a)}
+              isDark={isDark}
+              formatter={rentFormatter}
+            />
           </View>
         )}
 
@@ -285,7 +293,7 @@ export default function ComparadorScreen() {
               <Text style={[styles.modalTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
                 Seleccionar Fondo
               </Text>
-              <Pressable onPress={() => { setModalVisible(false); setModalSearch(""); }}>
+              <Pressable onPress={() => { setModalVisible(false); setModalSearch(""); }} testID="modal-close">
                 <Feather name="x" size={24} color={colors.text} />
               </Pressable>
             </View>
@@ -302,43 +310,45 @@ export default function ComparadorScreen() {
                 placeholderTextColor={colors.textTertiary}
                 value={modalSearch}
                 onChangeText={setModalSearch}
+                testID="modal-search-input"
               />
             </View>
             <FlatList
               data={availableFondos}
               keyExtractor={(item) => item.id}
+              initialNumToRender={20}
+              maxToRenderPerBatch={30}
               renderItem={({ item }) => (
-                <Pressable
+                <TouchableOpacity
                   onPress={() => addFondo(item)}
-                  style={({ pressed }) => [
+                  activeOpacity={0.6}
+                  style={[
                     styles.modalItem,
-                    {
-                      backgroundColor: pressed ? colors.chipBg : "transparent",
-                      borderBottomColor: colors.separator,
-                    },
+                    { borderBottomColor: colors.separator },
                   ]}
+                  testID={`modal-fund-${item.id}`}
                 >
-                  <View>
+                  <View pointerEvents="none">
                     <Text style={[styles.modalItemName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
                       {item.nombre}
                     </Text>
                     <Text style={[styles.modalItemAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-                      {item.agf} - {item.categoria}
+                      {item.agf} - {item.categoria} - Serie {item.serie}
                     </Text>
                   </View>
                   <Text
+                    pointerEvents="none"
                     style={[
                       styles.modalItemRent,
                       {
-                        color: item.rentabilidad30d >= 0 ? colors.positive : colors.negative,
+                        color: getRentColor(item.rentNominal1a, isDark),
                         fontFamily: "Inter_700Bold",
                       },
                     ]}
                   >
-                    {item.rentabilidad30d >= 0 ? "+" : ""}
-                    {item.rentabilidad30d.toFixed(2)}%
+                    {formatRent(item.rentNominal1a)}
                   </Text>
-                </Pressable>
+                </TouchableOpacity>
               )}
               showsVerticalScrollIndicator={false}
             />
