@@ -17,26 +17,27 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, type CMFFondo } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Otros"];
 
-function FondoCard({ fondo, isDark }: { fondo: CMFFondo; isDark: boolean }) {
+function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
-  const rent1a = fondo.rentNominal1a;
-  const isPositive = rent1a !== null && rent1a >= 0;
+  const rent1a = fondo.bestRent1a;
   const riesgo = getRiskFromRent(fondo);
 
   const handlePress = () => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push({ pathname: "/fondo/[id]", params: { id: fondo.id } });
+    router.push({ pathname: "/fondo/[id]", params: { id: String(fondo.foRun) } });
   };
+
+  const seriesNames = fondo.series.map((s) => s.serie).join(", ");
 
   return (
     <Pressable
       onPress={handlePress}
-      testID={`fondo-card-${fondo.id}`}
+      testID={`fondo-card-${fondo.foRun}`}
       style={({ pressed }) => [
         styles.fondoCard,
         {
@@ -56,7 +57,7 @@ function FondoCard({ fondo, isDark }: { fondo: CMFFondo; isDark: boolean }) {
             {fondo.nombre}
           </Text>
           <Text style={[styles.fondoAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-            {fondo.agf} | Serie {fondo.serie}
+            {fondo.agf}
           </Text>
         </View>
         <View style={styles.fondoCardRight}>
@@ -72,7 +73,7 @@ function FondoCard({ fondo, isDark }: { fondo: CMFFondo; isDark: boolean }) {
             {formatRent(rent1a)}
           </Text>
           <Text style={[styles.fondoPeriodo, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-            Rent. 1 Ano
+            Mejor 1 Ano
           </Text>
         </View>
       </View>
@@ -100,9 +101,12 @@ function FondoCard({ fondo, isDark }: { fondo: CMFFondo; isDark: boolean }) {
             {riesgo}
           </Text>
         </View>
-        <Text style={[styles.tacText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-          {fondo.claseInversionista}
-        </Text>
+        <View style={styles.seriesBadge}>
+          <Feather name="layers" size={11} color={colors.textTertiary} />
+          <Text style={[styles.seriesText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+            {fondo.seriesCount} {fondo.seriesCount === 1 ? "serie" : "series"}
+          </Text>
+        </View>
       </View>
     </Pressable>
   );
@@ -113,7 +117,7 @@ function TopPerformerCard({
   rank,
   isDark,
 }: {
-  fondo: CMFFondo;
+  fondo: FondoAgrupado;
   rank: number;
   isDark: boolean;
 }) {
@@ -121,7 +125,7 @@ function TopPerformerCard({
 
   const handlePress = () => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push({ pathname: "/fondo/[id]", params: { id: fondo.id } });
+    router.push({ pathname: "/fondo/[id]", params: { id: String(fondo.foRun) } });
   };
 
   return (
@@ -155,10 +159,10 @@ function TopPerformerCard({
           {fondo.nombre}
         </Text>
         <Text style={[styles.topAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-          {fondo.agf} | {fondo.serie}
+          {fondo.agf}
         </Text>
         <Text style={[styles.topRent, { color: colors.positive, fontFamily: "Inter_700Bold" }]}>
-          {formatRent(fondo.rentNominal1a)}
+          {formatRent(fondo.bestRent1a)}
         </Text>
       </LinearGradient>
     </Pressable>
@@ -174,19 +178,19 @@ export default function DashboardScreen() {
   const [selectedAgf, setSelectedAgf] = useState("Todos");
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
 
-  const { fondos, agfs, fechaReporte, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
+  const { fondosAgrupados, agfs, fechaReporte, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
 
   const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
 
   const topPerformers = useMemo(() => {
-    return [...fondos]
-      .filter((f) => f.rentNominal1a !== null && f.rentNominal1a > 0)
-      .sort((a, b) => (b.rentNominal1a ?? 0) - (a.rentNominal1a ?? 0))
+    return [...fondosAgrupados]
+      .filter((f) => f.bestRent1a !== null && f.bestRent1a > 0)
+      .sort((a, b) => (b.bestRent1a ?? 0) - (a.bestRent1a ?? 0))
       .slice(0, 5);
-  }, [fondos]);
+  }, [fondosAgrupados]);
 
   const filteredFondos = useMemo(() => {
-    let result = fondos;
+    let result = fondosAgrupados;
     if (selectedAgf !== "Todos") {
       result = result.filter((f) => f.agf === selectedAgf);
     }
@@ -203,7 +207,7 @@ export default function DashboardScreen() {
       );
     }
     return result;
-  }, [fondos, selectedAgf, selectedCategoria, search]);
+  }, [fondosAgrupados, selectedAgf, selectedCategoria, search]);
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
@@ -329,7 +333,7 @@ export default function DashboardScreen() {
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topRow}>
             {topPerformers.map((fondo, i) => (
-              <TopPerformerCard key={fondo.id} fondo={fondo} rank={i + 1} isDark={isDark} />
+              <TopPerformerCard key={fondo.foRun} fondo={fondo} rank={i + 1} isDark={isDark} />
             ))}
           </ScrollView>
         </View>
@@ -339,7 +343,7 @@ export default function DashboardScreen() {
         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
           {search || selectedAgf !== "Todos" || selectedCategoria !== "Todas"
             ? `${filteredFondos.length} fondos encontrados`
-            : `Todos los Fondos (${fondos.length})`}
+            : `Todos los Fondos (${fondosAgrupados.length})`}
         </Text>
       </View>
     </View>
@@ -387,7 +391,7 @@ export default function DashboardScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
         data={filteredFondos}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => String(item.foRun)}
         renderItem={({ item }) => <FondoCard fondo={item} isDark={isDark} />}
         ListHeaderComponent={renderHeader}
         contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
@@ -488,7 +492,8 @@ const styles = StyleSheet.create({
   fondoTagText: { fontSize: 11 },
   riskBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   riskText: { fontSize: 11 },
-  tacText: { fontSize: 11, marginLeft: "auto" as const },
+  seriesBadge: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" as const },
+  seriesText: { fontSize: 11 },
   emptyState: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },
   emptyText: { fontSize: 16 },
   emptySubtext: { fontSize: 14 },

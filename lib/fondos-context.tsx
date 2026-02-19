@@ -1,9 +1,10 @@
 import React, { createContext, useContext, useMemo, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { type CMFFondo, type CMFResponse } from "@/lib/fondos-data";
+import { type CMFFondo, type CMFResponse, type FondoAgrupado, agruparFondos } from "@/lib/fondos-data";
 
 interface FondosContextValue {
   fondos: CMFFondo[];
+  fondosAgrupados: FondoAgrupado[];
   agfs: string[];
   categorias: string[];
   categoriasDetalle: string[];
@@ -24,9 +25,15 @@ export function FondosProvider({ children }: { children: ReactNode }) {
     refetchOnWindowFocus: false,
   });
 
+  const fondosAgrupados = useMemo(
+    () => agruparFondos(data?.fondos ?? []),
+    [data?.fondos]
+  );
+
   const value = useMemo(
     () => ({
       fondos: data?.fondos ?? [],
+      fondosAgrupados,
       agfs: data?.agfs ?? [],
       categorias: data?.categorias ?? [],
       categoriasDetalle: data?.categoriasDetalle ?? [],
@@ -37,7 +44,7 @@ export function FondosProvider({ children }: { children: ReactNode }) {
       isError,
       refetch,
     }),
-    [data, isLoading, isError, refetch]
+    [data, fondosAgrupados, isLoading, isError, refetch]
   );
 
   return (

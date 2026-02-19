@@ -20,6 +20,17 @@ export interface CMFFondo {
   indRarPond: number | null;
 }
 
+export interface FondoAgrupado {
+  foRun: number;
+  nombre: string;
+  agf: string;
+  categoria: string;
+  categoriaDetalle: string;
+  series: CMFFondo[];
+  bestRent1a: number | null;
+  seriesCount: number;
+}
+
 export interface CMFResponse {
   fondos: CMFFondo[];
   agfs: string[];
@@ -32,8 +43,39 @@ export interface CMFResponse {
   fechaRaw: string;
 }
 
-export function getRiskFromRent(fondo: CMFFondo): string {
-  const cat = fondo.categoriaDetalle.toLowerCase();
+export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
+  const map = new Map<number, CMFFondo[]>();
+  for (const f of fondos) {
+    const existing = map.get(f.foRun);
+    if (existing) {
+      existing.push(f);
+    } else {
+      map.set(f.foRun, [f]);
+    }
+  }
+
+  const result: FondoAgrupado[] = [];
+  for (const [foRun, series] of map) {
+    const first = series[0];
+    const rents = series
+      .map((s) => s.rentNominal1a)
+      .filter((r): r is number => r !== null);
+    result.push({
+      foRun,
+      nombre: first.nombre,
+      agf: first.agf,
+      categoria: first.categoria,
+      categoriaDetalle: first.categoriaDetalle,
+      series: series.sort((a, b) => a.serie.localeCompare(b.serie)),
+      bestRent1a: rents.length > 0 ? Math.max(...rents) : null,
+      seriesCount: series.length,
+    });
+  }
+  return result;
+}
+
+export function getRiskFromRent(fondo: CMFFondo | FondoAgrupado): string {
+  const cat = ("categoriaDetalle" in fondo ? fondo.categoriaDetalle : "").toLowerCase();
   if (cat.includes("accionario")) return "Alto";
   if (cat.includes("balanceado agresivo")) return "Alto";
   if (cat.includes("balanceado moderado")) return "Medio";

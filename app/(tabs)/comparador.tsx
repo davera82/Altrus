@@ -17,7 +17,7 @@ import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, type CMFFondo } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 function CompareRow({
@@ -90,26 +90,26 @@ export default function ComparadorScreen() {
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
-  const [selected, setSelected] = useState<CMFFondo[]>([]);
+  const [selected, setSelected] = useState<FondoAgrupado[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [modalSearch, setModalSearch] = useState("");
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
-  const { fondos } = useFondos();
+  const { fondosAgrupados } = useFondos();
 
   const availableFondos = useMemo(
     () =>
-      fondos.filter(
+      fondosAgrupados.filter(
         (f) =>
-          !selected.find((s) => s.id === f.id) &&
+          !selected.find((s) => s.foRun === f.foRun) &&
           (!modalSearch ||
             f.nombre.toLowerCase().includes(modalSearch.toLowerCase()) ||
             f.agf.toLowerCase().includes(modalSearch.toLowerCase()))
       ),
-    [fondos, selected, modalSearch]
+    [fondosAgrupados, selected, modalSearch]
   );
 
-  const addFondo = (fondo: CMFFondo) => {
+  const addFondo = (fondo: FondoAgrupado) => {
     if (selected.length < 3) {
       if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setSelected([...selected, fondo]);
@@ -118,9 +118,9 @@ export default function ComparadorScreen() {
     }
   };
 
-  const removeFondo = (id: string) => {
+  const removeFondo = (foRun: number) => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelected(selected.filter((f) => f.id !== id));
+    setSelected(selected.filter((f) => f.foRun !== foRun));
   };
 
   const rentFormatter = (v: string | number | null) => {
@@ -162,7 +162,7 @@ export default function ComparadorScreen() {
                 testID={`slot-${idx}`}
                 onPress={() => {
                   if (fondo) {
-                    removeFondo(fondo.id);
+                    removeFondo(fondo.foRun);
                   } else if (selected.length < 3) {
                     setModalVisible(true);
                   }
@@ -185,12 +185,12 @@ export default function ComparadorScreen() {
                       >
                         {fondo.nombre}
                       </Text>
-                      <Pressable onPress={() => removeFondo(fondo.id)} hitSlop={8}>
+                      <Pressable onPress={() => removeFondo(fondo.foRun)} hitSlop={8}>
                         <Feather name="x-circle" size={18} color={colors.textTertiary} />
                       </Pressable>
                     </View>
                     <Text style={[styles.slotAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-                      {fondo.agf}
+                      {fondo.agf} | {fondo.seriesCount} series
                     </Text>
                   </>
                 ) : (
@@ -215,7 +215,7 @@ export default function ComparadorScreen() {
                 </Text>
               </View>
               {selected.map((f) => (
-                <View key={f.id} style={styles.compareValue}>
+                <View key={f.foRun} style={styles.compareValue}>
                   <Text
                     style={[styles.tableHeaderText, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}
                     numberOfLines={1}
@@ -232,8 +232,7 @@ export default function ComparadorScreen() {
 
             <CompareRow label="AGF" values={selected.map((f) => f.agf)} isDark={isDark} />
             <CompareRow label="Categoria" values={selected.map((f) => f.categoriaDetalle)} isDark={isDark} />
-            <CompareRow label="Serie" values={selected.map((f) => f.serie)} isDark={isDark} />
-            <CompareRow label="Clase" values={selected.map((f) => f.claseInversionista)} isDark={isDark} />
+            <CompareRow label="Series" values={selected.map((f) => f.series.map((s) => s.serie).join(", "))} isDark={isDark} />
             <CompareRow
               label="Riesgo"
               values={selected.map((f) => getRiskFromRent(f))}
@@ -241,34 +240,37 @@ export default function ComparadorScreen() {
               formatter={riskFormatter}
             />
             <CompareRow
-              label="Rent. 1 Ano"
-              values={selected.map((f) => f.rentNominal1a)}
+              label="Mejor 1A"
+              values={selected.map((f) => f.bestRent1a)}
               isDark={isDark}
               isHighlight
               formatter={rentFormatter}
             />
             <CompareRow
-              label="Rent. 3 Anos"
-              values={selected.map((f) => f.rentNominal3a)}
+              label="Mejor 3A"
+              values={selected.map((f) => {
+                const rents = f.series.map((s) => s.rentNominal3a).filter((r): r is number => r !== null);
+                return rents.length > 0 ? Math.max(...rents) : null;
+              })}
               isDark={isDark}
               isHighlight
               formatter={rentFormatter}
             />
             <CompareRow
-              label="Rent. 5 Anos"
-              values={selected.map((f) => f.rentNominal5a)}
+              label="Mejor 5A"
+              values={selected.map((f) => {
+                const rents = f.series.map((s) => s.rentNominal5a).filter((r): r is number => r !== null);
+                return rents.length > 0 ? Math.max(...rents) : null;
+              })}
               isDark={isDark}
               formatter={rentFormatter}
             />
             <CompareRow
-              label="Rent. 10 Anos"
-              values={selected.map((f) => f.rentNominal10a)}
-              isDark={isDark}
-              formatter={rentFormatter}
-            />
-            <CompareRow
-              label="Rent. Real 1A"
-              values={selected.map((f) => f.rentReal1a)}
+              label="Mejor 10A"
+              values={selected.map((f) => {
+                const rents = f.series.map((s) => s.rentNominal10a).filter((r): r is number => r !== null);
+                return rents.length > 0 ? Math.max(...rents) : null;
+              })}
               isDark={isDark}
               formatter={rentFormatter}
             />
@@ -315,7 +317,7 @@ export default function ComparadorScreen() {
             </View>
             <FlatList
               data={availableFondos}
-              keyExtractor={(item) => item.id}
+              keyExtractor={(item) => String(item.foRun)}
               initialNumToRender={20}
               maxToRenderPerBatch={30}
               renderItem={({ item }) => (
@@ -326,14 +328,14 @@ export default function ComparadorScreen() {
                     styles.modalItem,
                     { borderBottomColor: colors.separator },
                   ]}
-                  testID={`modal-fund-${item.id}`}
+                  testID={`modal-fund-${item.foRun}`}
                 >
                   <View pointerEvents="none">
                     <Text style={[styles.modalItemName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
                       {item.nombre}
                     </Text>
                     <Text style={[styles.modalItemAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-                      {item.agf} - {item.categoria} - Serie {item.serie}
+                      {item.agf} - {item.categoria} - {item.seriesCount} series
                     </Text>
                   </View>
                   <Text
@@ -341,12 +343,12 @@ export default function ComparadorScreen() {
                     style={[
                       styles.modalItemRent,
                       {
-                        color: getRentColor(item.rentNominal1a, isDark),
+                        color: getRentColor(item.bestRent1a, isDark),
                         fontFamily: "Inter_700Bold",
                       },
                     ]}
                   >
-                    {formatRent(item.rentNominal1a)}
+                    {formatRent(item.bestRent1a)}
                   </Text>
                 </TouchableOpacity>
               )}
