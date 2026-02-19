@@ -232,7 +232,7 @@ export default function DashboardScreen() {
               Clarity Fondos
             </Text>
             <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-              {fechaReporte ? `Datos CMF al ${fechaReporte}` : "Fondos Mutuos Chile"}
+              {fechaReporte ? `Datos AAFM al ${fechaReporte}` : "Fondos Mutuos Chile"}
             </Text>
           </View>
           <View style={styles.headerStats}>
@@ -367,13 +367,13 @@ export default function DashboardScreen() {
         >
           <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Clarity Fondos</Text>
           <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-            Cargando datos CMF...
+            Cargando datos AAFM...
           </Text>
         </LinearGradient>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Colors.emerald} />
           <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-            Descargando datos oficiales de la CMF
+            Descargando datos de fondos mutuos
           </Text>
           <Text style={[styles.loadingSubtext, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
             Esto puede tomar unos segundos...

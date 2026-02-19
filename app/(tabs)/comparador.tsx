@@ -277,15 +277,6 @@ export default function ComparadorScreen() {
               isDark={isDark}
               formatter={rentFormatter}
             />
-            <CompareRow
-              label="Mejor 10A"
-              values={selected.map((f) => {
-                const rents = f.series.map((s) => s.rentNominal10a).filter((r): r is number => r !== null);
-                return rents.length > 0 ? Math.max(...rents) : null;
-              })}
-              isDark={isDark}
-              formatter={rentFormatter}
-            />
           </View>
         )}
 

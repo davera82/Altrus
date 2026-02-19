@@ -337,44 +337,13 @@ export default function FondoDetailScreen() {
             <RentRow label="1 Ano" series={fondo.series} isDark={isDark} field="rentNominal1a" isHighlight />
             <RentRow label="3 Anos" series={fondo.series} isDark={isDark} field="rentNominal3a" isHighlight />
             <RentRow label="5 Anos" series={fondo.series} isDark={isDark} field="rentNominal5a" />
-            <RentRow label="10 Anos" series={fondo.series} isDark={isDark} field="rentNominal10a" />
-          </View>
-        </View>
-
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-          <View style={styles.sectionHeader}>
-            <Ionicons name="shield-checkmark" size={18} color={Colors.emerald} />
-            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-              Rentabilidad Real por Serie
-            </Text>
-          </View>
-
-          <View style={styles.rentTable}>
-            <View style={[styles.rentTableRow, { borderBottomColor: colors.separator }]}>
-              <View style={styles.rentTableLabel}>
-                <Text style={[styles.rentTableHeaderText, { color: colors.textTertiary, fontFamily: "Inter_600SemiBold" }]}>
-                  Periodo
-                </Text>
-              </View>
-              {fondo.series.map((s) => (
-                <View key={s.id} style={styles.rentTableCell}>
-                  <Text style={[styles.rentTableHeaderText, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}>
-                    {s.serie}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            <RentRow label="1 Ano" series={fondo.series} isDark={isDark} field="rentReal1a" isHighlight />
-            <RentRow label="3 Anos" series={fondo.series} isDark={isDark} field="rentReal3a" isHighlight />
-            <RentRow label="5 Anos" series={fondo.series} isDark={isDark} field="rentReal5a" />
-            <RentRow label="10 Anos" series={fondo.series} isDark={isDark} field="rentReal10a" />
           </View>
         </View>
 
         <View style={[styles.cmfBadge, { backgroundColor: isDark ? Colors.navyLight : "#F1F5F9" }]}>
           <Ionicons name="shield-checkmark" size={16} color={Colors.emerald} />
           <Text style={[styles.cmfText, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-            Datos oficiales de la CMF Chile
+            Datos AAFM Chile
           </Text>
         </View>
       </ScrollView>
