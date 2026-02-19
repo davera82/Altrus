@@ -251,6 +251,7 @@ export default function ComparadorScreen() {
             </View>
 
             <CompareRow label="AGF" values={selected.map((f) => f.agf)} isDark={isDark} />
+            <CompareRow label="Moneda" values={selected.map((f) => f.moneda)} isDark={isDark} />
             <CompareRow label="Categoria" values={selected.map((f) => f.categoriaDetalle)} isDark={isDark} />
             <CompareRow label="Series" values={selected.map((f) => f.series.map((s) => s.serie).join(", "))} isDark={isDark} />
             <CompareRow
@@ -363,7 +364,7 @@ export default function ComparadorScreen() {
                       {item.nombre}
                     </Text>
                     <Text style={[styles.modalItemAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-                      {item.agf} - {item.categoria} - {item.seriesCount} series
+                      {item.agf} - {item.moneda} - {item.categoria} - {item.seriesCount} series
                     </Text>
                   </View>
                   <Text

@@ -117,6 +117,11 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
             </Text>
           </View>
         )}
+        <View style={[styles.monedaBadge, { backgroundColor: fondo.moneda === "USD" ? "rgba(59, 130, 246, 0.1)" : "rgba(148, 163, 184, 0.08)" }]}>
+          <Text style={[styles.monedaBadgeText, { color: fondo.moneda === "USD" ? (isDark ? "#60A5FA" : "#2563EB") : colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+            {fondo.moneda}
+          </Text>
+        </View>
         <View style={styles.seriesBadge}>
           <Feather name="layers" size={11} color={colors.textTertiary} />
           <Text style={[styles.seriesText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
@@ -194,19 +199,27 @@ export default function DashboardScreen() {
   const [selectedAgf, setSelectedAgf] = useState("Todos");
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
 
-  const { fondosAgrupados, agfs, fechaReporte, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
+  const [selectedMoneda, setSelectedMoneda] = useState("Todas");
+
+  const { fondosAgrupados, agfs, monedas, fechaReporte, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
 
   const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
+  const monedaChips = useMemo(() => ["Todas", ...monedas], [monedas]);
 
   const topPerformers = useMemo(() => {
-    return [...fondosAgrupados]
+    let base = fondosAgrupados;
+    if (selectedMoneda !== "Todas") base = base.filter((f) => f.moneda === selectedMoneda);
+    return [...base]
       .filter((f) => f.bestRent1a !== null && f.bestRent1a > 0)
       .sort((a, b) => (b.bestRent1a ?? 0) - (a.bestRent1a ?? 0))
       .slice(0, 5);
-  }, [fondosAgrupados]);
+  }, [fondosAgrupados, selectedMoneda]);
 
   const filteredFondos = useMemo(() => {
     let result = fondosAgrupados;
+    if (selectedMoneda !== "Todas") {
+      result = result.filter((f) => f.moneda === selectedMoneda);
+    }
     if (selectedAgf !== "Todos") {
       result = result.filter((f) => f.agf === selectedAgf);
     }
@@ -223,7 +236,7 @@ export default function DashboardScreen() {
       );
     }
     return result;
-  }, [fondosAgrupados, selectedAgf, selectedCategoria, search]);
+  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedMoneda, search]);
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
@@ -333,6 +346,36 @@ export default function DashboardScreen() {
                 ]}
               >
                 {cat}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          {monedaChips.map((m) => (
+            <Pressable
+              key={m}
+              onPress={() => {
+                if (Platform.OS !== "web") Haptics.selectionAsync();
+                setSelectedMoneda(m);
+              }}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: selectedMoneda === m ? colors.chipBgActive : colors.chipBg,
+                  borderColor: selectedMoneda === m ? Colors.emerald : colors.cardBorder,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color: selectedMoneda === m ? colors.chipTextActive : colors.chipText,
+                    fontFamily: selectedMoneda === m ? "Inter_600SemiBold" : "Inter_500Medium",
+                  },
+                ]}
+              >
+                {m === "Todas" ? "Todas las Monedas" : m === "CLP" ? "CLP (Peso)" : m === "USD" ? "USD (Dolar)" : m}
               </Text>
             </Pressable>
           ))}
@@ -512,6 +555,8 @@ const styles = StyleSheet.create({
   volBadgeText: { fontSize: 11 },
   tacBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: "rgba(251, 191, 36, 0.1)" },
   tacBadgeText: { fontSize: 11 },
+  monedaBadge: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 },
+  monedaBadgeText: { fontSize: 10 },
   seriesBadge: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" as const },
   seriesText: { fontSize: 11 },
   emptyState: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },

@@ -41,6 +41,7 @@ const SORT_OPTIONS: { key: SortField; label: string }[] = [
 ];
 
 const CATEGORIES = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Otros"];
+const MONEDAS = ["Todas", "CLP", "USD"];
 
 function getSortValue(f: FondoAgrupado, field: SortField): number | null {
   switch (field) {
@@ -189,12 +190,16 @@ export default function RankingScreen() {
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
+  const [selectedMoneda, setSelectedMoneda] = useState("Todas");
   const [sortField, setSortField] = useState<SortField>("rar");
 
   const { fondosAgrupados, isLoading, isError } = useFondos();
 
   const rankedFondos = useMemo(() => {
     let filtered = fondosAgrupados;
+    if (selectedMoneda !== "Todas") {
+      filtered = filtered.filter((f) => f.moneda === selectedMoneda);
+    }
     if (selectedCategoria !== "Todas") {
       filtered = filtered.filter((f) => f.categoria === selectedCategoria);
     }
@@ -205,12 +210,14 @@ export default function RankingScreen() {
         const vb = getSortValue(b, sortField) ?? -Infinity;
         return vb - va;
       });
-  }, [fondosAgrupados, selectedCategoria, sortField]);
+  }, [fondosAgrupados, selectedCategoria, selectedMoneda, sortField]);
 
   const totalInCategory = useMemo(() => {
-    if (selectedCategoria === "Todas") return fondosAgrupados.length;
-    return fondosAgrupados.filter((f) => f.categoria === selectedCategoria).length;
-  }, [fondosAgrupados, selectedCategoria]);
+    let base = fondosAgrupados;
+    if (selectedMoneda !== "Todas") base = base.filter((f) => f.moneda === selectedMoneda);
+    if (selectedCategoria !== "Todas") base = base.filter((f) => f.categoria === selectedCategoria);
+    return base.length;
+  }, [fondosAgrupados, selectedCategoria, selectedMoneda]);
 
   if (isLoading) {
     return (
@@ -296,6 +303,42 @@ export default function RankingScreen() {
                   ]}
                 >
                   {opt.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Moneda
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {MONEDAS.map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  setSelectedMoneda(m);
+                }}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: selectedMoneda === m ? colors.chipBgActive : colors.chipBg,
+                    borderColor: selectedMoneda === m ? Colors.emerald : colors.cardBorder,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: selectedMoneda === m ? colors.chipTextActive : colors.chipText,
+                      fontFamily: selectedMoneda === m ? "Inter_600SemiBold" : "Inter_500Medium",
+                    },
+                  ]}
+                >
+                  {m === "Todas" ? "Todas" : m === "CLP" ? "CLP (Peso)" : m === "USD" ? "USD (Dolar)" : m}
                 </Text>
               </Pressable>
             ))}

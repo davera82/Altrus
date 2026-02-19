@@ -199,6 +199,9 @@ function RentRow({
                 fontFamily: "Inter_600SemiBold",
               },
             ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
           >
             {formatRent(s[field])}
           </Text>
@@ -283,9 +286,16 @@ export default function FondoDetailScreen() {
           <Text style={[styles.fondoNameLarge, { fontFamily: "Inter_700Bold" }]}>
             {fondo.nombre}
           </Text>
-          <Text style={[styles.fondoCategoria, { fontFamily: "Inter_400Regular" }]}>
-            {fondo.categoriaDetalle}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text style={[styles.fondoCategoria, { fontFamily: "Inter_400Regular" }]}>
+              {fondo.categoriaDetalle}
+            </Text>
+            <View style={{ backgroundColor: fondo.moneda === "USD" ? "rgba(96, 165, 250, 0.2)" : "rgba(148, 163, 184, 0.15)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+              <Text style={{ fontSize: 11, color: fondo.moneda === "USD" ? "#60A5FA" : "#94A3B8", fontFamily: "Inter_600SemiBold" }}>
+                {fondo.moneda}
+              </Text>
+            </View>
+          </View>
         </View>
       </LinearGradient>
 
@@ -458,13 +468,16 @@ export default function FondoDetailScreen() {
                         fontFamily: "Inter_600SemiBold",
                       },
                     ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
                   >
                     {formatTac(s.tac)}
                   </Text>
                 </View>
               ))}
             </View>
-            <RentRow label="MTD" series={fondo.series} isDark={isDark} field="rentMtd" />
+            <RentRow label="MTD"  series={fondo.series} isDark={isDark} field="rentMtd" />
             <RentRow label="3 Meses" series={fondo.series} isDark={isDark} field="rent3m" />
             <RentRow label="6 Meses" series={fondo.series} isDark={isDark} field="rent6m" />
             <RentRow label="YTD" series={fondo.series} isDark={isDark} field="rentYtd" isHighlight />
@@ -556,12 +569,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     alignItems: "center",
   },
-  rentTableLabel: { width: 70 },
+  rentTableLabel: { width: 60 },
   rentTableLabelText: { fontSize: 12 },
   rentTableHeaderText: { fontSize: 12, textAlign: "center" as const },
   rentTableClase: { fontSize: 9, textAlign: "center" as const, marginTop: 2 },
   rentTableCell: { flex: 1, alignItems: "center" },
-  rentTableValue: { fontSize: 13, textAlign: "center" as const },
+  rentTableValue: { fontSize: 12, textAlign: "center" as const },
   errorState: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
   errorText: { fontSize: 16 },
   backButton: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
