@@ -14,7 +14,7 @@ import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, type CMFFondo, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, type CMFFondo, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 function InfoRow({
@@ -86,6 +86,77 @@ function SerieCard({
     </Pressable>
   );
 }
+
+function SrriGauge({
+  value,
+  isDark,
+}: {
+  value: number | null;
+  isDark: boolean;
+}) {
+  const colors = isDark ? Colors.dark : Colors.light;
+  const segments = [1, 2, 3, 4, 5, 6, 7];
+  const segmentColors = [
+    "#10B981", "#34D399", "#A3E635",
+    "#FBBF24", "#FB923C", "#F87171", "#DC2626",
+  ];
+
+  return (
+    <View style={gaugeStyles.container}>
+      <View style={gaugeStyles.barRow}>
+        {segments.map((seg, idx) => {
+          const isActive = value !== null && seg <= value;
+          const isCurrent = value !== null && seg === value;
+          return (
+            <View key={seg} style={gaugeStyles.segmentWrapper}>
+              <View
+                style={[
+                  gaugeStyles.segment,
+                  {
+                    backgroundColor: isActive ? segmentColors[idx] : (isDark ? "#1E3050" : "#E2E8F0"),
+                    borderWidth: isCurrent ? 2 : 0,
+                    borderColor: isCurrent ? "#FFFFFF" : "transparent",
+                    height: isCurrent ? 28 : 20,
+                  },
+                ]}
+              />
+              <Text
+                style={[
+                  gaugeStyles.segLabel,
+                  {
+                    color: isCurrent ? segmentColors[idx] : colors.textTertiary,
+                    fontFamily: isCurrent ? "Inter_700Bold" : "Inter_400Regular",
+                    fontSize: isCurrent ? 12 : 10,
+                  },
+                ]}
+              >
+                {seg}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={gaugeStyles.labelRow}>
+        <Text style={[gaugeStyles.endLabel, { color: colors.positive, fontFamily: "Inter_500Medium" }]}>
+          Menor riesgo
+        </Text>
+        <Text style={[gaugeStyles.endLabel, { color: colors.negative, fontFamily: "Inter_500Medium" }]}>
+          Mayor riesgo
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const gaugeStyles = StyleSheet.create({
+  container: { marginTop: 4, marginBottom: 8 },
+  barRow: { flexDirection: "row", gap: 4, alignItems: "flex-end" },
+  segmentWrapper: { flex: 1, alignItems: "center" },
+  segment: { width: "100%", borderRadius: 4 },
+  segLabel: { marginTop: 4 },
+  labelRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
+  endLabel: { fontSize: 10 },
+});
 
 function RentRow({
   label,
@@ -258,24 +329,83 @@ export default function FondoDetailScreen() {
           <InfoRow label="Categoria" value={selectedSerie.categoriaDetalle} isDark={isDark} />
           <InfoRow label="Tipo" value={selectedSerie.categoria} isDark={isDark} />
           <InfoRow
-            label="Nivel de Riesgo"
-            value={riesgo}
-            valueColor={getRiskColor(riesgo, isDark)}
-            isDark={isDark}
-          />
-          <InfoRow
             label="TAC"
             value={selectedSerie.tac !== null ? formatTac(selectedSerie.tac) : "N/D"}
             valueColor={selectedSerie.tac !== null ? (isDark ? "#FBBF24" : "#D97706") : undefined}
             isDark={isDark}
           />
-          <InfoRow label="Serie Digital" value={selectedSerie.serieDigital ? "Si" : "No"} isDark={isDark} />
+          <InfoRow
+            label="SRRI"
+            value={formatSrri(selectedSerie.srri)}
+            valueColor={getSrriColor(selectedSerie.srri, isDark)}
+            isDark={isDark}
+          />
+          <InfoRow
+            label="Volatilidad"
+            value={formatVolatilidad(selectedSerie.volatilidad)}
+            valueColor={getSrriColor(selectedSerie.srri, isDark)}
+            isDark={isDark}
+          />
+          <InfoRow
+            label="RAR"
+            value={selectedSerie.indRarPond !== null ? selectedSerie.indRarPond.toFixed(2) : "N/D"}
+            valueColor={selectedSerie.indRarPond !== null ? getRentColor(selectedSerie.indRarPond, isDark) : undefined}
+            isDark={isDark}
+          />
           <InfoRow label="Codigo RUN" value={String(selectedSerie.foRun)} isDark={isDark} />
           <InfoRow label="Fecha Reporte" value={
             selectedSerie.fechaReporte
               ? `${selectedSerie.fechaReporte.slice(6,8)}/${selectedSerie.fechaReporte.slice(4,6)}/${selectedSerie.fechaReporte.slice(0,4)}`
               : "N/D"
           } isDark={isDark} />
+        </View>
+
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="shield-checkmark" size={18} color={Colors.emerald} />
+            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+              Perfil de Riesgo - Serie {selectedSerie.serie}
+            </Text>
+          </View>
+          <View style={styles.riskHeaderRow}>
+            <View style={[styles.riskLevelBadge, { backgroundColor: getSrriColor(selectedSerie.srri, isDark) + "20" }]}>
+              <Text style={[styles.riskLevelText, { color: getSrriColor(selectedSerie.srri, isDark), fontFamily: "Inter_700Bold" }]}>
+                {selectedSerie.srri !== null ? `SRRI ${selectedSerie.srri}/7` : "Sin datos SRRI"}
+              </Text>
+            </View>
+            <Text style={[styles.riskLevelLabel, { color: getSrriColor(selectedSerie.srri, isDark), fontFamily: "Inter_600SemiBold" }]}>
+              Riesgo {getSrriLabel(selectedSerie.srri)}
+            </Text>
+          </View>
+          <SrriGauge value={selectedSerie.srri} isDark={isDark} />
+          <View style={[styles.riskMetricsRow, { borderTopColor: colors.separator }]}>
+            <View style={styles.riskMetric}>
+              <Text style={[styles.riskMetricLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                Volatilidad
+              </Text>
+              <Text style={[styles.riskMetricValue, { color: getSrriColor(selectedSerie.srri, isDark), fontFamily: "Inter_700Bold" }]}>
+                {formatVolatilidad(selectedSerie.volatilidad)}
+              </Text>
+            </View>
+            <View style={[styles.riskMetricDivider, { backgroundColor: colors.separator }]} />
+            <View style={styles.riskMetric}>
+              <Text style={[styles.riskMetricLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                RAR
+              </Text>
+              <Text style={[styles.riskMetricValue, { color: selectedSerie.indRarPond !== null ? getRentColor(selectedSerie.indRarPond, isDark) : colors.textTertiary, fontFamily: "Inter_700Bold" }]}>
+                {selectedSerie.indRarPond !== null ? selectedSerie.indRarPond.toFixed(2) : "N/D"}
+              </Text>
+            </View>
+            <View style={[styles.riskMetricDivider, { backgroundColor: colors.separator }]} />
+            <View style={styles.riskMetric}>
+              <Text style={[styles.riskMetricLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                TAC
+              </Text>
+              <Text style={[styles.riskMetricValue, { color: isDark ? "#FBBF24" : "#D97706", fontFamily: "Inter_700Bold" }]}>
+                {formatTac(selectedSerie.tac)}
+              </Text>
+            </View>
+          </View>
         </View>
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -432,6 +562,32 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 16 },
   backButton: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
   backButtonText: { fontSize: 15, color: "#FFFFFF" },
+  riskHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 12,
+  },
+  riskLevelBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  riskLevelText: { fontSize: 14 },
+  riskLevelLabel: { fontSize: 14 },
+  riskMetricsRow: {
+    flexDirection: "row",
+    borderTopWidth: 1,
+    paddingTop: 14,
+    marginTop: 4,
+  },
+  riskMetric: {
+    flex: 1,
+    alignItems: "center",
+  },
+  riskMetricLabel: { fontSize: 11, marginBottom: 4 },
+  riskMetricValue: { fontSize: 16 },
+  riskMetricDivider: { width: 1, height: 32 },
   cmfBadge: {
     flexDirection: "row",
     alignItems: "center",

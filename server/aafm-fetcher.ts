@@ -251,6 +251,8 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         rentReal10a: null,
         indRarPond: stats?.rar ? parseFloat(stats.rar) : null,
         tac: stats?.tac ? Math.round(parseFloat(stats.tac) * 100) / 100 : null,
+        volatilidad: stats?.vol ? Math.round(parseFloat(stats.vol) * 100) / 100 : null,
+        srri: stats?.srri ? parseInt(stats.srri, 10) : null,
       });
     }
   }
