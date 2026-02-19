@@ -7,6 +7,7 @@ import {
   Pressable,
   Platform,
   useColorScheme,
+  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, router } from "expo-router";
@@ -16,6 +17,31 @@ import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, type CMFFondo, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
+
+const AGF_URLS: Record<string, string> = {
+  "Ameris Capital": "https://www.ameriscapital.com/fondos-mutuos",
+  "BICE Inversiones": "https://www.bfranciscodeasis.cl/fondos-mutuos/",
+  "BTG Pactual Chile": "https://www.btgpactual.cl/fondos-mutuos",
+  "Banchile": "https://sitiospublicos.bancochile.cl/banchileinversiones/fondos-mutuos",
+  "Banco Internacional": "https://www.bancointernacional.cl/inversiones/fondos-mutuos",
+  "Bancoestado": "https://www.bancoestado.cl/fondos-mutuos",
+  "Bci": "https://www.bci.cl/inversiones/fondos-mutuos",
+  "Compass Group Chile": "https://www.cgcompass.com/cl/fondos-mutuos",
+  "Credicorp Capital": "https://www.credicorpcapital.com/chile/fondos-mutuos",
+  "Fintual": "https://fintual.cl/",
+  "Itau": "https://www.itau.cl/fondos-mutuos",
+  "Larrainvial": "https://www.larrainvial.com/chile/fondos-mutuos",
+  "MBI": "https://www.mbi.cl/fondos-mutuos",
+  "Principal": "https://www.principal.cl/fondos-mutuos",
+  "Prudential": "https://www.prudentialfinanciera.cl/fondos-mutuos",
+  "Santander": "https://www.santander.cl/fondos-mutuos/",
+  "Scotia Chile": "https://www.scotiabankchile.cl/fondos-mutuos",
+  "Security": "https://www.security.cl/inversiones/fondos-mutuos",
+  "Soyfocus": "https://www.soyfocus.com/",
+  "Sura": "https://www.sura.cl/fondos-mutuos",
+  "Toesca": "https://www.toesca.cl/fondos-mutuos",
+  "Zurich Chile": "https://www.zurich.cl/fondos-mutuos",
+};
 
 function InfoRow({
   label,
@@ -487,6 +513,32 @@ export default function FondoDetailScreen() {
           </View>
         </View>
 
+        {AGF_URLS[fondo.agf] && (
+          <Pressable
+            onPress={() => {
+              if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              Linking.openURL(AGF_URLS[fondo.agf]);
+            }}
+            style={({ pressed }) => [
+              styles.invertirButton,
+              { opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <LinearGradient
+              colors={[Colors.emerald, "#059669"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.invertirGradient}
+            >
+              <Ionicons name="trending-up" size={20} color="#FFFFFF" />
+              <Text style={[styles.invertirText, { fontFamily: "Inter_700Bold" }]}>
+                Invertir en {fondo.agf}
+              </Text>
+              <Feather name="external-link" size={16} color="#FFFFFF" />
+            </LinearGradient>
+          </Pressable>
+        )}
+
         <View style={[styles.cmfBadge, { backgroundColor: isDark ? Colors.navyLight : "#F1F5F9" }]}>
           <Ionicons name="shield-checkmark" size={16} color={Colors.emerald} />
           <Text style={[styles.cmfText, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
@@ -605,6 +657,25 @@ const styles = StyleSheet.create({
   riskMetricLabel: { fontSize: 11, marginBottom: 4 },
   riskMetricValue: { fontSize: 16 },
   riskMetricDivider: { width: 1, height: 32 },
+  invertirButton: {
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 4,
+    borderRadius: 14,
+    overflow: "hidden" as const,
+  },
+  invertirGradient: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 16,
+    borderRadius: 14,
+  },
+  invertirText: {
+    fontSize: 16,
+    color: "#FFFFFF",
+  },
   cmfBadge: {
     flexDirection: "row",
     alignItems: "center",
