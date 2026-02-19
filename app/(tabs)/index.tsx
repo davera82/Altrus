@@ -541,7 +541,7 @@ const styles = StyleSheet.create({
   fondoCardRight: { alignItems: "flex-end" },
   fondoRentabilidad: { fontSize: 18 },
   fondoPeriodo: { fontSize: 11, marginTop: 2 },
-  fondoCardBottom: { flexDirection: "row", alignItems: "center", gap: 8 },
+  fondoCardBottom: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   fondoTag: {
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
   tacBadgeText: { fontSize: 11 },
   monedaBadge: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 },
   monedaBadgeText: { fontSize: 10 },
-  seriesBadge: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" as const },
+  seriesBadge: { flexDirection: "row", alignItems: "center", gap: 4 },
   seriesText: { fontSize: 11 },
   emptyState: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },
   emptyText: { fontSize: 16 },
