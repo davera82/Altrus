@@ -168,7 +168,7 @@ function RentRow({
   label: string;
   series: CMFFondo[];
   isDark: boolean;
-  field: "rentNominal1a" | "rentNominal3a" | "rentNominal5a" | "rentNominal10a" | "rentReal1a" | "rentReal3a" | "rentReal5a" | "rentReal10a";
+  field: "rentMtd" | "rent3m" | "rent6m" | "rentYtd" | "rentNominal1a" | "rentNominal3a" | "rentNominal5a" | "rentNominal10a" | "rentReal1a" | "rentReal3a" | "rentReal5a" | "rentReal10a";
   isHighlight?: boolean;
 }) {
   const colors = isDark ? Colors.dark : Colors.light;
@@ -464,8 +464,12 @@ export default function FondoDetailScreen() {
                 </View>
               ))}
             </View>
+            <RentRow label="MTD" series={fondo.series} isDark={isDark} field="rentMtd" />
+            <RentRow label="3 Meses" series={fondo.series} isDark={isDark} field="rent3m" />
+            <RentRow label="6 Meses" series={fondo.series} isDark={isDark} field="rent6m" />
+            <RentRow label="YTD" series={fondo.series} isDark={isDark} field="rentYtd" isHighlight />
             <RentRow label="1 Ano" series={fondo.series} isDark={isDark} field="rentNominal1a" isHighlight />
-            <RentRow label="3 Anos" series={fondo.series} isDark={isDark} field="rentNominal3a" isHighlight />
+            <RentRow label="3 Anos" series={fondo.series} isDark={isDark} field="rentNominal3a" />
             <RentRow label="5 Anos" series={fondo.series} isDark={isDark} field="rentNominal5a" />
           </View>
         </View>

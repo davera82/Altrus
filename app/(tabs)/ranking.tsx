@@ -1,0 +1,443 @@
+import React, { useState, useMemo } from "react";
+import {
+  StyleSheet,
+  Text,
+  View,
+  FlatList,
+  Pressable,
+  ScrollView,
+  Platform,
+  useColorScheme,
+  ActivityIndicator,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons, Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import * as Haptics from "expo-haptics";
+import Colors from "@/constants/colors";
+import {
+  getRiskColor,
+  formatRent,
+  getRentColor,
+  formatTac,
+  formatVolatilidad,
+  getSrriColor,
+  type FondoAgrupado,
+} from "@/lib/fondos-data";
+import { useFondos } from "@/lib/fondos-context";
+
+type SortField = "rar" | "rent1a" | "rentMtd" | "rent3m" | "rent6m" | "rentYtd" | "rent3a" | "rent5a";
+
+const SORT_OPTIONS: { key: SortField; label: string }[] = [
+  { key: "rar", label: "RAR" },
+  { key: "rentMtd", label: "MTD" },
+  { key: "rent3m", label: "3M" },
+  { key: "rent6m", label: "6M" },
+  { key: "rentYtd", label: "YTD" },
+  { key: "rent1a", label: "1A" },
+  { key: "rent3a", label: "3A" },
+  { key: "rent5a", label: "5A" },
+];
+
+const CATEGORIES = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Otros"];
+
+function getSortValue(f: FondoAgrupado, field: SortField): number | null {
+  switch (field) {
+    case "rar": return f.bestRar;
+    case "rentMtd": return f.bestRentMtd;
+    case "rent3m": return f.bestRent3m;
+    case "rent6m": return f.bestRent6m;
+    case "rentYtd": return f.bestRentYtd;
+    case "rent1a": return f.bestRent1a;
+    case "rent3a": return f.bestRent3a;
+    case "rent5a": return f.bestRent5a;
+  }
+}
+
+function getMedalColor(rank: number): string | null {
+  if (rank === 1) return "#FFD700";
+  if (rank === 2) return "#C0C0C0";
+  if (rank === 3) return "#CD7F32";
+  return null;
+}
+
+function RankingCard({
+  fondo,
+  rank,
+  isDark,
+  sortField,
+}: {
+  fondo: FondoAgrupado;
+  rank: number;
+  isDark: boolean;
+  sortField: SortField;
+}) {
+  const colors = isDark ? Colors.dark : Colors.light;
+  const sortVal = getSortValue(fondo, sortField);
+  const medalColor = getMedalColor(rank);
+  const isRar = sortField === "rar";
+
+  const handlePress = () => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push({ pathname: "/fondo/[id]", params: { id: String(fondo.foRun) } });
+  };
+
+  return (
+    <Pressable
+      onPress={handlePress}
+      testID={`ranking-card-${fondo.foRun}`}
+      style={({ pressed }) => [
+        styles.rankCard,
+        {
+          backgroundColor: colors.card,
+          borderColor: rank <= 3 ? (medalColor + "60") : colors.cardBorder,
+          borderWidth: rank <= 3 ? 1.5 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+          opacity: pressed ? 0.9 : 1,
+        },
+      ]}
+    >
+      <View style={styles.rankLeft}>
+        <View
+          style={[
+            styles.rankBadge,
+            {
+              backgroundColor: medalColor
+                ? medalColor + "25"
+                : isDark ? "#1E3050" : "#F1F5F9",
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.rankNumber,
+              {
+                color: medalColor || colors.textTertiary,
+                fontFamily: rank <= 3 ? "Inter_700Bold" : "Inter_600SemiBold",
+              },
+            ]}
+          >
+            {rank}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.rankCenter}>
+        <Text
+          style={[styles.rankNombre, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}
+          numberOfLines={1}
+        >
+          {fondo.nombre}
+        </Text>
+        <Text style={[styles.rankAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+          {fondo.agf}
+        </Text>
+        <View style={styles.rankMeta}>
+          <Text style={[styles.rankCat, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+            {fondo.categoriaDetalle}
+          </Text>
+          {fondo.bestSrri !== null && (
+            <View style={[styles.rankSrriBadge, { backgroundColor: getSrriColor(fondo.bestSrri, isDark) + "20" }]}>
+              <Text style={[styles.rankSrriText, { color: getSrriColor(fondo.bestSrri, isDark), fontFamily: "Inter_600SemiBold" }]}>
+                SRRI {fondo.bestSrri}/7
+              </Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      <View style={styles.rankRight}>
+        <Text
+          style={[
+            styles.rankValue,
+            {
+              color: isRar
+                ? (sortVal !== null ? getRentColor(sortVal, isDark) : colors.textTertiary)
+                : getRentColor(sortVal, isDark),
+              fontFamily: "Inter_700Bold",
+            },
+          ]}
+        >
+          {isRar
+            ? (sortVal !== null ? sortVal.toFixed(2) : "N/D")
+            : formatRent(sortVal)}
+        </Text>
+        <Text style={[styles.rankValueLabel, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+          {SORT_OPTIONS.find((o) => o.key === sortField)?.label}
+        </Text>
+        {!isRar && fondo.bestRar !== null && (
+          <Text style={[styles.rankRarSub, { color: getRentColor(fondo.bestRar, isDark), fontFamily: "Inter_500Medium" }]}>
+            RAR {fondo.bestRar.toFixed(2)}
+          </Text>
+        )}
+        {isRar && fondo.bestRent1a !== null && (
+          <Text style={[styles.rankRarSub, { color: getRentColor(fondo.bestRent1a, isDark), fontFamily: "Inter_500Medium" }]}>
+            1A {formatRent(fondo.bestRent1a)}
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+export default function RankingScreen() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const colors = isDark ? Colors.dark : Colors.light;
+  const insets = useSafeAreaInsets();
+  const webTopPadding = Platform.OS === "web" ? 67 : 0;
+
+  const [selectedCategoria, setSelectedCategoria] = useState("Todas");
+  const [sortField, setSortField] = useState<SortField>("rar");
+
+  const { fondosAgrupados, isLoading, isError } = useFondos();
+
+  const rankedFondos = useMemo(() => {
+    let filtered = fondosAgrupados;
+    if (selectedCategoria !== "Todas") {
+      filtered = filtered.filter((f) => f.categoria === selectedCategoria);
+    }
+    return filtered
+      .filter((f) => getSortValue(f, sortField) !== null)
+      .sort((a, b) => {
+        const va = getSortValue(a, sortField) ?? -Infinity;
+        const vb = getSortValue(b, sortField) ?? -Infinity;
+        return vb - va;
+      });
+  }, [fondosAgrupados, selectedCategoria, sortField]);
+
+  const totalInCategory = useMemo(() => {
+    if (selectedCategoria === "Todas") return fondosAgrupados.length;
+    return fondosAgrupados.filter((f) => f.categoria === selectedCategoria).length;
+  }, [fondosAgrupados, selectedCategoria]);
+
+  if (isLoading) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <LinearGradient
+          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+        >
+          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
+        </LinearGradient>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Colors.emerald} />
+        </View>
+      </View>
+    );
+  }
+
+  if (isError) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.loadingContainer}>
+          <Feather name="alert-circle" size={48} color={colors.negative} />
+          <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+            Error al cargar datos
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  const renderHeader = () => (
+    <View>
+      <LinearGradient
+        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+        style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+      >
+        <View style={styles.headerContent}>
+          <View>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+              Fondos ordenados por rendimiento
+            </Text>
+          </View>
+          <View style={styles.headerStat}>
+            <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
+              {rankedFondos.length}
+            </Text>
+            <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>
+              de {totalInCategory}
+            </Text>
+          </View>
+        </View>
+      </LinearGradient>
+
+      <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Ordenar por
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {SORT_OPTIONS.map((opt) => (
+              <Pressable
+                key={opt.key}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  setSortField(opt.key);
+                }}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: sortField === opt.key ? Colors.emerald : colors.chipBg,
+                    borderColor: sortField === opt.key ? Colors.emerald : colors.cardBorder,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: sortField === opt.key ? "#FFFFFF" : colors.chipText,
+                      fontFamily: sortField === opt.key ? "Inter_600SemiBold" : "Inter_500Medium",
+                    },
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Categoria
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {CATEGORIES.map((cat) => (
+              <Pressable
+                key={cat}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  setSelectedCategoria(cat);
+                }}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: selectedCategoria === cat ? colors.chipBgActive : colors.chipBg,
+                    borderColor: selectedCategoria === cat ? Colors.emerald : colors.cardBorder,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: selectedCategoria === cat ? colors.chipTextActive : colors.chipText,
+                      fontFamily: selectedCategoria === cat ? "Inter_600SemiBold" : "Inter_500Medium",
+                    },
+                  ]}
+                >
+                  {cat}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </View>
+
+      <View style={[styles.listHeader, { backgroundColor: colors.background }]}>
+        <View style={styles.listHeaderRow}>
+          <Ionicons name="trophy" size={18} color={Colors.emerald} />
+          <Text style={[styles.listHeaderTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+            {selectedCategoria === "Todas" ? "Todos los Fondos" : selectedCategoria}
+          </Text>
+        </View>
+        <Text style={[styles.listHeaderSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+          {sortField === "rar"
+            ? "Ordenados por retorno ajustado por riesgo (RAR)"
+            : `Ordenados por rentabilidad ${SORT_OPTIONS.find((o) => o.key === sortField)?.label}`}
+        </Text>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <FlatList
+        data={rankedFondos}
+        keyExtractor={(item) => String(item.foRun)}
+        renderItem={({ item, index }) => (
+          <RankingCard fondo={item} rank={index + 1} isDark={isDark} sortField={sortField} />
+        )}
+        ListHeaderComponent={renderHeader}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={20}
+        maxToRenderPerBatch={25}
+        windowSize={10}
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <Feather name="bar-chart-2" size={48} color={colors.textTertiary} />
+            <Text style={[styles.emptyText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+              Sin datos para esta categoria
+            </Text>
+          </View>
+        }
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: { paddingHorizontal: 20, paddingBottom: 16 },
+  headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
+  headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
+  headerStat: { alignItems: "center" },
+  headerStatValue: { fontSize: 22, color: Colors.emeraldLight },
+  headerStatLabel: { fontSize: 11, color: "#94A3B8", marginTop: 2 },
+  filtersSection: { paddingTop: 12, paddingBottom: 4, gap: 10 },
+  filterGroup: { gap: 6 },
+  filterLabel: { fontSize: 12, paddingHorizontal: 20 },
+  filterRow: { paddingHorizontal: 16, gap: 8 },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  chipText: { fontSize: 13 },
+  listHeader: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
+  listHeaderRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
+  listHeaderTitle: { fontSize: 18 },
+  listHeaderSub: { fontSize: 12 },
+  listContent: {},
+  rankCard: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 14,
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  rankLeft: {},
+  rankBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rankNumber: { fontSize: 14 },
+  rankCenter: { flex: 1 },
+  rankNombre: { fontSize: 14, marginBottom: 2 },
+  rankAgf: { fontSize: 12, marginBottom: 4 },
+  rankMeta: { flexDirection: "row", alignItems: "center", gap: 6 },
+  rankCat: { fontSize: 10 },
+  rankSrriBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  rankSrriText: { fontSize: 9 },
+  rankRight: { alignItems: "flex-end", minWidth: 70 },
+  rankValue: { fontSize: 17 },
+  rankValueLabel: { fontSize: 10, marginTop: 2 },
+  rankRarSub: { fontSize: 10, marginTop: 2 },
+  emptyState: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },
+  emptyText: { fontSize: 16 },
+  loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
+  loadingText: { fontSize: 16, textAlign: "center" as const },
+});

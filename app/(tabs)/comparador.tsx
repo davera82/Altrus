@@ -295,32 +295,13 @@ export default function ComparadorScreen() {
                 return { text: formatTac(Number(v)), color: isDark ? "#FBBF24" : "#D97706" };
               }}
             />
-            <CompareRow
-              label="Mejor 1A"
-              values={selected.map((f) => f.bestRent1a)}
-              isDark={isDark}
-              isHighlight
-              formatter={rentFormatter}
-            />
-            <CompareRow
-              label="Mejor 3A"
-              values={selected.map((f) => {
-                const rents = f.series.map((s) => s.rentNominal3a).filter((r): r is number => r !== null);
-                return rents.length > 0 ? Math.max(...rents) : null;
-              })}
-              isDark={isDark}
-              isHighlight
-              formatter={rentFormatter}
-            />
-            <CompareRow
-              label="Mejor 5A"
-              values={selected.map((f) => {
-                const rents = f.series.map((s) => s.rentNominal5a).filter((r): r is number => r !== null);
-                return rents.length > 0 ? Math.max(...rents) : null;
-              })}
-              isDark={isDark}
-              formatter={rentFormatter}
-            />
+            <CompareRow label="MTD" values={selected.map((f) => f.bestRentMtd)} isDark={isDark} formatter={rentFormatter} />
+            <CompareRow label="3 Meses" values={selected.map((f) => f.bestRent3m)} isDark={isDark} formatter={rentFormatter} />
+            <CompareRow label="6 Meses" values={selected.map((f) => f.bestRent6m)} isDark={isDark} formatter={rentFormatter} />
+            <CompareRow label="YTD" values={selected.map((f) => f.bestRentYtd)} isDark={isDark} isHighlight formatter={rentFormatter} />
+            <CompareRow label="Mejor 1A" values={selected.map((f) => f.bestRent1a)} isDark={isDark} isHighlight formatter={rentFormatter} />
+            <CompareRow label="Mejor 3A" values={selected.map((f) => f.bestRent3a)} isDark={isDark} formatter={rentFormatter} />
+            <CompareRow label="Mejor 5A" values={selected.map((f) => f.bestRent5a)} isDark={isDark} formatter={rentFormatter} />
           </View>
         )}
 

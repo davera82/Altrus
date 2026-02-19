@@ -9,6 +9,10 @@ export interface CMFFondo {
   claseInversionista: string;
   serieDigital: boolean;
   fechaReporte: string;
+  rentMtd: number | null;
+  rent3m: number | null;
+  rent6m: number | null;
+  rentYtd: number | null;
   rentNominal1a: number | null;
   rentReal1a: number | null;
   rentNominal3a: number | null;
@@ -30,7 +34,14 @@ export interface FondoAgrupado {
   categoria: string;
   categoriaDetalle: string;
   series: CMFFondo[];
+  bestRentMtd: number | null;
+  bestRent3m: number | null;
+  bestRent6m: number | null;
+  bestRentYtd: number | null;
   bestRent1a: number | null;
+  bestRent3a: number | null;
+  bestRent5a: number | null;
+  bestRar: number | null;
   seriesCount: number;
   tacRange: { min: number; max: number } | null;
   srriRange: { min: number; max: number } | null;
@@ -61,21 +72,17 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
     }
   }
 
+  const bestOf = (arr: CMFFondo[], field: keyof CMFFondo): number | null => {
+    const vals = arr.map((s) => s[field] as number | null).filter((v): v is number => v !== null);
+    return vals.length > 0 ? Math.max(...vals) : null;
+  };
+
   const result: FondoAgrupado[] = [];
   for (const [foRun, series] of map) {
     const first = series[0];
-    const rents = series
-      .map((s) => s.rentNominal1a)
-      .filter((r): r is number => r !== null);
-    const tacs = series
-      .map((s) => s.tac)
-      .filter((t): t is number => t !== null);
-    const srris = series
-      .map((s) => s.srri)
-      .filter((s): s is number => s !== null);
-    const vols = series
-      .map((s) => s.volatilidad)
-      .filter((v): v is number => v !== null);
+    const tacs = series.map((s) => s.tac).filter((t): t is number => t !== null);
+    const srris = series.map((s) => s.srri).filter((s): s is number => s !== null);
+    const vols = series.map((s) => s.volatilidad).filter((v): v is number => v !== null);
     result.push({
       foRun,
       nombre: first.nombre,
@@ -83,7 +90,14 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       categoria: first.categoria,
       categoriaDetalle: first.categoriaDetalle,
       series: series.sort((a, b) => a.serie.localeCompare(b.serie)),
-      bestRent1a: rents.length > 0 ? Math.max(...rents) : null,
+      bestRentMtd: bestOf(series, "rentMtd"),
+      bestRent3m: bestOf(series, "rent3m"),
+      bestRent6m: bestOf(series, "rent6m"),
+      bestRentYtd: bestOf(series, "rentYtd"),
+      bestRent1a: bestOf(series, "rentNominal1a"),
+      bestRent3a: bestOf(series, "rentNominal3a"),
+      bestRent5a: bestOf(series, "rentNominal5a"),
+      bestRar: bestOf(series, "indRarPond"),
       seriesCount: series.length,
       tacRange: tacs.length > 0 ? { min: Math.min(...tacs), max: Math.max(...tacs) } : null,
       srriRange: srris.length > 0 ? { min: Math.min(...srris), max: Math.max(...srris) } : null,

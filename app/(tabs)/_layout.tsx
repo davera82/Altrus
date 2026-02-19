@@ -14,6 +14,10 @@ function NativeTabLayout() {
         <Icon sf={{ default: "chart.bar", selected: "chart.bar.fill" }} md="dashboard" />
         <Label>Dashboard</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="ranking">
+        <Icon sf={{ default: "trophy", selected: "trophy.fill" }} md="emoji_events" />
+        <Label>Ranking</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="comparador">
         <Icon sf={{ default: "arrow.left.arrow.right", selected: "arrow.left.arrow.right" }} md="compare_arrows" />
         <Label>Comparar</Label>
@@ -74,6 +78,15 @@ function ClassicTabLayout() {
           title: "Dashboard",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="bar-chart" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="ranking"
+        options={{
+          title: "Ranking",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="trophy" size={size} color={color} />
           ),
         }}
       />
