@@ -17,7 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Otros"];
@@ -101,6 +101,15 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
             {riesgo}
           </Text>
         </View>
+        {fondo.tacRange && (
+          <View style={styles.tacBadge}>
+            <Text style={[styles.tacBadgeText, { color: isDark ? "#FBBF24" : "#D97706", fontFamily: "Inter_500Medium" }]}>
+              TAC {fondo.tacRange.min === fondo.tacRange.max
+                ? formatTac(fondo.tacRange.min)
+                : `${formatTac(fondo.tacRange.min)}-${formatTac(fondo.tacRange.max)}`}
+            </Text>
+          </View>
+        )}
         <View style={styles.seriesBadge}>
           <Feather name="layers" size={11} color={colors.textTertiary} />
           <Text style={[styles.seriesText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
@@ -492,6 +501,8 @@ const styles = StyleSheet.create({
   fondoTagText: { fontSize: 11 },
   riskBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   riskText: { fontSize: 11 },
+  tacBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: "rgba(251, 191, 36, 0.1)" },
+  tacBadgeText: { fontSize: 11 },
   seriesBadge: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" as const },
   seriesText: { fontSize: 11 },
   emptyState: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },

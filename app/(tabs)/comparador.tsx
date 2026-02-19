@@ -17,7 +17,7 @@ import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 function CompareRow({
@@ -238,6 +238,18 @@ export default function ComparadorScreen() {
               values={selected.map((f) => getRiskFromRent(f))}
               isDark={isDark}
               formatter={riskFormatter}
+            />
+            <CompareRow
+              label="TAC (min)"
+              values={selected.map((f) => {
+                const tacs = f.series.map((s) => s.tac).filter((t): t is number => t !== null);
+                return tacs.length > 0 ? Math.min(...tacs) : null;
+              })}
+              isDark={isDark}
+              formatter={(v) => {
+                if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+                return { text: formatTac(Number(v)), color: isDark ? "#FBBF24" : "#D97706" };
+              }}
             />
             <CompareRow
               label="Mejor 1A"

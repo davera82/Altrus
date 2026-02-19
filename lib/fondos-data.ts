@@ -18,6 +18,7 @@ export interface CMFFondo {
   rentNominal10a: number | null;
   rentReal10a: number | null;
   indRarPond: number | null;
+  tac: number | null;
 }
 
 export interface FondoAgrupado {
@@ -29,6 +30,7 @@ export interface FondoAgrupado {
   series: CMFFondo[];
   bestRent1a: number | null;
   seriesCount: number;
+  tacRange: { min: number; max: number } | null;
 }
 
 export interface CMFResponse {
@@ -60,6 +62,9 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
     const rents = series
       .map((s) => s.rentNominal1a)
       .filter((r): r is number => r !== null);
+    const tacs = series
+      .map((s) => s.tac)
+      .filter((t): t is number => t !== null);
     result.push({
       foRun,
       nombre: first.nombre,
@@ -69,6 +74,7 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       series: series.sort((a, b) => a.serie.localeCompare(b.serie)),
       bestRent1a: rents.length > 0 ? Math.max(...rents) : null,
       seriesCount: series.length,
+      tacRange: tacs.length > 0 ? { min: Math.min(...tacs), max: Math.max(...tacs) } : null,
     });
   }
   return result;
@@ -100,6 +106,11 @@ export function getRiskColor(riesgo: string, isDark: boolean): string {
     default:
       return isDark ? "#94A3B8" : "#64748B";
   }
+}
+
+export function formatTac(value: number | null): string {
+  if (value === null || value === undefined) return "N/D";
+  return `${value.toFixed(2)}%`;
 }
 
 export function formatRent(value: number | null): string {

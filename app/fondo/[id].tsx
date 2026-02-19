@@ -14,7 +14,7 @@ import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, type CMFFondo, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, type CMFFondo, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 function InfoRow({
@@ -263,6 +263,12 @@ export default function FondoDetailScreen() {
             valueColor={getRiskColor(riesgo, isDark)}
             isDark={isDark}
           />
+          <InfoRow
+            label="TAC"
+            value={selectedSerie.tac !== null ? formatTac(selectedSerie.tac) : "N/D"}
+            valueColor={selectedSerie.tac !== null ? (isDark ? "#FBBF24" : "#D97706") : undefined}
+            isDark={isDark}
+          />
           <InfoRow label="Serie Digital" value={selectedSerie.serieDigital ? "Si" : "No"} isDark={isDark} />
           <InfoRow label="Codigo RUN" value={String(selectedSerie.foRun)} isDark={isDark} />
           <InfoRow label="Fecha Reporte" value={
@@ -294,6 +300,36 @@ export default function FondoDetailScreen() {
                   </Text>
                   <Text style={[styles.rentTableClase, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
                     {s.claseInversionista.length > 8 ? s.claseInversionista.slice(0, 8) + ".." : s.claseInversionista}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <View
+              style={[
+                styles.rentTableRow,
+                {
+                  backgroundColor: isDark ? "rgba(251, 191, 36, 0.06)" : "rgba(251, 191, 36, 0.04)",
+                  borderBottomColor: colors.separator,
+                },
+              ]}
+            >
+              <View style={styles.rentTableLabel}>
+                <Text style={[styles.rentTableLabelText, { color: isDark ? "#FBBF24" : "#D97706", fontFamily: "Inter_600SemiBold" }]}>
+                  TAC
+                </Text>
+              </View>
+              {fondo.series.map((s) => (
+                <View key={s.id} style={styles.rentTableCell}>
+                  <Text
+                    style={[
+                      styles.rentTableValue,
+                      {
+                        color: isDark ? "#FBBF24" : "#D97706",
+                        fontFamily: "Inter_600SemiBold",
+                      },
+                    ]}
+                  >
+                    {formatTac(s.tac)}
                   </Text>
                 </View>
               ))}
