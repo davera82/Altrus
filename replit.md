@@ -6,24 +6,27 @@ Mobile app for comparing Chilean mutual funds (Fondos Mutuos) by profitability, 
 ## Architecture
 - **Frontend**: Expo Router with file-based routing, React Native
 - **Backend**: Express TypeScript server on port 5000
-- **Data**: Local JSON dataset in `lib/fondos-data.ts` with 12 real Chilean mutual funds
-- **State**: Local state with useState, no persistence needed for this MVP
-- **Charts**: react-native-chart-kit for fund performance visualization
+- **Data**: Real-time CMF data (2,035 entries from 22 AGFs), grouped into 445 unique funds by foRun
+- **Grouping**: `FondoAgrupado` type groups multiple series (A, APV, I, etc.) under one fund via `agruparFondos()` in `lib/fondos-data.ts`
+- **State**: FondosContext provides both raw `fondos` and `fondosAgrupados` via React Context + React Query
 - **Font**: Inter (Google Fonts via @expo-google-fonts/inter)
 
 ## Key Screens
-1. **Dashboard** (`app/(tabs)/index.tsx`) - Search, AGF/Category filters, Top 5 performers, fund list
-2. **Comparador** (`app/(tabs)/comparador.tsx`) - Select up to 3 funds, vertical comparison table
+1. **Dashboard** (`app/(tabs)/index.tsx`) - Shows one card per grouped fund (445 total), with series count badge, "Mejor 1 Ano" (best return across series), AGF/Category filters, Top 5 performers
+2. **Comparador** (`app/(tabs)/comparador.tsx`) - Select up to 3 grouped funds, compare best returns across series (Mejor 1A/3A/5A/10A)
 3. **Educacion** (`app/(tabs)/educacion.tsx`) - Financial education (TAC, Volatility, Fund types, etc.)
-4. **Fund Detail** (`app/fondo/[id].tsx`) - Charts, technical sheet, performance summary
+4. **Fund Detail** (`app/fondo/[id].tsx`) - id = foRun. Shows all series with selectable chips, ficha tecnica per serie, and rentability comparison tables (nominal & real) across all series
+
+## Data Model
+- `CMFFondo`: Individual series entry (nombre, agf, serie, foRun, rentNominal1a/3a/5a/10a, rentReal1a/3a/5a/10a, etc.)
+- `FondoAgrupado`: Grouped fund (foRun, nombre, agf, series[], bestRent1a, seriesCount)
+- Navigation uses foRun as the fund identifier (not individual series id)
 
 ## Theme
 - Emerald green (#10B981) + Deep blue (#0A1628)
 - Dark mode support via useColorScheme
 - Custom Inter font family
 
-## Data Structure
-Funds include: nombre, agf, categoria, tac, riesgo, focoInversion, moneda, patrimonio, rentabilidad (30d, 1y, YTD), volatilidadAnual, rentabilidadHistorica (12 months)
-
 ## Recent Changes
-- Initial build: Feb 2026
+- Feb 2026: Initial build with real CMF data
+- Feb 2026: Grouped funds by foRun - Dashboard shows 445 unique funds instead of 2,035 individual series. Fund detail shows all series in comparison tables. Comparador compares best returns across series.
