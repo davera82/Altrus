@@ -6,8 +6,8 @@ import type { CMFFondo } from "./cmf-parser";
 const AAFM_API_BASE = "https://api.dashboardffmm.abaqus.cl/api";
 const CACHE_JSON = path.join("/tmp", "aafm_fondos_parsed.json");
 const CACHE_TTL = 6 * 60 * 60 * 1000;
-const BATCH_SIZE = 5;
-const REQUEST_DELAY = 200;
+const BATCH_SIZE = 10;
+const REQUEST_DELAY = 100;
 
 let cachedData: CMFFondo[] | null = null;
 let lastFetchTime = 0;
@@ -141,8 +141,18 @@ function mapCategoriaFromAAFM(fundType: string): string {
   return "Otros";
 }
 
+const EXTRA_CATEGORY_CODES: Record<string, string> = {
+  "RF<365INT": "Deuda < 365 Dias Int.",
+  "FDOICALNAC": "Inversionistas Calificados Nacional",
+  "FDOACCNACO": "Accionario Nac. Otros",
+  "FDOACCBRA": "Accionario Brasil",
+  "FDOACCSECT": "Accionario Sectorial",
+  "FDOACCEEME": "Accionario Europa Emergente",
+  "FDOICALINT": "Inversionistas Calificados Internacional",
+};
+
 function mapCategoryCode(code: string, fundTypes: Map<string, string>): string {
-  return fundTypes.get(code) || code || "Sin Categoria";
+  return fundTypes.get(code) || EXTRA_CATEGORY_CODES[code] || code || "Sin Categoria";
 }
 
 async function fetchAllFundsData(): Promise<CMFFondo[]> {
@@ -208,7 +218,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
   for (const fund of activeFunds) {
     const returns = allReturns.get(fund.id);
     const statsMap = allStats.get(fund.run);
-    const categoriaDetalle = mapCategoryCode(fund.category, fundTypeMap);
+    const categoriaDetalle = returns?.fund.fund_type || mapCategoryCode(fund.category, fundTypeMap);
 
     if (!returns || returns.share_classes.length === 0) {
       continue;
@@ -218,16 +228,17 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
       const serieName = sc.name;
       const stats = statsMap?.get(serieName);
       const r = sc.standard_periods_returns;
+      const serieType = sc.type || "";
 
       fondos.push({
         id: `${fund.run}-${serieName}`,
         foRun: fund.run,
         serie: serieName,
-        nombre: fund.name.replace(/^FONDO MUTUO\s+/i, ""),
+        nombre: returns.fund.name || fund.name.replace(/^FONDO MUTUO\s+/i, ""),
         agf: fund.administrator.name,
         categoria: mapCategoriaFromAAFM(categoriaDetalle),
         categoriaDetalle,
-        claseInversionista: sc.is_institutional ? "Calificado" : "General",
+        claseInversionista: sc.is_institutional ? "Calificado" : (serieType === "APV" ? "APV" : "General"),
         serieDigital: false,
         fechaReporte: todayStr,
         rentNominal1a: r["1y"] ?? null,
