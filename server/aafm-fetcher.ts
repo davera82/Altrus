@@ -1,0 +1,288 @@
+import * as https from "https";
+import * as fs from "fs";
+import * as path from "path";
+import type { CMFFondo } from "./cmf-parser";
+
+const AAFM_API_BASE = "https://api.dashboardffmm.abaqus.cl/api";
+const CACHE_JSON = path.join("/tmp", "aafm_fondos_parsed.json");
+const CACHE_TTL = 6 * 60 * 60 * 1000;
+const BATCH_SIZE = 5;
+const REQUEST_DELAY = 200;
+
+let cachedData: CMFFondo[] | null = null;
+let lastFetchTime = 0;
+
+interface AAFMFund {
+  id: string;
+  run: number;
+  name: string;
+  abbreviation: string;
+  administrator: { id: string; run: number; name: string };
+  category: string;
+  fund_type: string;
+  is_active: boolean;
+  has_visible_share_classes: boolean;
+  currency: string;
+}
+
+interface AAFMFundsList {
+  funds: AAFMFund[];
+  asset_managers: { id: string; name: string; run: number }[];
+  fund_types: { code: string; description: string }[];
+}
+
+interface AAFMShareClassReturns {
+  id: string;
+  name: string;
+  type: string | null;
+  min_amount: string;
+  is_institutional: boolean;
+  predecessor_chain: string[];
+  standard_periods_returns: {
+    mtd: number | null;
+    "3m": number | null;
+    "6m": number | null;
+    ytd: number | null;
+    "1y": number | null;
+    "3y": number | null;
+    "5y": number | null;
+  };
+}
+
+interface AAFMFundReturns {
+  fund: {
+    id: string;
+    run: number;
+    name: string;
+    abbreviation: string;
+    administrator: string;
+    fund_type: string;
+    currency: string;
+  };
+  standard_periods_returns: Record<string, string>;
+  share_classes: AAFMShareClassReturns[];
+}
+
+interface AAFMShareClassStats {
+  name: string;
+  type: string;
+  tac: string | null;
+  is_institutional: boolean;
+  min_amount: string;
+  currency: string;
+  srri: string | null;
+  performance: string | null;
+  rar: string | null;
+  vol: string | null;
+}
+
+interface AAFMFundStats {
+  run: number;
+  name: string;
+  currency: string;
+  administrator: { id: string; run: number; name: string };
+  share_classes: AAFMShareClassStats[];
+  fund_type: string;
+}
+
+function fetchJSON<T>(url: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      url,
+      {
+        timeout: 30000,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+          Accept: "application/json",
+          Origin: "https://fondosmutuos.aafm.cl",
+          Referer: "https://fondosmutuos.aafm.cl/",
+        },
+      },
+      (response) => {
+        if (response.statusCode === 301 || response.statusCode === 302) {
+          const redirectUrl = response.headers.location;
+          if (redirectUrl) {
+            fetchJSON<T>(redirectUrl).then(resolve).catch(reject);
+            return;
+          }
+        }
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => {
+          try {
+            const body = Buffer.concat(chunks).toString();
+            resolve(JSON.parse(body));
+          } catch (err) {
+            reject(new Error(`Failed to parse JSON from ${url}`));
+          }
+        });
+      }
+    );
+    req.on("error", reject);
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error(`Timeout fetching ${url}`));
+    });
+  });
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function mapCategoriaFromAAFM(fundType: string): string {
+  if (!fundType) return "Otros";
+  const f = fundType.toLowerCase();
+  if (f.includes("accionario")) return "Accionario";
+  if (f.includes("deuda") || f.includes("rf")) return "Deuda";
+  if (f.includes("balanceado")) return "Balanceado";
+  if (f.includes("estructurado")) return "Estructurado";
+  if (f.includes("inversionistas calificados")) return "Otros";
+  return "Otros";
+}
+
+function mapCategoryCode(code: string, fundTypes: Map<string, string>): string {
+  return fundTypes.get(code) || code || "Sin Categoria";
+}
+
+async function fetchAllFundsData(): Promise<CMFFondo[]> {
+  console.log("[AAFM] Fetching fund list...");
+  const fundsList = await fetchJSON<AAFMFundsList>(`${AAFM_API_BASE}/funds-list/`);
+
+  const fundTypeMap = new Map<string, string>();
+  for (const ft of fundsList.fund_types) {
+    fundTypeMap.set(ft.code, ft.description);
+  }
+
+  const activeFunds = fundsList.funds.filter((f) => f.is_active && f.has_visible_share_classes);
+  console.log(`[AAFM] Found ${activeFunds.length} active funds with series`);
+
+  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+
+  const allReturns = new Map<string, AAFMFundReturns>();
+  const allStats = new Map<number, Map<string, AAFMShareClassStats>>();
+
+  for (let i = 0; i < activeFunds.length; i += BATCH_SIZE) {
+    const batch = activeFunds.slice(i, i + BATCH_SIZE);
+
+    const returnsPromises = batch.map((fund) =>
+      fetchJSON<AAFMFundReturns>(`${AAFM_API_BASE}/fund-series-returns/?fund_ids=${fund.id}`).catch((err) => {
+        console.warn(`[AAFM] Failed to fetch returns for ${fund.name} (${fund.run}):`, err.message);
+        return null;
+      })
+    );
+
+    const statsQuery = batch.map((f) => `fund_ids=${f.id}`).join("&");
+    const statsPromise = fetchJSON<AAFMFundStats[]>(`${AAFM_API_BASE}/funds-stats/?${statsQuery}&period=1Y`).catch(
+      (err) => {
+        console.warn(`[AAFM] Failed to fetch stats for batch starting at ${i}:`, err.message);
+        return [] as AAFMFundStats[];
+      }
+    );
+
+    const [returnsResults, statsResults] = await Promise.all([Promise.all(returnsPromises), statsPromise]);
+
+    for (const ret of returnsResults) {
+      if (ret) allReturns.set(ret.fund.id, ret);
+    }
+
+    for (const stat of statsResults) {
+      const seriesMap = new Map<string, AAFMShareClassStats>();
+      for (const sc of stat.share_classes) {
+        seriesMap.set(sc.name, sc);
+      }
+      allStats.set(stat.run, seriesMap);
+    }
+
+    if (i + BATCH_SIZE < activeFunds.length) {
+      await sleep(REQUEST_DELAY);
+    }
+
+    if ((i + BATCH_SIZE) % 50 === 0 || i + BATCH_SIZE >= activeFunds.length) {
+      console.log(`[AAFM] Fetched ${Math.min(i + BATCH_SIZE, activeFunds.length)}/${activeFunds.length} funds`);
+    }
+  }
+
+  const fondos: CMFFondo[] = [];
+
+  for (const fund of activeFunds) {
+    const returns = allReturns.get(fund.id);
+    const statsMap = allStats.get(fund.run);
+    const categoriaDetalle = mapCategoryCode(fund.category, fundTypeMap);
+
+    if (!returns || returns.share_classes.length === 0) {
+      continue;
+    }
+
+    for (const sc of returns.share_classes) {
+      const serieName = sc.name;
+      const stats = statsMap?.get(serieName);
+      const r = sc.standard_periods_returns;
+
+      fondos.push({
+        id: `${fund.run}-${serieName}`,
+        foRun: fund.run,
+        serie: serieName,
+        nombre: fund.name.replace(/^FONDO MUTUO\s+/i, ""),
+        agf: fund.administrator.name,
+        categoria: mapCategoriaFromAAFM(categoriaDetalle),
+        categoriaDetalle,
+        claseInversionista: sc.is_institutional ? "Calificado" : "General",
+        serieDigital: false,
+        fechaReporte: todayStr,
+        rentNominal1a: r["1y"] ?? null,
+        rentReal1a: null,
+        rentNominal3a: r["3y"] ?? null,
+        rentReal3a: null,
+        rentNominal5a: r["5y"] ?? null,
+        rentReal5a: null,
+        rentNominal10a: null,
+        rentReal10a: null,
+        indRarPond: stats?.rar ? parseFloat(stats.rar) : null,
+        tac: stats?.tac ? Math.round(parseFloat(stats.tac) * 100) / 100 : null,
+      });
+    }
+  }
+
+  return fondos;
+}
+
+export async function getAAFMData(forceRefresh = false): Promise<CMFFondo[]> {
+  const now = Date.now();
+
+  if (!forceRefresh && cachedData && now - lastFetchTime < CACHE_TTL) {
+    return cachedData;
+  }
+
+  if (!forceRefresh && fs.existsSync(CACHE_JSON)) {
+    try {
+      const stat = fs.statSync(CACHE_JSON);
+      if (now - stat.mtimeMs < CACHE_TTL) {
+        const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
+        cachedData = JSON.parse(jsonData);
+        lastFetchTime = now;
+        console.log(`[AAFM] Loaded ${cachedData!.length} entries from cache`);
+        return cachedData!;
+      }
+    } catch {}
+  }
+
+  try {
+    cachedData = await fetchAllFundsData();
+    fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
+    lastFetchTime = now;
+    console.log(`[AAFM] Fetched and cached ${cachedData.length} fund entries`);
+    return cachedData;
+  } catch (err) {
+    console.error("[AAFM] Error fetching AAFM data:", err);
+
+    if (fs.existsSync(CACHE_JSON)) {
+      const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
+      cachedData = JSON.parse(jsonData);
+      lastFetchTime = now;
+      return cachedData!;
+    }
+
+    throw err;
+  }
+}
