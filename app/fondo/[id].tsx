@@ -352,7 +352,7 @@ export default function FondoDetailScreen() {
             valueColor={selectedSerie.indRarPond !== null ? getRentColor(selectedSerie.indRarPond, isDark) : undefined}
             isDark={isDark}
           />
-          <InfoRow label="Codigo RUN" value={String(selectedSerie.foRun)} isDark={isDark} />
+          <InfoRow label="RUN" value={String(selectedSerie.foRun)} isDark={isDark} />
           <InfoRow label="Fecha Reporte" value={
             selectedSerie.fechaReporte
               ? `${selectedSerie.fechaReporte.slice(6,8)}/${selectedSerie.fechaReporte.slice(4,6)}/${selectedSerie.fechaReporte.slice(0,4)}`

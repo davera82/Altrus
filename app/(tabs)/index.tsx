@@ -17,7 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Otros"];
@@ -98,9 +98,16 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
               },
             ]}
           >
-            {riesgo}
+            {fondo.bestSrri !== null ? `SRRI ${fondo.bestSrri}/7` : riesgo}
           </Text>
         </View>
+        {fondo.volatilityRange && (
+          <View style={styles.volBadge}>
+            <Text style={[styles.volBadgeText, { color: getSrriColor(fondo.bestSrri, isDark), fontFamily: "Inter_500Medium" }]}>
+              Vol {formatVolatilidad(fondo.volatilityRange.max)}
+            </Text>
+          </View>
+        )}
         {fondo.tacRange && (
           <View style={styles.tacBadge}>
             <Text style={[styles.tacBadgeText, { color: isDark ? "#FBBF24" : "#D97706", fontFamily: "Inter_500Medium" }]}>
@@ -501,6 +508,8 @@ const styles = StyleSheet.create({
   fondoTagText: { fontSize: 11 },
   riskBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   riskText: { fontSize: 11 },
+  volBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: "rgba(148, 163, 184, 0.1)" },
+  volBadgeText: { fontSize: 11 },
   tacBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: "rgba(251, 191, 36, 0.1)" },
   tacBadgeText: { fontSize: 11 },
   seriesBadge: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" as const },

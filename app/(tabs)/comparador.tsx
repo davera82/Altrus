@@ -17,7 +17,7 @@ import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 function CompareRow({
@@ -137,6 +137,26 @@ export default function ComparadorScreen() {
     color: getRiskColor(String(v), isDark),
   });
 
+  const srriFormatter = (v: string | number | null) => {
+    if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+    const num = Number(v);
+    return { text: `${num}/7`, color: getSrriColor(num, isDark) };
+  };
+
+  const volFormatter = (v: string | number | null) => {
+    if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+    return { text: `${Number(v).toFixed(2)}%`, color: getSrriColor(null, isDark) };
+  };
+
+  const rarFormatter = (v: string | number | null) => {
+    if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+    const num = Number(v);
+    return {
+      text: num.toFixed(2),
+      color: num >= 0 ? colors.positive : colors.negative,
+    };
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient
@@ -234,10 +254,34 @@ export default function ComparadorScreen() {
             <CompareRow label="Categoria" values={selected.map((f) => f.categoriaDetalle)} isDark={isDark} />
             <CompareRow label="Series" values={selected.map((f) => f.series.map((s) => s.serie).join(", "))} isDark={isDark} />
             <CompareRow
+              label="SRRI"
+              values={selected.map((f) => f.bestSrri)}
+              isDark={isDark}
+              formatter={srriFormatter}
+            />
+            <CompareRow
               label="Riesgo"
               values={selected.map((f) => getRiskFromRent(f))}
               isDark={isDark}
               formatter={riskFormatter}
+            />
+            <CompareRow
+              label="Volatilidad"
+              values={selected.map((f) => {
+                const vols = f.series.map((s) => s.volatilidad).filter((v): v is number => v !== null);
+                return vols.length > 0 ? Math.max(...vols) : null;
+              })}
+              isDark={isDark}
+              formatter={volFormatter}
+            />
+            <CompareRow
+              label="RAR"
+              values={selected.map((f) => {
+                const rars = f.series.map((s) => s.indRarPond).filter((r): r is number => r !== null);
+                return rars.length > 0 ? Math.max(...rars) : null;
+              })}
+              isDark={isDark}
+              formatter={rarFormatter}
             />
             <CompareRow
               label="TAC (min)"
