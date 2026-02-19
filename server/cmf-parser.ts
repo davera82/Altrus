@@ -23,10 +23,13 @@ export interface CMFFondo {
   rentNominal10a: number | null;
   rentReal10a: number | null;
   indRarPond: number | null;
+  tac: number | null;
 }
 
-const CMF_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91848_document_2.xlsx";
-const CACHE_FILE = path.join("/tmp", "cmf_fondos_cache.xlsx");
+const CMF_RENT_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91848_document_2.xlsx";
+const CMF_TAC_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91847_document_2.xlsx";
+const CACHE_RENT_FILE = path.join("/tmp", "cmf_fondos_cache.xlsx");
+const CACHE_TAC_FILE = path.join("/tmp", "cmf_tac_cache.xlsx");
 const CACHE_JSON = path.join("/tmp", "cmf_fondos_parsed.json");
 const CACHE_TTL = 6 * 60 * 60 * 1000;
 
@@ -67,7 +70,33 @@ function mapCategoria(familiaVisual: string): string {
   return "Otros";
 }
 
-function parseExcel(filePath: string): CMFFondo[] {
+interface TacEntry {
+  foRun: number;
+  serie: string;
+  tac: number;
+}
+
+function parseTacExcel(filePath: string): Map<string, number> {
+  const wb = XLSX.readFile(filePath);
+  const ws = wb.Sheets["datos"] || wb.Sheets[wb.SheetNames[0]];
+  if (!ws) return new Map();
+
+  const rows: any[] = XLSX.utils.sheet_to_json(ws);
+  const tacMap = new Map<string, number>();
+
+  for (const row of rows) {
+    const foRun = row.fo_run;
+    const serie = row.fm_serie || "";
+    const tac = row.tac_sintetica;
+    if (foRun && tac !== undefined && tac !== null) {
+      tacMap.set(`${foRun}-${serie}`, Number(tac));
+    }
+  }
+
+  return tacMap;
+}
+
+function parseExcel(filePath: string, tacMap: Map<string, number>): CMFFondo[] {
   const wb = XLSX.readFile(filePath);
   const ws = wb.Sheets["datos_rentabilidades"];
   if (!ws) throw new Error("Sheet 'datos_rentabilidades' not found");
@@ -79,6 +108,7 @@ function parseExcel(filePath: string): CMFFondo[] {
     const foRun = row.fo_run;
     const serie = row.fm_serie || "";
     const id = `${foRun}-${serie}`;
+    const tac = tacMap.get(id) ?? null;
 
     fondos.push({
       id,
@@ -100,6 +130,7 @@ function parseExcel(filePath: string): CMFFondo[] {
       rentNominal10a: row.rent_nominal_10a_ann ?? null,
       rentReal10a: row.rent_real_10a_ann ?? null,
       indRarPond: row.ind_rar_pond ?? null,
+      tac: tac !== null ? Math.round(tac * 100) / 100 : null,
     });
   }
 
@@ -126,13 +157,24 @@ export async function getCMFData(forceRefresh = false): Promise<CMFFondo[]> {
   }
 
   try {
-    console.log("[CMF] Downloading fresh data from CMF...");
-    await downloadFile(CMF_URL, CACHE_FILE);
-    console.log("[CMF] Parsing Excel file...");
-    cachedData = parseExcel(CACHE_FILE);
+    console.log("[CMF] Downloading rentability data from CMF...");
+    await downloadFile(CMF_RENT_URL, CACHE_RENT_FILE);
+
+    console.log("[CMF] Downloading TAC data from CMF...");
+    let tacMap = new Map<string, number>();
+    try {
+      await downloadFile(CMF_TAC_URL, CACHE_TAC_FILE);
+      tacMap = parseTacExcel(CACHE_TAC_FILE);
+      console.log(`[CMF] Parsed ${tacMap.size} TAC entries`);
+    } catch (tacErr) {
+      console.warn("[CMF] Warning: Could not download/parse TAC data:", tacErr);
+    }
+
+    console.log("[CMF] Parsing rentability Excel file...");
+    cachedData = parseExcel(CACHE_RENT_FILE, tacMap);
     fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
     lastFetchTime = now;
-    console.log(`[CMF] Parsed ${cachedData.length} fund entries successfully`);
+    console.log(`[CMF] Parsed ${cachedData.length} fund entries successfully (${tacMap.size} with TAC)`);
     return cachedData;
   } catch (err) {
     console.error("[CMF] Error fetching CMF data:", err);
@@ -144,8 +186,8 @@ export async function getCMFData(forceRefresh = false): Promise<CMFFondo[]> {
       return cachedData!;
     }
 
-    if (fs.existsSync(CACHE_FILE)) {
-      cachedData = parseExcel(CACHE_FILE);
+    if (fs.existsSync(CACHE_RENT_FILE)) {
+      cachedData = parseExcel(CACHE_RENT_FILE, new Map());
       lastFetchTime = now;
       return cachedData;
     }
