@@ -235,7 +235,7 @@ export default function DashboardScreen() {
           f.categoriaDetalle.toLowerCase().includes(q)
       );
     }
-    return result;
+    return result.sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));
   }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedMoneda, search]);
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
