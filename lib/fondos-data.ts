@@ -19,6 +19,8 @@ export interface CMFFondo {
   rentReal10a: number | null;
   indRarPond: number | null;
   tac: number | null;
+  volatilidad: number | null;
+  srri: number | null;
 }
 
 export interface FondoAgrupado {
@@ -31,6 +33,9 @@ export interface FondoAgrupado {
   bestRent1a: number | null;
   seriesCount: number;
   tacRange: { min: number; max: number } | null;
+  srriRange: { min: number; max: number } | null;
+  volatilityRange: { min: number; max: number } | null;
+  bestSrri: number | null;
 }
 
 export interface CMFResponse {
@@ -65,6 +70,12 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
     const tacs = series
       .map((s) => s.tac)
       .filter((t): t is number => t !== null);
+    const srris = series
+      .map((s) => s.srri)
+      .filter((s): s is number => s !== null);
+    const vols = series
+      .map((s) => s.volatilidad)
+      .filter((v): v is number => v !== null);
     result.push({
       foRun,
       nombre: first.nombre,
@@ -75,12 +86,29 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       bestRent1a: rents.length > 0 ? Math.max(...rents) : null,
       seriesCount: series.length,
       tacRange: tacs.length > 0 ? { min: Math.min(...tacs), max: Math.max(...tacs) } : null,
+      srriRange: srris.length > 0 ? { min: Math.min(...srris), max: Math.max(...srris) } : null,
+      volatilityRange: vols.length > 0 ? { min: Math.min(...vols), max: Math.max(...vols) } : null,
+      bestSrri: srris.length > 0 ? Math.max(...srris) : null,
     });
   }
   return result;
 }
 
+export function getSrriLabel(srri: number | null): string {
+  if (srri === null) return "N/D";
+  if (srri <= 2) return "Bajo";
+  if (srri <= 4) return "Medio";
+  if (srri <= 5) return "Alto";
+  return "Muy Alto";
+}
+
 export function getRiskFromRent(fondo: CMFFondo | FondoAgrupado): string {
+  if ("bestSrri" in fondo && fondo.bestSrri !== null) {
+    return getSrriLabel(fondo.bestSrri);
+  }
+  if ("srri" in fondo && fondo.srri !== null) {
+    return getSrriLabel(fondo.srri);
+  }
   const cat = ("categoriaDetalle" in fondo ? fondo.categoriaDetalle : "").toLowerCase();
   if (cat.includes("accionario")) return "Alto";
   if (cat.includes("balanceado agresivo")) return "Alto";
@@ -91,6 +119,25 @@ export function getRiskFromRent(fondo: CMFFondo | FondoAgrupado): string {
   if (cat.includes("deuda > 365")) return "Medio";
   if (cat.includes("estructurado")) return "Alto";
   return "Medio";
+}
+
+export function formatVolatilidad(value: number | null): string {
+  if (value === null || value === undefined) return "N/D";
+  return `${value.toFixed(2)}%`;
+}
+
+export function formatSrri(value: number | null): string {
+  if (value === null || value === undefined) return "N/D";
+  return `${value}/7`;
+}
+
+export function getSrriColor(srri: number | null, isDark: boolean): string {
+  if (srri === null) return isDark ? "#64748B" : "#94A3B8";
+  if (srri <= 2) return isDark ? "#34D399" : "#059669";
+  if (srri <= 3) return isDark ? "#A3E635" : "#65A30D";
+  if (srri <= 4) return isDark ? "#FBBF24" : "#D97706";
+  if (srri <= 5) return isDark ? "#FB923C" : "#EA580C";
+  return isDark ? "#F87171" : "#DC2626";
 }
 
 export function getRiskColor(riesgo: string, isDark: boolean): string {
