@@ -8,6 +8,7 @@ interface FondosContextValue {
   agfs: string[];
   categorias: string[];
   categoriasDetalle: string[];
+  monedas: string[];
   fechaReporte: string;
   totalFondosUnicos: number;
   totalAGFs: number;
@@ -37,6 +38,7 @@ export function FondosProvider({ children }: { children: ReactNode }) {
       agfs: data?.agfs ?? [],
       categorias: data?.categorias ?? [],
       categoriasDetalle: data?.categoriasDetalle ?? [],
+      monedas: data?.monedas ?? [],
       fechaReporte: data?.fechaReporte ?? "",
       totalFondosUnicos: data?.totalFondosUnicos ?? 0,
       totalAGFs: data?.totalAGFs ?? 0,

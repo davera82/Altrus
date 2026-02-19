@@ -19,6 +19,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const agfs = getAGFList(data);
       const categorias = getCategoriaList(data);
       const categoriasDetalle = getCategoriaDetalleList(data);
+      const monedas = [...new Set(data.map((f) => f.moneda || "CLP"))].sort();
 
       const fechaReporte = data.length > 0 ? data[0].fechaReporte : "";
       let fechaFormatted = "";
@@ -34,6 +35,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         agfs,
         categorias,
         categoriasDetalle,
+        monedas,
         totalFondos: data.length,
         totalFondosUnicos: new Set(data.map((f) => f.foRun)).size,
         totalAGFs: agfs.length,

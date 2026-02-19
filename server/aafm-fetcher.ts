@@ -241,6 +241,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         claseInversionista: sc.is_institutional ? "Calificado" : (serieType === "APV" ? "APV" : "General"),
         serieDigital: false,
         fechaReporte: todayStr,
+        moneda: fund.currency || "CLP",
         rentMtd: r["mtd"] ?? null,
         rent3m: r["3m"] ?? null,
         rent6m: r["6m"] ?? null,

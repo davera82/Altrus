@@ -14,6 +14,11 @@ export interface CMFFondo {
   claseInversionista: string;
   serieDigital: boolean;
   fechaReporte: string;
+  moneda: string;
+  rentMtd: number | null;
+  rent3m: number | null;
+  rent6m: number | null;
+  rentYtd: number | null;
   rentNominal1a: number | null;
   rentReal1a: number | null;
   rentNominal3a: number | null;
@@ -24,6 +29,8 @@ export interface CMFFondo {
   rentReal10a: number | null;
   indRarPond: number | null;
   tac: number | null;
+  volatilidad: number | null;
+  srri: number | null;
 }
 
 const CMF_RENT_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91848_document_2.xlsx";

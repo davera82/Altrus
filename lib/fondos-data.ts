@@ -9,6 +9,7 @@ export interface CMFFondo {
   claseInversionista: string;
   serieDigital: boolean;
   fechaReporte: string;
+  moneda: string;
   rentMtd: number | null;
   rent3m: number | null;
   rent6m: number | null;
@@ -33,6 +34,7 @@ export interface FondoAgrupado {
   agf: string;
   categoria: string;
   categoriaDetalle: string;
+  moneda: string;
   series: CMFFondo[];
   bestRentMtd: number | null;
   bestRent3m: number | null;
@@ -54,6 +56,7 @@ export interface CMFResponse {
   agfs: string[];
   categorias: string[];
   categoriasDetalle: string[];
+  monedas: string[];
   totalFondos: number;
   totalFondosUnicos: number;
   totalAGFs: number;
@@ -89,6 +92,7 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       agf: first.agf,
       categoria: first.categoria,
       categoriaDetalle: first.categoriaDetalle,
+      moneda: first.moneda || "CLP",
       series: series.sort((a, b) => a.serie.localeCompare(b.serie)),
       bestRentMtd: bestOf(series, "rentMtd"),
       bestRent3m: bestOf(series, "rent3m"),
