@@ -15,16 +15,16 @@ Mobile app for comparing Chilean mutual funds (Fondos Mutuos) by profitability, 
 - **Fallback**: CMF parser kept as backup if AAFM API fails (`server/cmf-parser.ts`)
 
 ## Key Screens
-1. **Dashboard** (`app/(tabs)/index.tsx`) - Shows one card per grouped fund (440 total), with TAC badge (amber), series count badge, "Mejor 1 Ano" (best return across series), AGF/Category filters, Top 5 performers
-2. **Comparador** (`app/(tabs)/comparador.tsx`) - Select up to 3 grouped funds, compare TAC (min) + best returns across series (Mejor 1A/3A/5A)
+1. **Dashboard** (`app/(tabs)/index.tsx`) - Shows one card per grouped fund (440 total), with SRRI badge ("SRRI X/7"), Vol badge, TAC badge (amber), series count badge, "Mejor 1 Ano" (best return across series), AGF/Category filters, Top 5 performers
+2. **Comparador** (`app/(tabs)/comparador.tsx`) - Select up to 3 grouped funds, compare SRRI, Riesgo, Volatilidad, RAR, TAC (min) + best returns across series (Mejor 1A/3A/5A)
 3. **Educacion** (`app/(tabs)/educacion.tsx`) - Financial education (TAC, Volatility, Fund types, etc.)
-4. **Fund Detail** (`app/fondo/[id].tsx`) - id = foRun. Shows all series with selectable chips, ficha tecnica per serie (incl. TAC), and nominal rentability comparison tables with TAC row first across all series
+4. **Fund Detail** (`app/fondo/[id].tsx`) - id = foRun. Shows all series with selectable chips, ficha tecnica per serie (TAC, SRRI, Volatilidad, RAR), Perfil de Riesgo section with visual SRRI gauge (1-7 color-coded segments), and nominal rentability comparison tables
 
 ## Data Model
-- `CMFFondo`: Individual series entry (nombre, agf, serie, foRun, rentNominal1a/3a/5a, tac, indRarPond, etc.)
-- `FondoAgrupado`: Grouped fund (foRun, nombre, agf, series[], bestRent1a, seriesCount, tacRange{min,max})
+- `CMFFondo`: Individual series entry (nombre, agf, serie, foRun, rentNominal1a/3a/5a, tac, volatilidad, srri, indRarPond)
+- `FondoAgrupado`: Grouped fund (foRun, nombre, agf, series[], bestRent1a, seriesCount, tacRange, srriRange, volatilityRange, bestSrri)
 - Navigation uses foRun as the fund identifier (not individual series id)
-- TAC source: AAFM funds-stats endpoint, 61% coverage (1,530/2,527 entries)
+- Risk data: SRRI (1-7 scale, 68% coverage), Volatilidad (%, 68%), RAR (38%), TAC (61%)
 - Return periods: 1y, 3y, 5y (nominal only; AAFM does not provide real/inflation-adjusted returns or 10y data)
 
 ## AAFM API Endpoints
@@ -41,3 +41,4 @@ Mobile app for comparing Chilean mutual funds (Fondos Mutuos) by profitability, 
 - Feb 2026: Initial build with real CMF data
 - Feb 2026: Grouped funds by foRun, TAC integration from CMF Excel
 - Feb 2026: Migrated data source from CMF to AAFM API. Now fetching 2,527 fund series from 440 unique funds. Removed "Rentabilidad Real" section and 10-year returns (not available from AAFM). Changed all UI references from "CMF" to "AAFM". Implemented 6-hour cache with JSON persistence. Extended category mapping with 20+ AAFM-specific codes.
+- Feb 2026: Added risk data throughout app. SRRI (1-7), Volatilidad, RAR from AAFM funds-stats. Dashboard cards show SRRI & Vol badges. Fund Detail has "Perfil de Riesgo" section with visual SRRI gauge, metrics row (Vol/RAR/TAC), and Ficha includes SRRI/Vol/RAR rows. Comparador table adds SRRI, Volatilidad, RAR comparison rows.
