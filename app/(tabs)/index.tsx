@@ -21,6 +21,7 @@ import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, for
 import { useFondos } from "@/lib/fondos-context";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Otros"];
+const ALL_TYPES = ["Todos", "Nacional", "Internacional", "Money Market"];
 
 function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
@@ -122,6 +123,11 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
             {fondo.moneda}
           </Text>
         </View>
+        <View style={[styles.tipoBadge, { backgroundColor: colors.chipBg }]}>
+          <Text style={[styles.tipoBadgeText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+            {fondo.series[0]?.tipoInversion || "Otros"}
+          </Text>
+        </View>
         <View style={styles.seriesBadge}>
           <Feather name="layers" size={11} color={colors.textTertiary} />
           <Text style={[styles.seriesText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
@@ -198,7 +204,7 @@ export default function DashboardScreen() {
   const [search, setSearch] = useState("");
   const [selectedAgf, setSelectedAgf] = useState("Todos");
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
-
+  const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
 
   const { fondosAgrupados, agfs, monedas, fechaReporte, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
@@ -225,6 +231,9 @@ export default function DashboardScreen() {
     }
     if (selectedCategoria !== "Todas") {
       result = result.filter((f) => f.categoria === selectedCategoria);
+    }
+    if (selectedTipo !== "Todos") {
+      result = result.filter((f) => f.series.some(s => s.tipoInversion === selectedTipo));
     }
     if (search) {
       const q = search.toLowerCase();
@@ -346,6 +355,36 @@ export default function DashboardScreen() {
                 ]}
               >
                 {cat}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          {ALL_TYPES.map((tipo) => (
+            <Pressable
+              key={tipo}
+              onPress={() => {
+                if (Platform.OS !== "web") Haptics.selectionAsync();
+                setSelectedTipo(tipo);
+              }}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: selectedTipo === tipo ? colors.chipBgActive : colors.chipBg,
+                  borderColor: selectedTipo === tipo ? Colors.emerald : colors.cardBorder,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  {
+                    color: selectedTipo === tipo ? colors.chipTextActive : colors.chipText,
+                    fontFamily: selectedTipo === tipo ? "Inter_600SemiBold" : "Inter_500Medium",
+                  },
+                ]}
+              >
+                {tipo}
               </Text>
             </Pressable>
           ))}
@@ -557,6 +596,8 @@ const styles = StyleSheet.create({
   tacBadgeText: { fontSize: 11 },
   monedaBadge: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 },
   monedaBadgeText: { fontSize: 10 },
+  tipoBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  tipoBadgeText: { fontSize: 11 },
   seriesBadge: { flexDirection: "row", alignItems: "center", gap: 4 },
   seriesText: { fontSize: 11 },
   emptyState: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },

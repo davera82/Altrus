@@ -149,7 +149,20 @@ const EXTRA_CATEGORY_CODES: Record<string, string> = {
   "FDOACCSECT": "Accionario Sectorial",
   "FDOACCEEME": "Accionario Europa Emergente",
   "FDOICALINT": "Inversionistas Calificados Internacional",
+  "FDOACCGLO": "Accionario Global",
+  "FDOACCEEUU": "Accionario EE.UU.",
+  "FDOACCHI": "Accionario Chile",
+  "FDORFNAC": "Deuda Nacional",
+  "FDORFINT": "Deuda Internacional",
 };
+
+function mapTipoInversion(categoriaDetalle: string): "Nacional" | "Internacional" | "Money Market" | "Otros" {
+  const c = categoriaDetalle.toLowerCase();
+  if (c.includes("money market") || c.includes("mercado monetario") || c.includes("corto plazo") || c.includes("< 90")) return "Money Market";
+  if (c.includes("nacional") || c.includes("chile") || c.includes("nac")) return "Nacional";
+  if (c.includes("internacional") || c.includes("global") || c.includes("ee.uu") || c.includes("europa") || c.includes("asia") || c.includes("emergente") || c.includes("desarrollado") || c.includes("int")) return "Internacional";
+  return "Otros";
+}
 
 function mapCategoryCode(code: string, fundTypes: Map<string, string>): string {
   return fundTypes.get(code) || EXTRA_CATEGORY_CODES[code] || code || "Sin Categoria";
@@ -264,6 +277,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         srri: stats?.srri ? parseInt(stats.srri, 10) : null,
         minAmount: minAmount,
         hasDeferredCommission: sc.name.toLowerCase().includes("d") || sc.name.toLowerCase().includes("desc") || false,
+        tipoInversion: mapTipoInversion(categoriaDetalle),
       });
     }
   }

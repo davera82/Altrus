@@ -28,6 +28,7 @@ export interface CMFFondo {
   srri: number | null;
   minAmount: number | null;
   hasDeferredCommission: boolean | null;
+  tipoInversion: "Nacional" | "Internacional" | "Money Market" | "Otros";
 }
 
 export interface FondoAgrupado {
