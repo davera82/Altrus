@@ -26,6 +26,8 @@ export interface CMFFondo {
   tac: number | null;
   volatilidad: number | null;
   srri: number | null;
+  minAmount: number | null;
+  hasDeferredCommission: boolean | null;
 }
 
 export interface FondoAgrupado {

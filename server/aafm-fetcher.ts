@@ -258,6 +258,8 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         tac: stats?.tac ? Math.round(parseFloat(stats.tac) * 100) / 100 : null,
         volatilidad: stats?.vol ? Math.round(parseFloat(stats.vol) * 100) / 100 : null,
         srri: stats?.srri ? parseInt(stats.srri, 10) : null,
+        minAmount: sc.min_amount ? parseFloat(sc.min_amount) : null,
+        hasDeferredCommission: sc.name.toLowerCase().includes("d") || sc.name.toLowerCase().includes("desc") || false,
       });
     }
   }

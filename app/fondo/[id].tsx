@@ -19,28 +19,28 @@ import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, for
 import { useFondos } from "@/lib/fondos-context";
 
 const AGF_URLS: Record<string, string> = {
-  "Ameris Capital": "https://www.ameriscapital.com/fondos-mutuos",
-  "BICE Inversiones": "https://www.bfranciscodeasis.cl/fondos-mutuos/",
-  "BTG Pactual Chile": "https://www.btgpactual.cl/fondos-mutuos",
-  "Banchile": "https://sitiospublicos.bancochile.cl/banchileinversiones/fondos-mutuos",
-  "Banco Internacional": "https://www.bancointernacional.cl/inversiones/fondos-mutuos",
-  "Bancoestado": "https://www.bancoestado.cl/fondos-mutuos",
-  "Bci": "https://www.bci.cl/inversiones/fondos-mutuos",
-  "Compass Group Chile": "https://www.cgcompass.com/cl/fondos-mutuos",
-  "Credicorp Capital": "https://www.credicorpcapital.com/chile/fondos-mutuos",
+  "Ameris Capital": "https://www.ameriscapital.com/",
+  "BICE Inversiones": "https://www.biceinversiones.cl/",
+  "BTG Pactual Chile": "https://www.btgpactual.cl/",
+  "Banchile": "https://www.banchileinversiones.cl/",
+  "Banco Internacional": "https://www.bancointernacional.cl/",
+  "Bancoestado": "https://www.bancoestado.cl/",
+  "Bci": "https://www.bci.cl/",
+  "Compass Group Chile": "https://www.cgcompass.com/",
+  "Credicorp Capital": "https://www.credicorpcapital.com/",
   "Fintual": "https://fintual.cl/",
-  "Itau": "https://www.itau.cl/fondos-mutuos",
-  "Larrainvial": "https://www.larrainvial.com/chile/fondos-mutuos",
-  "MBI": "https://www.mbi.cl/fondos-mutuos",
-  "Principal": "https://www.principal.cl/fondos-mutuos",
-  "Prudential": "https://www.prudentialfinanciera.cl/fondos-mutuos",
-  "Santander": "https://www.santander.cl/fondos-mutuos/",
-  "Scotia Chile": "https://www.scotiabankchile.cl/fondos-mutuos",
-  "Security": "https://www.security.cl/inversiones/fondos-mutuos",
+  "Itau": "https://www.itau.cl/",
+  "Larrainvial": "https://www.larrainvial.com/",
+  "MBI": "https://www.mbi.cl/",
+  "Principal": "https://www.principal.cl/",
+  "Prudential": "https://www.prudential.cl/",
+  "Santander": "https://www.santander.cl/",
+  "Scotia Chile": "https://www.scotiabankchile.cl/",
+  "Security": "https://www.security.cl/",
   "Soyfocus": "https://www.soyfocus.com/",
-  "Sura": "https://www.sura.cl/fondos-mutuos",
-  "Toesca": "https://www.toesca.cl/fondos-mutuos",
-  "Zurich Chile": "https://www.zurich.cl/fondos-mutuos",
+  "Sura": "https://www.sura.cl/",
+  "Toesca": "https://www.toesca.cl/",
+  "Zurich Chile": "https://www.zurich.cl/",
 };
 
 function InfoRow({
@@ -364,6 +364,17 @@ export default function FondoDetailScreen() {
           <InfoRow label="Clase Inversionista" value={selectedSerie.claseInversionista} isDark={isDark} />
           <InfoRow label="Categoria" value={selectedSerie.categoriaDetalle} isDark={isDark} />
           <InfoRow label="Tipo" value={selectedSerie.categoria} isDark={isDark} />
+          <InfoRow
+            label="Monto Mínimo"
+            value={selectedSerie.minAmount !== null ? (selectedSerie.moneda === "CLP" ? `$${selectedSerie.minAmount.toLocaleString("es-CL")}` : `USD ${selectedSerie.minAmount.toLocaleString("en-US")}`) : "Sin mínimo"}
+            isDark={isDark}
+          />
+          <InfoRow
+            label="Comisión Diferida"
+            value={selectedSerie.hasDeferredCommission ? "Sí" : "No"}
+            valueColor={selectedSerie.hasDeferredCommission ? (isDark ? "#F87171" : "#DC2626") : (isDark ? "#34D399" : "#059669")}
+            isDark={isDark}
+          />
           <InfoRow
             label="TAC"
             value={selectedSerie.tac !== null ? formatTac(selectedSerie.tac) : "N/D"}
