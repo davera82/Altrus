@@ -233,7 +233,7 @@ export default function DashboardScreen() {
       result = result.filter((f) => f.categoria === selectedCategoria);
     }
     if (selectedTipo !== "Todos") {
-      result = result.filter((f) => f.series.some(s => s.tipoInversion === selectedTipo));
+      result = result.filter((f) => f.series[0]?.tipoInversion === selectedTipo);
     }
     if (search) {
       const q = search.toLowerCase();
