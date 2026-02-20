@@ -277,7 +277,11 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         volatilidad: stats?.vol ? Math.round(parseFloat(stats.vol) * 100) / 100 : null,
         srri: stats?.srri ? parseInt(stats.srri, 10) : null,
         minAmount: minAmount,
-        hasDeferredCommission: sc.name.toLowerCase().includes("d") || sc.name.toLowerCase().includes("desc") || false,
+        hasDeferredCommission: 
+          sc.name.toUpperCase().includes("DESC") || 
+          sc.name.toUpperCase().includes("DIF") ||
+          (sc.name.length === 1 && sc.name.toUpperCase() === "D") ||
+          (sc.name.length > 1 && sc.name.toUpperCase().startsWith("D") && !["DIGITAL", "DEUDA"].some(ex => sc.name.toUpperCase().includes(ex))),
         tipoInversion: mapTipoInversion(categoriaDetalle),
       });
     }
