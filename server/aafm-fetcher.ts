@@ -133,6 +133,7 @@ function sleep(ms: number): Promise<void> {
 function mapCategoriaFromAAFM(fundType: string): string {
   if (!fundType) return "Otros";
   const f = fundType.toLowerCase();
+  if (f.includes("money market") || f.includes("mercado monetario") || f.includes("corto plazo") || f.includes("< 90")) return "Money Market";
   if (f.includes("accionario")) return "Accionario";
   if (f.includes("deuda") || f.includes("rf")) return "Deuda";
   if (f.includes("balanceado")) return "Balanceado";

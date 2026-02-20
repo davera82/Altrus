@@ -20,8 +20,8 @@ import Colors from "@/constants/colors";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
-const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Otros"];
-const ALL_TYPES = ["Todos", "Nacional", "Internacional", "Money Market"];
+const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
+const ALL_TYPES = ["Todos", "Nacional", "Internacional"];
 
 function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;

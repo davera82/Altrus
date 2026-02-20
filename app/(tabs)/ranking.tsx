@@ -40,8 +40,8 @@ const SORT_OPTIONS: { key: SortField; label: string }[] = [
   { key: "rent5a", label: "5A" },
 ];
 
-const CATEGORIES = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Otros"];
-const TYPES = ["Todos", "Nacional", "Internacional", "Money Market"];
+const CATEGORIES = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
+const TYPES = ["Todos", "Nacional", "Internacional"];
 const MONEDAS = ["Todas", "CLP", "USD"];
 
 function getSortValue(f: FondoAgrupado, field: SortField): number | null {
