@@ -299,126 +299,149 @@ export default function DashboardScreen() {
       </LinearGradient>
 
       <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {agfChips.map((agf) => (
-            <Pressable
-              key={agf}
-              onPress={() => {
-                if (Platform.OS !== "web") Haptics.selectionAsync();
-                setSelectedAgf(agf);
-              }}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: selectedAgf === agf ? colors.chipBgActive : colors.chipBg,
-                  borderColor: selectedAgf === agf ? Colors.emerald : colors.cardBorder,
-                },
-              ]}
-            >
-              <Text
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Administradora
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {agfChips.map((agf) => (
+              <Pressable
+                key={agf}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  setSelectedAgf(agf);
+                }}
                 style={[
-                  styles.chipText,
+                  styles.chip,
                   {
-                    color: selectedAgf === agf ? colors.chipTextActive : colors.chipText,
-                    fontFamily: selectedAgf === agf ? "Inter_600SemiBold" : "Inter_500Medium",
+                    backgroundColor: selectedAgf === agf ? colors.chipBgActive : colors.chipBg,
+                    borderColor: selectedAgf === agf ? Colors.emerald : colors.cardBorder,
                   },
                 ]}
               >
-                {agf}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {ALL_CATS.map((cat) => (
-            <Pressable
-              key={cat}
-              onPress={() => {
-                if (Platform.OS !== "web") Haptics.selectionAsync();
-                setSelectedCategoria(cat);
-              }}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: selectedCategoria === cat ? colors.chipBgActive : colors.chipBg,
-                  borderColor: selectedCategoria === cat ? Colors.emerald : colors.cardBorder,
-                },
-              ]}
-            >
-              <Text
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: selectedAgf === agf ? colors.chipTextActive : colors.chipText,
+                      fontFamily: selectedAgf === agf ? "Inter_600SemiBold" : "Inter_500Medium",
+                    },
+                  ]}
+                >
+                  {agf}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Categoría
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {ALL_CATS.map((cat) => (
+              <Pressable
+                key={cat}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  setSelectedCategoria(cat);
+                }}
                 style={[
-                  styles.chipText,
+                  styles.chip,
                   {
-                    color: selectedCategoria === cat ? colors.chipTextActive : colors.chipText,
-                    fontFamily: selectedCategoria === cat ? "Inter_600SemiBold" : "Inter_500Medium",
+                    backgroundColor: selectedCategoria === cat ? colors.chipBgActive : colors.chipBg,
+                    borderColor: selectedCategoria === cat ? Colors.emerald : colors.cardBorder,
                   },
                 ]}
               >
-                {cat}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {ALL_TYPES.map((tipo) => (
-            <Pressable
-              key={tipo}
-              onPress={() => {
-                if (Platform.OS !== "web") Haptics.selectionAsync();
-                setSelectedTipo(tipo);
-              }}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: selectedTipo === tipo ? colors.chipBgActive : colors.chipBg,
-                  borderColor: selectedTipo === tipo ? Colors.emerald : colors.cardBorder,
-                },
-              ]}
-            >
-              <Text
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: selectedCategoria === cat ? colors.chipTextActive : colors.chipText,
+                      fontFamily: selectedCategoria === cat ? "Inter_600SemiBold" : "Inter_500Medium",
+                    },
+                  ]}
+                >
+                  {cat}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Enfoque
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {ALL_TYPES.map((tipo) => (
+              <Pressable
+                key={tipo}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  setSelectedTipo(tipo);
+                }}
                 style={[
-                  styles.chipText,
+                  styles.chip,
                   {
-                    color: selectedTipo === tipo ? colors.chipTextActive : colors.chipText,
-                    fontFamily: selectedTipo === tipo ? "Inter_600SemiBold" : "Inter_500Medium",
+                    backgroundColor: selectedTipo === tipo ? colors.chipBgActive : colors.chipBg,
+                    borderColor: selectedTipo === tipo ? Colors.emerald : colors.cardBorder,
                   },
                 ]}
               >
-                {tipo}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {monedaChips.map((m) => (
-            <Pressable
-              key={m}
-              onPress={() => {
-                if (Platform.OS !== "web") Haptics.selectionAsync();
-                setSelectedMoneda(m);
-              }}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: selectedMoneda === m ? colors.chipBgActive : colors.chipBg,
-                  borderColor: selectedMoneda === m ? Colors.emerald : colors.cardBorder,
-                },
-              ]}
-            >
-              <Text
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: selectedTipo === tipo ? colors.chipTextActive : colors.chipText,
+                      fontFamily: selectedTipo === tipo ? "Inter_600SemiBold" : "Inter_500Medium",
+                    },
+                  ]}
+                >
+                  {tipo}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Moneda
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {monedaChips.map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  setSelectedMoneda(m);
+                }}
                 style={[
-                  styles.chipText,
+                  styles.chip,
                   {
-                    color: selectedMoneda === m ? colors.chipTextActive : colors.chipText,
-                    fontFamily: selectedMoneda === m ? "Inter_600SemiBold" : "Inter_500Medium",
+                    backgroundColor: selectedMoneda === m ? colors.chipBgActive : colors.chipBg,
+                    borderColor: selectedMoneda === m ? Colors.emerald : colors.cardBorder,
                   },
                 ]}
               >
-                {m === "Todas" ? "Todas las Monedas" : m === "CLP" ? "CLP (Peso)" : m === "USD" ? "USD (Dolar)" : m}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: selectedMoneda === m ? colors.chipTextActive : colors.chipText,
+                      fontFamily: selectedMoneda === m ? "Inter_600SemiBold" : "Inter_500Medium",
+                    },
+                  ]}
+                >
+                  {m === "Todas" ? "Todas las Monedas" : m === "CLP" ? "CLP (Peso)" : m === "USD" ? "USD (Dolar)" : m}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
       </View>
 
       {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && topPerformers.length > 0 && (
@@ -532,7 +555,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   searchInput: { flex: 1, fontSize: 15, height: 44 },
-  filtersSection: { paddingTop: 12, gap: 8 },
+  filtersSection: { paddingTop: 16, gap: 14 },
+  filterGroup: { gap: 8 },
+  filterLabel: { fontSize: 12, paddingHorizontal: 20 },
   filterRow: { paddingHorizontal: 16, gap: 8 },
   chip: {
     paddingHorizontal: 14,
