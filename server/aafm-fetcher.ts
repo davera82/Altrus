@@ -230,6 +230,10 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
       const r = sc.standard_periods_returns;
       const serieType = sc.type || "";
 
+      // Use min_amount from stats if returns version is missing
+      const minAmountStr = sc.min_amount || stats?.min_amount;
+      const minAmount = minAmountStr ? parseFloat(minAmountStr) : null;
+
       fondos.push({
         id: `${fund.run}-${serieName}`,
         foRun: fund.run,
@@ -258,7 +262,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         tac: stats?.tac ? Math.round(parseFloat(stats.tac) * 100) / 100 : null,
         volatilidad: stats?.vol ? Math.round(parseFloat(stats.vol) * 100) / 100 : null,
         srri: stats?.srri ? parseInt(stats.srri, 10) : null,
-        minAmount: sc.min_amount ? parseFloat(sc.min_amount) : null,
+        minAmount: minAmount,
         hasDeferredCommission: sc.name.toLowerCase().includes("d") || sc.name.toLowerCase().includes("desc") || false,
       });
     }
