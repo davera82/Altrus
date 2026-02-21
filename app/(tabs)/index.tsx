@@ -647,7 +647,7 @@ export default function DashboardScreen() {
         data={filteredFondos}
         keyExtractor={(item) => String(item.foRun)}
         renderItem={({ item }) => <FondoCard fondo={item} isDark={isDark} />}
-        ListHeaderComponent={renderHeader}
+        ListHeaderComponent={renderHeader()}
         contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
         showsVerticalScrollIndicator={false}
         initialNumToRender={15}
