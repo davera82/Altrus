@@ -140,6 +140,17 @@ function parseExcel(filePath: string, tacMap: Map<string, number>): CMFFondo[] {
       rentReal10a: row.rent_real_10a_ann ?? null,
       indRarPond: row.ind_rar_pond ?? null,
       tac: tac !== null ? Math.round(tac * 100) / 100 : null,
+      volatilidad: null,
+      srri: null,
+      performanceRating: null,
+      patrimonio: null,
+      moneda: "CLP",
+      rentMtd: null,
+      rent3m: null,
+      rent6m: null,
+      rentYtd: null,
+      minAmount: null,
+      tipoInversion: "Otros" as const,
     });
   }
 

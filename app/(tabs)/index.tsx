@@ -17,7 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, formatPatrimonio, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
@@ -123,6 +123,14 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
             {fondo.moneda}
           </Text>
         </View>
+        {fondo.patrimonio !== null && (
+          <View style={[styles.patrimonioBadge, { backgroundColor: isDark ? "rgba(96, 165, 250, 0.1)" : "rgba(59, 130, 246, 0.06)" }]}>
+            <Ionicons name="wallet-outline" size={10} color={isDark ? "#60A5FA" : "#3B82F6"} />
+            <Text style={[styles.patrimonioBadgeText, { color: isDark ? "#60A5FA" : "#3B82F6", fontFamily: "Inter_500Medium" }]}>
+              {formatPatrimonio(fondo.patrimonio, fondo.moneda)}
+            </Text>
+          </View>
+        )}
         <View style={[styles.tipoBadge, { backgroundColor: colors.chipBg }]}>
           <Text style={[styles.tipoBadgeText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
             {fondo.series[0]?.tipoInversion || "Otros"}
@@ -621,6 +629,8 @@ const styles = StyleSheet.create({
   tacBadgeText: { fontSize: 11 },
   monedaBadge: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 },
   monedaBadgeText: { fontSize: 10 },
+  patrimonioBadge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 },
+  patrimonioBadgeText: { fontSize: 10 },
   tipoBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   tipoBadgeText: { fontSize: 11 },
   seriesBadge: { flexDirection: "row", alignItems: "center", gap: 4 },

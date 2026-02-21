@@ -17,7 +17,7 @@ import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getSharpeColor, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 function CompareRow({
@@ -294,6 +294,25 @@ export default function ComparadorScreen() {
               formatter={(v) => {
                 if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
                 return { text: formatTac(Number(v)), color: isDark ? "#FBBF24" : "#D97706" };
+              }}
+            />
+            <CompareRow
+              label="Patrimonio"
+              values={selected.map((f) => f.patrimonio)}
+              isDark={isDark}
+              formatter={(v) => {
+                if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+                return { text: formatPatrimonio(Number(v)), color: isDark ? "#60A5FA" : "#3B82F6" };
+              }}
+            />
+            <CompareRow label="Benchmark" values={selected.map((f) => f.benchmark)} isDark={isDark} />
+            <CompareRow
+              label="Sharpe"
+              values={selected.map((f) => f.consistencia.sharpe)}
+              isDark={isDark}
+              formatter={(v) => {
+                if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+                return { text: Number(v).toFixed(2), color: getSharpeColor(Number(v), isDark) };
               }}
             />
             <CompareRow label="MTD" values={selected.map((f) => f.bestRentMtd)} isDark={isDark} formatter={rentFormatter} />
