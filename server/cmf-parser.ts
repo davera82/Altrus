@@ -33,6 +33,7 @@ export interface CMFFondo {
   srri: number | null;
   performanceRating: number | null;
   patrimonio: number | null;
+  fechaStats?: string;
 }
 
 const CMF_RENT_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91848_document_2.xlsx";

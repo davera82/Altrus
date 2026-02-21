@@ -30,6 +30,7 @@ export interface CMFFondo {
   patrimonio: number | null;
   minAmount: number | null;
   tipoInversion: "Nacional" | "Internacional" | "Money Market" | "Otros";
+  fechaStats?: string;
 }
 
 export interface ComposicionCartera {
@@ -78,6 +79,7 @@ export interface CMFResponse {
   totalAGFs: number;
   fechaReporte: string;
   fechaRaw: string;
+  fechaStats?: string;
 }
 
 export function inferBenchmark(categoriaDetalle: string, moneda: string): string {

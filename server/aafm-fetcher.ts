@@ -5,12 +5,41 @@ import type { CMFFondo } from "./cmf-parser";
 
 const AAFM_API_BASE = "https://api.dashboardffmm.abaqus.cl/api";
 const CACHE_JSON = path.join("/tmp", "aafm_fondos_parsed.json");
+const STATS_CACHE_JSON = path.join("/tmp", "aafm_stats_cache.json");
 const CACHE_TTL = 6 * 60 * 60 * 1000;
 const BATCH_SIZE = 10;
 const REQUEST_DELAY = 100;
 
 let cachedData: CMFFondo[] | null = null;
 let lastFetchTime = 0;
+
+interface CachedStatsEntry {
+  tac: number | null;
+  volatilidad: number | null;
+  srri: number | null;
+  indRarPond: number | null;
+  performanceRating: number | null;
+  fechaStats: string;
+}
+
+type StatsCache = Record<string, CachedStatsEntry>;
+
+function loadStatsCache(): StatsCache {
+  try {
+    if (fs.existsSync(STATS_CACHE_JSON)) {
+      return JSON.parse(fs.readFileSync(STATS_CACHE_JSON, "utf-8"));
+    }
+  } catch {}
+  return {};
+}
+
+function saveStatsCache(cache: StatsCache): void {
+  try {
+    fs.writeFileSync(STATS_CACHE_JSON, JSON.stringify(cache));
+  } catch (err) {
+    console.warn("[AAFM] Failed to save stats cache:", err);
+  }
+}
 
 interface AAFMFund {
   id: string;
@@ -236,6 +265,13 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
     }
   }
 
+  const previousStats = loadStatsCache();
+  const updatedStats: StatsCache = { ...previousStats };
+  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+
+  let freshStatsCount = 0;
+  let cachedStatsCount = 0;
+
   const fondos: CMFFondo[] = [];
 
   for (const fund of activeFunds) {
@@ -253,15 +289,53 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
       const r = sc.standard_periods_returns;
       const serieType = sc.type || "";
 
-      // Use min_amount from stats if returns version is missing
       const minAmountStr = sc.min_amount || stats?.min_amount;
       const minAmount = minAmountStr ? parseFloat(minAmountStr) : null;
 
-      const perfRating = stats?.performance ? parseFloat(stats.performance) : null;
       const patrimonioVal = fund.net_worth ? parseFloat(fund.net_worth) : null;
+      const cacheKey = `${fund.run}-${serieName}`;
+
+      let tacVal: number | null = null;
+      let volVal: number | null = null;
+      let srriVal: number | null = null;
+      let rarVal: number | null = null;
+      let perfVal: number | null = null;
+      let statsDate: string | undefined = undefined;
+
+      if (stats) {
+        tacVal = stats.tac ? Math.round(parseFloat(stats.tac) * 100) / 100 : null;
+        volVal = stats.vol ? Math.round(parseFloat(stats.vol) * 100) / 100 : null;
+        srriVal = stats.srri ? parseInt(stats.srri, 10) : null;
+        rarVal = stats.rar ? parseFloat(stats.rar) : null;
+        const pf = stats.performance ? parseFloat(stats.performance) : null;
+        perfVal = pf && !isNaN(pf) ? pf : null;
+      }
+
+      const hasAnyFreshStat = tacVal !== null || volVal !== null || srriVal !== null || rarVal !== null;
+
+      if (hasAnyFreshStat) {
+        freshStatsCount++;
+        updatedStats[cacheKey] = {
+          tac: tacVal,
+          volatilidad: volVal,
+          srri: srriVal,
+          indRarPond: rarVal,
+          performanceRating: perfVal,
+          fechaStats: dataDateStr,
+        };
+      } else if (previousStats[cacheKey]) {
+        cachedStatsCount++;
+        const cached = previousStats[cacheKey];
+        tacVal = cached.tac;
+        volVal = cached.volatilidad;
+        srriVal = cached.srri;
+        rarVal = cached.indRarPond;
+        perfVal = cached.performanceRating;
+        statsDate = cached.fechaStats;
+      }
 
       fondos.push({
-        id: `${fund.run}-${serieName}`,
+        id: cacheKey,
         foRun: fund.run,
         serie: serieName,
         nombre: returns.fund.name || fund.name.replace(/^FONDO MUTUO\s+/i, ""),
@@ -284,17 +358,21 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         rentReal5a: null,
         rentNominal10a: null,
         rentReal10a: null,
-        indRarPond: stats?.rar ? parseFloat(stats.rar) : null,
-        tac: stats?.tac ? Math.round(parseFloat(stats.tac) * 100) / 100 : null,
-        volatilidad: stats?.vol ? Math.round(parseFloat(stats.vol) * 100) / 100 : null,
-        srri: stats?.srri ? parseInt(stats.srri, 10) : null,
-        performanceRating: perfRating && !isNaN(perfRating) ? perfRating : null,
+        indRarPond: rarVal,
+        tac: tacVal,
+        volatilidad: volVal,
+        srri: srriVal,
+        performanceRating: perfVal,
         patrimonio: patrimonioVal && !isNaN(patrimonioVal) ? patrimonioVal : null,
         minAmount: minAmount,
         tipoInversion: mapTipoInversion(categoriaDetalle),
+        fechaStats: statsDate,
       });
     }
   }
+
+  saveStatsCache(updatedStats);
+  console.log(`[AAFM] Stats: ${freshStatsCount} fresh, ${cachedStatsCount} from previous cache`);
 
   return fondos;
 }
