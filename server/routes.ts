@@ -32,6 +32,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         fechaFormatted = `${parts[2]}/${parts[1]}/${parts[0]}`;
       }
 
+      const statsDateEntries = data.filter((f) => f.fechaStats).map((f) => f.fechaStats!);
+      let fechaStatsFormatted = "";
+      if (statsDateEntries.length > 0) {
+        const oldest = statsDateEntries.sort()[0];
+        if (oldest.length === 8) {
+          fechaStatsFormatted = `${oldest.slice(6, 8)}/${oldest.slice(4, 6)}/${oldest.slice(0, 4)}`;
+        }
+      }
+
       res.json({
         fondos: data,
         agfs,
@@ -43,6 +52,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalAGFs: agfs.length,
         fechaReporte: fechaFormatted,
         fechaRaw: fechaReporte,
+        fechaStats: fechaStatsFormatted || undefined,
         source,
       });
     } catch (err: any) {
