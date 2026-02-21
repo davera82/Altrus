@@ -30,16 +30,16 @@ interface RSSSource {
 
 const RSS_SOURCES: RSSSource[] = [
   {
-    url: "https://news.google.com/rss/search?q=economia+chile+mercados&hl=es-419&gl=CL&ceid=CL:es-419",
-    name: "Google News Chile",
-    icon: "GN",
-    category: "Economia",
-  },
-  {
-    url: "https://news.google.com/rss/search?q=bolsa+chile+acciones+inversiones&hl=es-419&gl=CL&ceid=CL:es-419",
+    url: "https://news.google.com/rss/search?q=bolsa+mercados+acciones+fondos+mutuos+inversiones+chile&hl=es-419&gl=CL&ceid=CL:es-419",
     name: "Google News Chile",
     icon: "GN",
     category: "Mercados",
+  },
+  {
+    url: "https://news.google.com/rss/search?q=dolar+peso+inflacion+PIB+tasas+banco+central+chile&hl=es-419&gl=CL&ceid=CL:es-419",
+    name: "Google News Chile",
+    icon: "GN",
+    category: "Economia",
   },
   {
     url: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada",
@@ -53,12 +53,21 @@ const RSS_SOURCES: RSSSource[] = [
     icon: "IN",
     category: "Mercados",
   },
-  {
-    url: "https://news.google.com/rss/search?q=finanzas+dolar+peso+inflacion+chile&hl=es-419&gl=CL&ceid=CL:es-419",
-    name: "Google News Chile",
-    icon: "GN",
-    category: "Finanzas",
-  },
+];
+
+const RELEVANCE_KEYWORDS = [
+  { pattern: /\b(chile|chileno|chilena|santiago|IPSA|peso chileno|CLP)\b/i, score: 5 },
+  { pattern: /\b(fondos?\s+mutuos?|AFP|AGF|SVS|CMF|superintendencia)\b/i, score: 5 },
+  { pattern: /\b(bolsa|acciones|renta\s+variable|renta\s+fija|bono|ETF)\b/i, score: 4 },
+  { pattern: /\b(banco\s+central|tasa\s+de\s+inter[eé]s|pol[ií]tica\s+monetaria|TPM)\b/i, score: 4 },
+  { pattern: /\b(inflaci[oó]n|IPC|PIB|crecimiento\s+econ[oó]mico|recesi[oó]n)\b/i, score: 3 },
+  { pattern: /\b(d[oó]lar|euro|divisa|tipo\s+de\s+cambio|forex)\b/i, score: 3 },
+  { pattern: /\b(cobre|litio|commodit|materias?\s+primas?|petr[oó]leo|oro)\b/i, score: 3 },
+  { pattern: /\b(bitcoin|cripto|ethereum|blockchain)\b/i, score: 2 },
+  { pattern: /\b(Wall\s+Street|S&P\s+500|Nasdaq|Fed|Reserva\s+Federal|BCE)\b/i, score: 2 },
+  { pattern: /\b(inversi[oó]n|inversionistas?|portafolio|rendimiento|rentabilidad|dividendo)\b/i, score: 3 },
+  { pattern: /\b(mercados?\s+financieros?|econom[ií]a|finanzas)\b/i, score: 2 },
+  { pattern: /\b(aranceles?|tarifa|comercio\s+internacional|exportaci[oó]n|importaci[oó]n)\b/i, score: 2 },
 ];
 
 function fetchRaw(url: string): Promise<string> {
@@ -199,12 +208,6 @@ export async function getFinancialNews(forceRefresh = false): Promise<NewsData> 
     return spanishPattern.test(text) || commonSpanishWords.test(text);
   });
 
-  allArticles.sort((a, b) => {
-    const da = new Date(a.pubDate).getTime() || 0;
-    const db = new Date(b.pubDate).getTime() || 0;
-    return db - da;
-  });
-
   const seen = new Set<string>();
   allArticles = allArticles.filter((a) => {
     const key = a.title.toLowerCase().slice(0, 50);
@@ -213,7 +216,33 @@ export async function getFinancialNews(forceRefresh = false): Promise<NewsData> 
     return true;
   });
 
-  allArticles = allArticles.slice(0, 50);
+  const scored = allArticles.map((a) => {
+    const text = a.title + " " + a.description;
+    let relevance = 0;
+    for (const kw of RELEVANCE_KEYWORDS) {
+      if (kw.pattern.test(text)) relevance += kw.score;
+    }
+    const ageMs = Date.now() - (new Date(a.pubDate).getTime() || Date.now());
+    const ageHours = ageMs / 3600000;
+    if (ageHours < 2) relevance += 3;
+    else if (ageHours < 6) relevance += 2;
+    else if (ageHours < 12) relevance += 1;
+
+    return { article: a, relevance };
+  });
+
+  scored.sort((a, b) => {
+    if (b.relevance !== a.relevance) return b.relevance - a.relevance;
+    const da = new Date(a.article.pubDate).getTime() || 0;
+    const db = new Date(b.article.pubDate).getTime() || 0;
+    return db - da;
+  });
+
+  const MIN_RELEVANCE = 2;
+  allArticles = scored
+    .filter((s) => s.relevance >= MIN_RELEVANCE)
+    .slice(0, 15)
+    .map((s) => s.article);
 
   if (allArticles.length === 0 && cachedNews) {
     console.log("[News] No articles fetched, returning cached data");
