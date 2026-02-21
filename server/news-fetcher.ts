@@ -216,6 +216,13 @@ export async function getFinancialNews(forceRefresh = false): Promise<NewsData> 
     return true;
   });
 
+  const MAX_AGE_MS = 48 * 3600 * 1000;
+  allArticles = allArticles.filter((a) => {
+    const pubTime = new Date(a.pubDate).getTime();
+    if (isNaN(pubTime)) return false;
+    return Date.now() - pubTime <= MAX_AGE_MS;
+  });
+
   const scored = allArticles.map((a) => {
     const text = a.title + " " + a.description;
     let relevance = 0;
