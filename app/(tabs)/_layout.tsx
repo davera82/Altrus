@@ -22,6 +22,10 @@ function NativeTabLayout() {
         <Icon sf={{ default: "arrow.left.arrow.right", selected: "arrow.left.arrow.right" }} md="compare_arrows" />
         <Label>Comparar</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="mercados">
+        <Icon sf={{ default: "chart.line.uptrend.xyaxis", selected: "chart.line.uptrend.xyaxis" }} md="show_chart" />
+        <Label>Mercados</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="educacion">
         <Icon sf={{ default: "book", selected: "book.fill" }} md="school" />
         <Label>Aprende</Label>
@@ -96,6 +100,15 @@ function ClassicTabLayout() {
           title: "Comparar",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="git-compare" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="mercados"
+        options={{
+          title: "Mercados",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="trending-up" size={size} color={color} />
           ),
         }}
       />
