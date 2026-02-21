@@ -27,7 +27,6 @@ export interface CMFFondo {
   volatilidad: number | null;
   srri: number | null;
   minAmount: number | null;
-  hasDeferredCommission: boolean | null;
   tipoInversion: "Nacional" | "Internacional" | "Money Market" | "Otros";
 }
 
