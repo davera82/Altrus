@@ -23,6 +23,7 @@ interface AAFMFund {
   is_active: boolean;
   has_visible_share_classes: boolean;
   currency: string;
+  net_worth: string | null;
 }
 
 interface AAFMFundsList {
@@ -248,6 +249,9 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
       const minAmountStr = sc.min_amount || stats?.min_amount;
       const minAmount = minAmountStr ? parseFloat(minAmountStr) : null;
 
+      const perfRating = stats?.performance ? parseFloat(stats.performance) : null;
+      const patrimonioVal = fund.net_worth ? parseFloat(fund.net_worth) : null;
+
       fondos.push({
         id: `${fund.run}-${serieName}`,
         foRun: fund.run,
@@ -276,6 +280,8 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         tac: stats?.tac ? Math.round(parseFloat(stats.tac) * 100) / 100 : null,
         volatilidad: stats?.vol ? Math.round(parseFloat(stats.vol) * 100) / 100 : null,
         srri: stats?.srri ? parseInt(stats.srri, 10) : null,
+        performanceRating: perfRating && !isNaN(perfRating) ? perfRating : null,
+        patrimonio: patrimonioVal && !isNaN(patrimonioVal) ? patrimonioVal : null,
         minAmount: minAmount,
         tipoInversion: mapTipoInversion(categoriaDetalle),
       });

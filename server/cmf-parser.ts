@@ -31,6 +31,8 @@ export interface CMFFondo {
   tac: number | null;
   volatilidad: number | null;
   srri: number | null;
+  performanceRating: number | null;
+  patrimonio: number | null;
 }
 
 const CMF_RENT_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91848_document_2.xlsx";

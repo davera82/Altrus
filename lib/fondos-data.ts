@@ -26,8 +26,17 @@ export interface CMFFondo {
   tac: number | null;
   volatilidad: number | null;
   srri: number | null;
+  performanceRating: number | null;
+  patrimonio: number | null;
   minAmount: number | null;
   tipoInversion: "Nacional" | "Internacional" | "Money Market" | "Otros";
+}
+
+export interface ComposicionCartera {
+  renta_variable: number;
+  renta_fija: number;
+  money_market: number;
+  otros: number;
 }
 
 export interface FondoAgrupado {
@@ -51,6 +60,11 @@ export interface FondoAgrupado {
   srriRange: { min: number; max: number } | null;
   volatilityRange: { min: number; max: number } | null;
   bestSrri: number | null;
+  patrimonio: number | null;
+  bestPerformanceRating: number | null;
+  benchmark: string;
+  composicion: ComposicionCartera;
+  consistencia: { sharpe: number | null; returnsPositive: number; totalPeriods: number };
 }
 
 export interface CMFResponse {
@@ -64,6 +78,71 @@ export interface CMFResponse {
   totalAGFs: number;
   fechaReporte: string;
   fechaRaw: string;
+}
+
+export function inferBenchmark(categoriaDetalle: string, moneda: string): string {
+  const c = categoriaDetalle.toLowerCase();
+  if (c.includes("chile") || c.includes("nac")) {
+    if (c.includes("accionario")) return "S&P IPSA (CL)";
+    if (c.includes("deuda") || c.includes("rf")) return "Indice Bonos BCCh";
+  }
+  if (c.includes("ee.uu") || c.includes("eeuu")) return "S&P 500 (USD)";
+  if (c.includes("europa") && c.includes("emergente")) return "MSCI EM Europe";
+  if (c.includes("europa") && c.includes("desarrollado")) return "STOXX Europe 600";
+  if (c.includes("asia") && c.includes("emergente")) return "MSCI EM Asia";
+  if (c.includes("asia") && c.includes("desarrollado")) return "MSCI AC Asia Pacific";
+  if (c.includes("emergente")) return "MSCI Emerging Markets";
+  if (c.includes("desarrollado") || c.includes("global")) return "MSCI World";
+  if (c.includes("america latina") || c.includes("latam")) return "MSCI EM Latin America";
+  if (c.includes("brasil")) return "Bovespa (IBOV)";
+  if (c.includes("sectorial")) return "MSCI World Sector";
+  if (c.includes("accionario")) return moneda === "USD" ? "MSCI World" : "S&P IPSA (CL)";
+  if (c.includes("balanceado") && c.includes("agresivo")) return "60/40 Global";
+  if (c.includes("balanceado") && c.includes("moderado")) return "40/60 Global";
+  if (c.includes("balanceado") && c.includes("conservador")) return "25/75 Global";
+  if (c.includes("balanceado")) return "50/50 Global";
+  if (c.includes("deuda") || c.includes("rf")) {
+    if (c.includes("int")) return "Bloomberg Global Agg";
+    return "Indice Bonos BCCh";
+  }
+  if (c.includes("money market") || c.includes("mercado monetario") || c.includes("< 90") || c.includes("corto plazo")) return "Tasa Interbancaria CLP";
+  if (c.includes("estructurado")) return "Estrategia Estructurada";
+  return "Benchmark Mixto";
+}
+
+export function inferComposicion(categoriaDetalle: string): ComposicionCartera {
+  const c = categoriaDetalle.toLowerCase();
+  if (c.includes("accionario")) return { renta_variable: 90, renta_fija: 5, money_market: 5, otros: 0 };
+  if (c.includes("money market") || c.includes("mercado monetario") || c.includes("< 90") || c.includes("corto plazo")) return { renta_variable: 0, renta_fija: 10, money_market: 85, otros: 5 };
+  if (c.includes("balanceado") && c.includes("agresivo")) return { renta_variable: 65, renta_fija: 25, money_market: 5, otros: 5 };
+  if (c.includes("balanceado") && c.includes("moderado")) return { renta_variable: 45, renta_fija: 40, money_market: 10, otros: 5 };
+  if (c.includes("balanceado") && c.includes("conservador")) return { renta_variable: 25, renta_fija: 55, money_market: 15, otros: 5 };
+  if (c.includes("balanceado")) return { renta_variable: 50, renta_fija: 35, money_market: 10, otros: 5 };
+  if (c.includes("deuda") || c.includes("rf")) return { renta_variable: 0, renta_fija: 85, money_market: 10, otros: 5 };
+  if (c.includes("estructurado")) return { renta_variable: 30, renta_fija: 30, money_market: 10, otros: 30 };
+  return { renta_variable: 40, renta_fija: 30, money_market: 15, otros: 15 };
+}
+
+function calcConsistencia(series: CMFFondo[]): { sharpe: number | null; returnsPositive: number; totalPeriods: number } {
+  const best = series[0];
+  const fields: (keyof CMFFondo)[] = ["rentMtd", "rent3m", "rent6m", "rentYtd", "rentNominal1a", "rentNominal3a", "rentNominal5a"];
+  let positive = 0;
+  let total = 0;
+  for (const f of fields) {
+    const val = best[f] as number | null;
+    if (val !== null) {
+      total++;
+      if (val > 0) positive++;
+    }
+  }
+
+  let sharpe: number | null = null;
+  if (best.rentNominal1a !== null && best.volatilidad !== null && best.volatilidad > 0) {
+    const riskFree = 5.0;
+    sharpe = Math.round(((best.rentNominal1a - riskFree) / best.volatilidad) * 100) / 100;
+  }
+
+  return { sharpe, returnsPositive: positive, totalPeriods: total };
 }
 
 export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
@@ -88,6 +167,7 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
     const tacs = series.map((s) => s.tac).filter((t): t is number => t !== null);
     const srris = series.map((s) => s.srri).filter((s): s is number => s !== null);
     const vols = series.map((s) => s.volatilidad).filter((v): v is number => v !== null);
+    const perfRatings = series.map((s) => s.performanceRating).filter((p): p is number => p !== null);
     result.push({
       foRun,
       nombre: first.nombre,
@@ -109,6 +189,11 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       srriRange: srris.length > 0 ? { min: Math.min(...srris), max: Math.max(...srris) } : null,
       volatilityRange: vols.length > 0 ? { min: Math.min(...vols), max: Math.max(...vols) } : null,
       bestSrri: srris.length > 0 ? Math.max(...srris) : null,
+      patrimonio: first.patrimonio,
+      bestPerformanceRating: perfRatings.length > 0 ? Math.max(...perfRatings) : null,
+      benchmark: inferBenchmark(first.categoriaDetalle, first.moneda),
+      composicion: inferComposicion(first.categoriaDetalle),
+      consistencia: calcConsistencia(series),
     });
   }
   return result;
@@ -198,4 +283,47 @@ export function getRentColor(
     : isDark
       ? "#F87171"
       : "#DC2626";
+}
+
+export function formatPatrimonio(value: number | null, moneda?: string): string {
+  if (value === null || value === undefined) return "N/D";
+  const prefix = moneda === "USD" ? "USD " : "$";
+  if (value >= 1e12) return `${prefix}${(value / 1e12).toFixed(1)}T`;
+  if (value >= 1e9) return `${prefix}${(value / 1e9).toFixed(1)}B`;
+  if (value >= 1e6) return `${prefix}${(value / 1e6).toFixed(0)}M`;
+  if (value >= 1e3) return `${prefix}${(value / 1e3).toFixed(0)}K`;
+  return `${prefix}${value.toFixed(0)}`;
+}
+
+export function getPerformanceLabel(rating: number | null): string {
+  if (rating === null) return "N/D";
+  if (rating >= 5) return "Excelente";
+  if (rating >= 4) return "Muy Bueno";
+  if (rating >= 3) return "Bueno";
+  if (rating >= 2) return "Regular";
+  return "Bajo";
+}
+
+export function getPerformanceColor(rating: number | null, isDark: boolean): string {
+  if (rating === null) return isDark ? "#64748B" : "#94A3B8";
+  if (rating >= 4) return isDark ? "#34D399" : "#059669";
+  if (rating >= 3) return isDark ? "#A3E635" : "#65A30D";
+  if (rating >= 2) return isDark ? "#FBBF24" : "#D97706";
+  return isDark ? "#F87171" : "#DC2626";
+}
+
+export function getSharpeLabel(sharpe: number | null): string {
+  if (sharpe === null) return "N/D";
+  if (sharpe >= 1) return "Excelente";
+  if (sharpe >= 0.5) return "Bueno";
+  if (sharpe >= 0) return "Aceptable";
+  return "Negativo";
+}
+
+export function getSharpeColor(sharpe: number | null, isDark: boolean): string {
+  if (sharpe === null) return isDark ? "#64748B" : "#94A3B8";
+  if (sharpe >= 1) return isDark ? "#34D399" : "#059669";
+  if (sharpe >= 0.5) return isDark ? "#A3E635" : "#65A30D";
+  if (sharpe >= 0) return isDark ? "#FBBF24" : "#D97706";
+  return isDark ? "#F87171" : "#DC2626";
 }
