@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./cmf-parser";
+import { fetchCarteraForFund, getCachedCartera } from "./cmf-cartera-fetcher";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/fondos", async (_req, res) => {
@@ -60,6 +61,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (err2: any) {
         res.status(500).json({ error: "Error al actualizar datos", message: err2.message });
       }
+    }
+  });
+
+  app.get("/api/cartera/:foRun", async (req, res) => {
+    try {
+      const foRun = parseInt(req.params.foRun, 10);
+      if (isNaN(foRun)) {
+        return res.status(400).json({ error: "Invalid foRun" });
+      }
+
+      const cached = getCachedCartera(foRun);
+      if (cached) {
+        return res.json(cached);
+      }
+
+      const cartera = await fetchCarteraForFund(foRun);
+      if (cartera) {
+        return res.json(cartera);
+      }
+      return res.json(null);
+    } catch (err: any) {
+      console.error("Error fetching cartera:", err);
+      res.status(500).json({ error: "Error al obtener cartera", message: err.message });
     }
   });
 
