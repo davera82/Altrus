@@ -387,30 +387,6 @@ export default function FondoDetailScreen() {
             value={selectedSerie.minAmount !== null && selectedSerie.minAmount !== undefined ? (selectedSerie.moneda === "USD" ? `USD ${selectedSerie.minAmount.toLocaleString("en-US")}` : `$${selectedSerie.minAmount.toLocaleString("es-CL")}`) : "Sin mínimo"}
             isDark={isDark}
           />
-          <InfoRow
-            label="TAC"
-            value={selectedSerie.tac !== null ? formatTac(selectedSerie.tac) : "N/D"}
-            valueColor={selectedSerie.tac !== null ? (isDark ? "#FBBF24" : "#D97706") : undefined}
-            isDark={isDark}
-          />
-          <InfoRow
-            label="SRRI"
-            value={formatSrri(selectedSerie.srri)}
-            valueColor={getSrriColor(selectedSerie.srri, isDark)}
-            isDark={isDark}
-          />
-          <InfoRow
-            label="Volatilidad"
-            value={formatVolatilidad(selectedSerie.volatilidad)}
-            valueColor={getSrriColor(selectedSerie.srri, isDark)}
-            isDark={isDark}
-          />
-          <InfoRow
-            label="RAR"
-            value={selectedSerie.indRarPond !== null ? selectedSerie.indRarPond.toFixed(2) : "N/D"}
-            valueColor={selectedSerie.indRarPond !== null ? getRentColor(selectedSerie.indRarPond, isDark) : undefined}
-            isDark={isDark}
-          />
           <InfoRow label="RUN" value={String(selectedSerie.foRun)} isDark={isDark} />
           <InfoRow label="Fecha Reporte" value={
             selectedSerie.fechaReporte
