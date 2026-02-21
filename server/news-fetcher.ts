@@ -48,10 +48,16 @@ const RSS_SOURCES: RSSSource[] = [
     category: "Internacional",
   },
   {
-    url: "https://www.investing.com/rss/news.rss",
+    url: "https://es.investing.com/rss/news.rss",
     name: "Investing.com",
     icon: "IN",
     category: "Mercados",
+  },
+  {
+    url: "https://news.google.com/rss/search?q=finanzas+dolar+peso+inflacion+chile&hl=es-419&gl=CL&ceid=CL:es-419",
+    name: "Google News Chile",
+    icon: "GN",
+    category: "Finanzas",
   },
 ];
 
@@ -185,6 +191,13 @@ export async function getFinancialNews(forceRefresh = false): Promise<NewsData> 
       allArticles.push(...result.value);
     }
   }
+
+  const spanishPattern = /[áéíóúñü¿¡]/i;
+  const commonSpanishWords = /\b(el|la|los|las|del|de|en|que|por|con|para|una|este|esta|sobre|tras|ante|más|según|entre|como|ha|han|fue|ser|son)\b/i;
+  allArticles = allArticles.filter((a) => {
+    const text = a.title + " " + a.description;
+    return spanishPattern.test(text) || commonSpanishWords.test(text);
+  });
 
   allArticles.sort((a, b) => {
     const da = new Date(a.pubDate).getTime() || 0;
