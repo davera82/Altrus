@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import React, { useState, useMemo, useRef, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -22,6 +22,137 @@ import { useFondos } from "@/lib/fondos-context";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
 const ALL_TYPES = ["Todos", "Nacional", "Internacional"];
+
+const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({
+  fondos,
+  isDark,
+  onSearchChange,
+}: {
+  fondos: FondoAgrupado[];
+  isDark: boolean;
+  onSearchChange: (text: string) => void;
+}) {
+  const [input, setInput] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const suggestions = useMemo(() => {
+    if (!input || input.length < 1) return [];
+    const q = input.toLowerCase();
+    return fondos
+      .filter((f) => f.nombre.toLowerCase().includes(q) || f.agf.toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [fondos, input]);
+
+  const handleChange = useCallback((text: string) => {
+    setInput(text);
+    setShowSuggestions(text.length > 0);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      onSearchChange(text);
+    }, 300);
+  }, [onSearchChange]);
+
+  const handleClear = useCallback(() => {
+    setInput("");
+    setShowSuggestions(false);
+    onSearchChange("");
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, [onSearchChange]);
+
+  const handleSelect = useCallback((fondo: FondoAgrupado) => {
+    setShowSuggestions(false);
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push(`/fondo/${fondo.foRun}`);
+  }, []);
+
+  const colors = isDark ? Colors.dark : Colors.light;
+
+  return (
+    <View>
+      <View style={[styles.searchBar, { backgroundColor: isDark ? Colors.navyLight : "rgba(255,255,255,0.12)" }]}>
+        <Feather name="search" size={18} color="#94A3B8" />
+        <TextInput
+          style={[styles.searchInput, { color: "#F1F5F9", fontFamily: "Inter_400Regular" }]}
+          placeholder="Buscar fondo o AGF..."
+          placeholderTextColor="#64748B"
+          value={input}
+          onChangeText={handleChange}
+          autoCorrect={false}
+          autoCapitalize="none"
+          testID="search-input"
+          onFocus={() => { if (input.length > 0) setShowSuggestions(true); }}
+          onBlur={() => { setTimeout(() => setShowSuggestions(false), 200); }}
+        />
+        {input.length > 0 && (
+          <Pressable onPress={handleClear}>
+            <Feather name="x" size={18} color="#64748B" />
+          </Pressable>
+        )}
+      </View>
+
+      {showSuggestions && suggestions.length > 0 && (
+        <View style={[styles.suggestionsContainer, { backgroundColor: isDark ? "#1A2D4A" : "#FFFFFF" }]}>
+          {suggestions.map((fondo, idx) => (
+            <Pressable
+              key={fondo.foRun}
+              onPress={() => handleSelect(fondo)}
+              style={({ pressed }) => [
+                styles.suggestionItem,
+                {
+                  backgroundColor: pressed
+                    ? isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)"
+                    : "transparent",
+                  borderBottomColor: idx < suggestions.length - 1
+                    ? isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)"
+                    : "transparent",
+                },
+              ]}
+            >
+              <View style={styles.suggestionInfo}>
+                <Text
+                  style={[styles.suggestionName, { color: isDark ? "#F1F5F9" : "#1E293B", fontFamily: "Inter_600SemiBold" }]}
+                  numberOfLines={1}
+                >
+                  {fondo.nombre}
+                </Text>
+                <Text style={[styles.suggestionMeta, { color: isDark ? "#94A3B8" : "#64748B", fontFamily: "Inter_400Regular" }]}>
+                  {fondo.agf} · {fondo.moneda} · {fondo.categoria}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.suggestionRent,
+                  { color: getRentColor(fondo.bestRent1a, isDark), fontFamily: "Inter_700Bold" },
+                ]}
+              >
+                {formatRent(fondo.bestRent1a)}
+              </Text>
+            </Pressable>
+          ))}
+          {suggestions.length === 8 && (
+            <View style={styles.suggestionMore}>
+              <Text style={[styles.suggestionMoreText, { color: isDark ? "#64748B" : "#94A3B8", fontFamily: "Inter_400Regular" }]}>
+                Escribe mas para refinar resultados...
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+
+      {showSuggestions && input.length > 0 && suggestions.length === 0 && (
+        <View style={[styles.suggestionsContainer, { backgroundColor: isDark ? "#1A2D4A" : "#FFFFFF" }]}>
+          <View style={styles.suggestionEmpty}>
+            <Feather name="search" size={16} color={isDark ? "#64748B" : "#94A3B8"} />
+            <Text style={[styles.suggestionEmptyText, { color: isDark ? "#64748B" : "#94A3B8", fontFamily: "Inter_400Regular" }]}>
+              Sin resultados para "{input}"
+            </Text>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+});
 
 function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
@@ -209,26 +340,10 @@ export default function DashboardScreen() {
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
-  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const [showSuggestions, setShowSuggestions] = useState(false);
 
   const handleSearchChange = useCallback((text: string) => {
-    setSearchInput(text);
-    setShowSuggestions(text.length > 0);
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    searchTimer.current = setTimeout(() => {
-      setSearch(text);
-    }, 300);
-  }, []);
-
-  const clearSearch = useCallback(() => {
-    setSearchInput("");
-    setSearch("");
-    setShowSuggestions(false);
-    if (searchTimer.current) clearTimeout(searchTimer.current);
+    setSearch(text);
   }, []);
 
   const [selectedAgf, setSelectedAgf] = useState("Todos");
@@ -237,20 +352,6 @@ export default function DashboardScreen() {
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
 
   const { fondosAgrupados, agfs, monedas, fechaReporte, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
-
-  const searchSuggestions = useMemo(() => {
-    if (!searchInput || searchInput.length < 1) return [];
-    const q = searchInput.toLowerCase();
-    return fondosAgrupados
-      .filter((f) => f.nombre.toLowerCase().includes(q) || f.agf.toLowerCase().includes(q))
-      .slice(0, 8);
-  }, [fondosAgrupados, searchInput]);
-
-  const selectSuggestion = useCallback((fondo: FondoAgrupado) => {
-    setShowSuggestions(false);
-    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push(`/fondo/${fondo.foRun}`);
-  }, []);
 
   const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
   const monedaChips = useMemo(() => ["Todas", ...monedas], [monedas]);
@@ -323,85 +424,11 @@ export default function DashboardScreen() {
           </View>
         </View>
 
-        <View style={[styles.searchBar, { backgroundColor: isDark ? Colors.navyLight : "rgba(255,255,255,0.12)" }]}>
-          <Feather name="search" size={18} color="#94A3B8" />
-          <TextInput
-            style={[styles.searchInput, { color: "#F1F5F9", fontFamily: "Inter_400Regular" }]}
-            placeholder="Buscar fondo o AGF..."
-            placeholderTextColor="#64748B"
-            value={searchInput}
-            onChangeText={handleSearchChange}
-            autoCorrect={false}
-            autoCapitalize="none"
-            testID="search-input"
-            onFocus={() => { if (searchInput.length > 0) setShowSuggestions(true); }}
-          />
-          {searchInput.length > 0 && (
-            <Pressable onPress={clearSearch}>
-              <Feather name="x" size={18} color="#64748B" />
-            </Pressable>
-          )}
-        </View>
-
-        {showSuggestions && searchSuggestions.length > 0 && (
-          <View style={[styles.suggestionsContainer, { backgroundColor: isDark ? "#1A2D4A" : "#FFFFFF" }]}>
-            {searchSuggestions.map((fondo, idx) => (
-              <Pressable
-                key={fondo.foRun}
-                onPress={() => selectSuggestion(fondo)}
-                style={({ pressed }) => [
-                  styles.suggestionItem,
-                  {
-                    backgroundColor: pressed
-                      ? isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)"
-                      : "transparent",
-                    borderBottomColor: idx < searchSuggestions.length - 1
-                      ? isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)"
-                      : "transparent",
-                  },
-                ]}
-              >
-                <View style={styles.suggestionInfo}>
-                  <Text
-                    style={[styles.suggestionName, { color: isDark ? "#F1F5F9" : "#1E293B", fontFamily: "Inter_600SemiBold" }]}
-                    numberOfLines={1}
-                  >
-                    {fondo.nombre}
-                  </Text>
-                  <Text style={[styles.suggestionMeta, { color: isDark ? "#94A3B8" : "#64748B", fontFamily: "Inter_400Regular" }]}>
-                    {fondo.agf} · {fondo.moneda} · {fondo.categoria}
-                  </Text>
-                </View>
-                <Text
-                  style={[
-                    styles.suggestionRent,
-                    { color: getRentColor(fondo.bestRent1a, isDark), fontFamily: "Inter_700Bold" },
-                  ]}
-                >
-                  {formatRent(fondo.bestRent1a)}
-                </Text>
-              </Pressable>
-            ))}
-            {searchSuggestions.length === 8 && (
-              <View style={styles.suggestionMore}>
-                <Text style={[styles.suggestionMoreText, { color: isDark ? "#64748B" : "#94A3B8", fontFamily: "Inter_400Regular" }]}>
-                  Escribe mas para refinar resultados...
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-
-        {showSuggestions && searchInput.length > 0 && searchSuggestions.length === 0 && (
-          <View style={[styles.suggestionsContainer, { backgroundColor: isDark ? "#1A2D4A" : "#FFFFFF" }]}>
-            <View style={styles.suggestionEmpty}>
-              <Feather name="search" size={16} color={isDark ? "#64748B" : "#94A3B8"} />
-              <Text style={[styles.suggestionEmptyText, { color: isDark ? "#64748B" : "#94A3B8", fontFamily: "Inter_400Regular" }]}>
-                Sin resultados para "{searchInput}"
-              </Text>
-            </View>
-          </View>
-        )}
+        <SearchBarWithSuggestions
+          fondos={fondosAgrupados}
+          isDark={isDark}
+          onSearchChange={handleSearchChange}
+        />
       </LinearGradient>
 
       <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>
@@ -627,7 +654,6 @@ export default function DashboardScreen() {
         maxToRenderPerBatch={20}
         windowSize={10}
         keyboardShouldPersistTaps="handled"
-        onScrollBeginDrag={() => setShowSuggestions(false)}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Feather name="search" size={48} color={colors.textTertiary} />
