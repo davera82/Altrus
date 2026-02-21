@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./cmf-parser";
 import { fetchCarteraForFund, getCachedCartera } from "./cmf-cartera-fetcher";
+import { getFolletoUrl } from "./cmf-folleto-fetcher";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/fondos", async (_req, res) => {
@@ -84,6 +85,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err: any) {
       console.error("Error fetching cartera:", err);
       res.status(500).json({ error: "Error al obtener cartera", message: err.message });
+    }
+  });
+
+  app.get("/api/folleto/:foRun/:serie", async (req, res) => {
+    try {
+      const foRun = parseInt(req.params.foRun, 10);
+      const serie = req.params.serie;
+      if (isNaN(foRun) || !serie) {
+        return res.status(400).json({ error: "Invalid foRun or serie" });
+      }
+
+      const result = await getFolletoUrl(foRun, serie);
+      if (result) {
+        return res.json(result);
+      }
+      return res.status(404).json({ error: "Folleto no encontrado" });
+    } catch (err: any) {
+      console.error("Error fetching folleto URL:", err);
+      res.status(500).json({ error: "Error al obtener folleto", message: err.message });
     }
   });
 

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -9,6 +9,7 @@ import {
   useColorScheme,
   Linking,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, router } from "expo-router";
@@ -251,6 +252,36 @@ export default function FondoDetailScreen() {
   const { fondosAgrupados } = useFondos();
   const fondo = fondosAgrupados.find((f) => String(f.foRun) === id);
   const [selectedSerieIdx, setSelectedSerieIdx] = useState(0);
+  const [folletoLoading, setFolletoLoading] = useState(false);
+
+  const openFolleto = useCallback(async (foRun: number, serie: string) => {
+    setFolletoLoading(true);
+    try {
+      if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      const baseUrl = getApiUrl();
+      const url = new URL(`/api/folleto/${foRun}/${encodeURIComponent(serie)}`, baseUrl);
+      const res = await fetch(url.toString());
+      if (!res.ok) throw new Error("No encontrado");
+      const data = await res.json();
+      if (data?.url) {
+        await Linking.openURL(data.url);
+      } else {
+        throw new Error("URL no disponible");
+      }
+    } catch (err) {
+      const fallbackUrl = `https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=68`;
+      Alert.alert(
+        "Folleto no disponible",
+        "No se encontro el folleto para esta serie. Se abrira la pagina CMF del fondo.",
+        [
+          { text: "Cancelar", style: "cancel" },
+          { text: "Abrir CMF", onPress: () => Linking.openURL(fallbackUrl) },
+        ]
+      );
+    } finally {
+      setFolletoLoading(false);
+    }
+  }, []);
 
   const { data: carteraData, isLoading: carteraLoading } = useQuery({
     queryKey: ["/api/cartera", id],
@@ -850,26 +881,28 @@ export default function FondoDetailScreen() {
         </View>
 
         <Pressable
-          onPress={() => {
-            if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            Linking.openURL(`https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${fondo.foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=68`);
-          }}
+          onPress={() => openFolleto(fondo.foRun, selectedSerie.serie)}
+          disabled={folletoLoading}
           style={({ pressed }) => [
             styles.folletoButton,
             {
               backgroundColor: isDark ? Colors.navyLight : "#F1F5F9",
               borderColor: isDark ? "rgba(96, 165, 250, 0.3)" : "rgba(59, 130, 246, 0.2)",
-              opacity: pressed ? 0.85 : 1,
+              opacity: pressed || folletoLoading ? 0.65 : 1,
             },
           ]}
         >
-          <Ionicons name="document-text" size={20} color={isDark ? "#60A5FA" : "#3B82F6"} />
+          {folletoLoading ? (
+            <ActivityIndicator size="small" color={isDark ? "#60A5FA" : "#3B82F6"} />
+          ) : (
+            <Ionicons name="document-text" size={20} color={isDark ? "#60A5FA" : "#3B82F6"} />
+          )}
           <View style={{ flex: 1 }}>
             <Text style={[styles.folletoTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
-              Folleto Informativo CMF
+              Folleto Informativo - Serie {selectedSerie.serie}
             </Text>
             <Text style={[styles.folletoSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-              Documento oficial regulatorio del fondo
+              {folletoLoading ? "Obteniendo documento..." : "Abrir PDF oficial de la CMF"}
             </Text>
           </View>
           <Feather name="external-link" size={16} color={isDark ? "#60A5FA" : "#3B82F6"} />
