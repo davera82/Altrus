@@ -30,34 +30,28 @@ interface RSSSource {
 
 const RSS_SOURCES: RSSSource[] = [
   {
-    url: "https://www.df.cl/mercados/rss",
-    name: "Diario Financiero",
-    icon: "DF",
+    url: "https://news.google.com/rss/search?q=economia+chile+mercados&hl=es-419&gl=CL&ceid=CL:es-419",
+    name: "Google News Chile",
+    icon: "GN",
+    category: "Economia",
+  },
+  {
+    url: "https://news.google.com/rss/search?q=bolsa+chile+acciones+inversiones&hl=es-419&gl=CL&ceid=CL:es-419",
+    name: "Google News Chile",
+    icon: "GN",
     category: "Mercados",
   },
   {
-    url: "https://www.df.cl/economia-y-politica/rss",
-    name: "Diario Financiero",
-    icon: "DF",
-    category: "Economia",
+    url: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada",
+    name: "El Pais Economia",
+    icon: "EP",
+    category: "Internacional",
   },
   {
-    url: "https://www.emol.com/rss/rss.asp?tipo=economia",
-    name: "Emol Economia",
-    icon: "EM",
-    category: "Economia",
-  },
-  {
-    url: "https://www.latercera.com/feed/pulso/",
-    name: "Pulso La Tercera",
-    icon: "LT",
+    url: "https://www.investing.com/rss/news.rss",
+    name: "Investing.com",
+    icon: "IN",
     category: "Mercados",
-  },
-  {
-    url: "https://www.biobiochile.cl/lista/categorias/economia/feed",
-    name: "BioBio Economia",
-    icon: "BB",
-    category: "Economia",
   },
 ];
 
@@ -122,21 +116,43 @@ function parseRSS(xml: string, source: RSSSource): NewsItem[] {
     const linkMatch = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
     const dateMatch = block.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i)
       || block.match(/<dc:date[^>]*>([\s\S]*?)<\/dc:date>/i);
+    const sourceMatch = block.match(/<source[^>]*>([\s\S]*?)<\/source>/i);
 
-    const title = titleMatch ? decodeEntities(titleMatch[1]) : "";
+    let title = titleMatch ? decodeEntities(titleMatch[1]) : "";
     if (!title) continue;
 
-    const description = descMatch ? decodeEntities(descMatch[1]).slice(0, 200) : "";
+    let description = descMatch ? decodeEntities(descMatch[1]).slice(0, 200) : "";
     const link = linkMatch ? decodeEntities(linkMatch[1]).trim() : "";
     const pubDate = dateMatch ? dateMatch[1].trim() : new Date().toISOString();
+
+    let itemSource = source.name;
+    let itemIcon = source.icon;
+
+    if (sourceMatch) {
+      const realSource = decodeEntities(sourceMatch[1]);
+      if (realSource) {
+        itemSource = realSource;
+        itemIcon = realSource.slice(0, 2).toUpperCase();
+      }
+    }
+
+    if (title.includes(" - ") && source.name.includes("Google")) {
+      const lastDash = title.lastIndexOf(" - ");
+      const possibleSource = title.slice(lastDash + 3).trim();
+      if (possibleSource.length < 30 && possibleSource.length > 1) {
+        itemSource = possibleSource;
+        itemIcon = possibleSource.slice(0, 2).toUpperCase();
+        title = title.slice(0, lastDash).trim();
+      }
+    }
 
     items.push({
       title,
       description,
       link,
       pubDate,
-      source: source.name,
-      sourceIcon: source.icon,
+      source: itemSource,
+      sourceIcon: itemIcon,
       category: source.category,
     });
   }
