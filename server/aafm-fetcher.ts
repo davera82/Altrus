@@ -24,6 +24,7 @@ interface AAFMFund {
   has_visible_share_classes: boolean;
   currency: string;
   net_worth: string | null;
+  updated_at: string | null;
 }
 
 interface AAFMFundsList {
@@ -182,7 +183,14 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
   const activeFunds = fundsList.funds.filter((f) => f.is_active && f.has_visible_share_classes);
   console.log(`[AAFM] Found ${activeFunds.length} active funds with series`);
 
-  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const latestUpdate = activeFunds.reduce((latest, f) => {
+    const d = f.updated_at ? new Date(f.updated_at) : new Date(0);
+    return d > latest ? d : latest;
+  }, new Date(0));
+  const dataDateStr = latestUpdate.getTime() > 0
+    ? latestUpdate.toISOString().slice(0, 10).replace(/-/g, "")
+    : new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  console.log(`[AAFM] Data date (from updated_at): ${dataDateStr}`);
 
   const allReturns = new Map<string, AAFMFundReturns>();
   const allStats = new Map<number, Map<string, AAFMShareClassStats>>();
@@ -262,7 +270,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         categoriaDetalle,
         claseInversionista: sc.is_institutional ? "Calificado" : (serieType === "APV" ? "APV" : "General"),
         serieDigital: false,
-        fechaReporte: todayStr,
+        fechaReporte: dataDateStr,
         moneda: fund.currency || "CLP",
         rentMtd: r["mtd"] ?? null,
         rent3m: r["3m"] ?? null,
