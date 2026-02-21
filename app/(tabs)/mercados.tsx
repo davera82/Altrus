@@ -3,7 +3,7 @@ import {
   StyleSheet,
   Text,
   View,
-  FlatList,
+  ScrollView,
   Pressable,
   Platform,
   useColorScheme,
@@ -25,11 +25,17 @@ interface MarketQuote {
   change: number;
   changePercent: number;
   currency: string;
-  type: "index" | "currency" | "commodity" | "crypto";
+  type: string;
+}
+
+interface MarketSection {
+  title: string;
+  columns: string[];
+  items: MarketQuote[];
 }
 
 interface MarketData {
-  quotes: MarketQuote[];
+  sections: MarketSection[];
   lastUpdate: string;
 }
 
@@ -46,39 +52,6 @@ interface NewsItem {
 interface NewsData {
   articles: NewsItem[];
   lastUpdate: string;
-}
-
-type MarketFilter = "all" | "index" | "currency" | "commodity" | "crypto";
-
-const FILTER_LABELS: { key: MarketFilter; label: string }[] = [
-  { key: "all", label: "Todos" },
-  { key: "index", label: "Indices" },
-  { key: "currency", label: "Divisas" },
-  { key: "commodity", label: "Materias P." },
-  { key: "crypto", label: "Crypto" },
-];
-
-function getQuoteIcon(type: string): string {
-  switch (type) {
-    case "index": return "trending-up";
-    case "currency": return "cash-outline";
-    case "commodity": return "cube-outline";
-    case "crypto": return "logo-bitcoin";
-    default: return "stats-chart";
-  }
-}
-
-function formatPrice(price: number, currency: string, type: string): string {
-  if (type === "currency") {
-    return `$${price.toFixed(2)}`;
-  }
-  if (type === "crypto") {
-    return `$${price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
-  if (type === "commodity") {
-    return `$${price.toFixed(2)}`;
-  }
-  return price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function formatTimeAgo(dateStr: string): string {
@@ -100,33 +73,87 @@ function formatTimeAgo(dateStr: string): string {
   }
 }
 
-const QuoteCard = React.memo(({ quote, colors, isDark }: { quote: MarketQuote; colors: any; isDark: boolean }) => {
-  const isPositive = quote.change >= 0;
-  const changeColor = isPositive ? colors.positive : colors.negative;
-  const changeBg = isPositive
-    ? (isDark ? "rgba(16,185,129,0.15)" : "rgba(16,185,129,0.1)")
-    : (isDark ? "rgba(239,68,68,0.15)" : "rgba(239,68,68,0.1)");
+function formatValue(price: number, type: string, currency: string): string {
+  if (type === "indicator") {
+    if (currency === "%") return `${price.toFixed(1)}%`;
+    return price.toLocaleString("es-CL", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  }
+  if (type === "bond") {
+    return price.toFixed(2);
+  }
+  if (type === "crypto") {
+    return price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  if (type === "index") {
+    return price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  if (type === "commodity") {
+    return price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  }
+  return price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+
+function getSectionIcon(title: string): string {
+  if (title.includes("Indicador")) return "flag-outline";
+  if (title.includes("ndice")) return "trending-up";
+  if (title.includes("Moneda")) return "cash-outline";
+  if (title.includes("Commodit")) return "cube-outline";
+  if (title.includes("Renta") || title.includes("Bono")) return "document-text-outline";
+  if (title.includes("Cripto")) return "logo-bitcoin";
+  return "stats-chart";
+}
+
+const SectionTable = React.memo(({ section, colors, isDark }: { section: MarketSection; colors: any; isDark: boolean }) => {
+  const iconName = getSectionIcon(section.title);
+  const hasVarColumn = section.columns[2] !== "";
 
   return (
-    <View style={[styles.quoteCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-      <View style={styles.quoteLeft}>
-        <View style={[styles.quoteIconWrap, { backgroundColor: isDark ? "rgba(16,185,129,0.15)" : "rgba(16,185,129,0.08)" }]}>
-          <Ionicons name={getQuoteIcon(quote.type) as any} size={16} color={colors.tint} />
-        </View>
-        <View style={styles.quoteInfo}>
-          <Text style={[styles.quoteName, { color: colors.text }]} numberOfLines={1}>{quote.name}</Text>
-          <Text style={[styles.quoteSymbol, { color: colors.textTertiary }]}>{quote.symbol}</Text>
-        </View>
+    <View style={[styles.sectionContainer, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+      <View style={styles.sectionHeader}>
+        <Ionicons name={iconName as any} size={16} color={colors.tint} />
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
       </View>
-      <View style={styles.quoteRight}>
-        <Text style={[styles.quotePrice, { color: colors.text }]}>{formatPrice(quote.price, quote.currency, quote.type)}</Text>
-        <View style={[styles.changeBadge, { backgroundColor: changeBg }]}>
-          <Ionicons name={isPositive ? "caret-up" : "caret-down"} size={10} color={changeColor} />
-          <Text style={[styles.changeText, { color: changeColor }]}>
-            {isPositive ? "+" : ""}{quote.changePercent.toFixed(2)}%
-          </Text>
-        </View>
+
+      <View style={[styles.tableHeader, { borderBottomColor: colors.separator }]}>
+        <Text style={[styles.colName, styles.colHeaderText, { color: colors.textTertiary }]}>{section.columns[0]}</Text>
+        <Text style={[styles.colValue, styles.colHeaderText, { color: colors.textTertiary }]}>{section.columns[1]}</Text>
+        {hasVarColumn && (
+          <Text style={[styles.colVar, styles.colHeaderText, { color: colors.textTertiary }]}>{section.columns[2]}</Text>
+        )}
       </View>
+
+      {section.items.map((item, idx) => {
+        const isPositive = item.changePercent > 0;
+        const isNegative = item.changePercent < 0;
+        const isZero = item.changePercent === 0;
+        const varColor = isPositive ? colors.positive : isNegative ? colors.negative : colors.textSecondary;
+        const isLast = idx === section.items.length - 1;
+
+        return (
+          <View
+            key={item.symbol}
+            style={[
+              styles.tableRow,
+              !isLast && { borderBottomColor: isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)", borderBottomWidth: StyleSheet.hairlineWidth },
+            ]}
+          >
+            <Text style={[styles.colName, styles.rowName, { color: colors.text }]} numberOfLines={1}>
+              {item.name}
+            </Text>
+            <Text style={[styles.colValue, styles.rowValue, { color: colors.text }]}>
+              {formatValue(item.price, item.type, item.currency)}
+            </Text>
+            {hasVarColumn && (
+              <Text style={[styles.colVar, styles.rowVar, { color: varColor }]}>
+                {item.type === "indicator" ? "" :
+                  isZero ? "0,00" :
+                  `${isPositive ? "+" : ""}${item.changePercent.toFixed(2)}`
+                }
+              </Text>
+            )}
+          </View>
+        );
+      })}
     </View>
   );
 });
@@ -141,8 +168,6 @@ const NewsCard = React.memo(({ item, colors, isDark }: { item: NewsItem; colors:
     }
   }, [item.link]);
 
-  const categoryColor = item.category === "Mercados" ? colors.tint : colors.accent;
-
   return (
     <Pressable
       onPress={handlePress}
@@ -155,7 +180,7 @@ const NewsCard = React.memo(({ item, colors, isDark }: { item: NewsItem; colors:
         <View style={[styles.sourceBadge, { backgroundColor: isDark ? "rgba(59,130,246,0.15)" : "rgba(59,130,246,0.08)" }]}>
           <Text style={[styles.sourceIcon, { color: colors.accent }]}>{item.sourceIcon}</Text>
         </View>
-        <Text style={[styles.sourceName, { color: colors.textSecondary }]}>{item.source}</Text>
+        <Text style={[styles.sourceName, { color: colors.textSecondary }]} numberOfLines={1}>{item.source}</Text>
         <Text style={[styles.newsTime, { color: colors.textTertiary }]}>{formatTimeAgo(item.pubDate)}</Text>
       </View>
       <Text style={[styles.newsTitle, { color: colors.text }]} numberOfLines={3}>{item.title}</Text>
@@ -163,10 +188,7 @@ const NewsCard = React.memo(({ item, colors, isDark }: { item: NewsItem; colors:
         <Text style={[styles.newsDesc, { color: colors.textSecondary }]} numberOfLines={2}>{item.description}</Text>
       ) : null}
       <View style={styles.newsFooter}>
-        <View style={[styles.newsCategoryBadge, { backgroundColor: `${categoryColor}15` }]}>
-          <Text style={[styles.newsCategoryText, { color: categoryColor }]}>{item.category}</Text>
-        </View>
-        <Ionicons name="open-outline" size={14} color={colors.textTertiary} />
+        <Ionicons name="open-outline" size={13} color={colors.textTertiary} />
       </View>
     </Pressable>
   );
@@ -178,7 +200,6 @@ export default function MercadosScreen() {
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
-  const [filter, setFilter] = useState<MarketFilter>("all");
 
   const { data: marketData, isLoading: marketLoading, refetch: refetchMarket } = useQuery<MarketData>({
     queryKey: ["/api/market"],
@@ -203,117 +224,17 @@ export default function MercadosScreen() {
     setRefreshing(false);
   }, [refetchMarket, refetchNews]);
 
-  const filteredQuotes = (marketData?.quotes || []).filter(
-    (q) => filter === "all" || q.type === filter
-  );
-
   const lastUpdateTime = marketData?.lastUpdate
     ? formatTimeAgo(marketData.lastUpdate)
     : "";
 
-  const renderHeader = () => (
-    <View>
-      <LinearGradient
-        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0F2645"]}
-        style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16 }]}
-      >
-        <View style={styles.headerTop}>
-          <View>
-            <Text style={styles.headerTitle}>Mercados</Text>
-            <Text style={styles.headerSubtitle}>Datos en tiempo real</Text>
-          </View>
-          {lastUpdateTime ? (
-            <View style={styles.updateBadge}>
-              <Ionicons name="sync" size={12} color="#94A3B8" />
-              <Text style={styles.updateText}>{lastUpdateTime}</Text>
-            </View>
-          ) : null}
-        </View>
-      </LinearGradient>
-
-      <View style={[styles.filterRow, { backgroundColor: colors.background }]}>
-        {FILTER_LABELS.map((f) => (
-          <Pressable
-            key={f.key}
-            style={[
-              styles.filterChip,
-              {
-                backgroundColor: filter === f.key ? colors.chipBgActive : colors.chipBg,
-              },
-            ]}
-            onPress={() => {
-              setFilter(f.key);
-              if (Platform.OS !== "web") Haptics.selectionAsync();
-            }}
-          >
-            <Text
-              style={[
-                styles.filterChipText,
-                { color: filter === f.key ? colors.chipTextActive : colors.chipText },
-              ]}
-            >
-              {f.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {marketLoading && !marketData ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="small" color={colors.tint} />
-          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Cargando mercados...</Text>
-        </View>
-      ) : filteredQuotes.length === 0 ? (
-        <View style={styles.loadingWrap}>
-          <Ionicons name="cloud-offline-outline" size={32} color={colors.textTertiary} />
-          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Sin datos disponibles</Text>
-        </View>
-      ) : (
-        <View style={[styles.quotesContainer, { backgroundColor: colors.background }]}>
-          {filteredQuotes.map((quote) => (
-            <QuoteCard key={quote.symbol} quote={quote} colors={colors} isDark={isDark} />
-          ))}
-        </View>
-      )}
-
-      <View style={[styles.newsSectionHeader, { backgroundColor: colors.background }]}>
-        <View style={styles.newsHeaderLeft}>
-          <Ionicons name="newspaper-outline" size={20} color={colors.tint} />
-          <Text style={[styles.newsSectionTitle, { color: colors.text }]}>Noticias Financieras</Text>
-        </View>
-        {newsData?.lastUpdate ? (
-          <Text style={[styles.newsUpdateText, { color: colors.textTertiary }]}>
-            {formatTimeAgo(newsData.lastUpdate)}
-          </Text>
-        ) : null}
-      </View>
-
-      {newsLoading && !newsData ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="small" color={colors.tint} />
-          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Cargando noticias...</Text>
-        </View>
-      ) : null}
-    </View>
-  );
-
+  const sections = marketData?.sections || [];
   const articles = newsData?.articles || [];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <FlatList
-        data={articles}
-        keyExtractor={(item, index) => `${item.source}-${index}`}
-        renderItem={({ item }) => <NewsCard item={item} colors={colors} isDark={isDark} />}
-        ListHeaderComponent={renderHeader()}
-        ListEmptyComponent={
-          !newsLoading ? (
-            <View style={styles.emptyNews}>
-              <Ionicons name="newspaper-outline" size={40} color={colors.textTertiary} />
-              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No hay noticias disponibles</Text>
-            </View>
-          ) : null
-        }
+      <ScrollView
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: isWeb ? 34 + 84 : insets.bottom + 84 }}
         refreshControl={
           <RefreshControl
@@ -323,8 +244,71 @@ export default function MercadosScreen() {
             colors={[colors.tint]}
           />
         }
-        showsVerticalScrollIndicator={false}
-      />
+      >
+        <LinearGradient
+          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0F2645"]}
+          style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16 }]}
+        >
+          <View style={styles.headerTop}>
+            <View>
+              <Text style={styles.headerTitle}>Mercados</Text>
+              <Text style={styles.headerSubtitle}>Datos en tiempo real</Text>
+            </View>
+            {lastUpdateTime ? (
+              <View style={styles.updateBadge}>
+                <Ionicons name="sync" size={12} color="#94A3B8" />
+                <Text style={styles.updateText}>{lastUpdateTime}</Text>
+              </View>
+            ) : null}
+          </View>
+        </LinearGradient>
+
+        {marketLoading && !marketData ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="small" color={colors.tint} />
+            <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Cargando mercados...</Text>
+          </View>
+        ) : sections.length === 0 ? (
+          <View style={styles.loadingWrap}>
+            <Ionicons name="cloud-offline-outline" size={32} color={colors.textTertiary} />
+            <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Sin datos disponibles</Text>
+          </View>
+        ) : (
+          <View style={styles.sectionsContainer}>
+            {sections.map((section) => (
+              <SectionTable key={section.title} section={section} colors={colors} isDark={isDark} />
+            ))}
+          </View>
+        )}
+
+        <View style={[styles.newsSectionHeader, { backgroundColor: colors.background }]}>
+          <View style={styles.newsHeaderLeft}>
+            <Ionicons name="newspaper-outline" size={18} color={colors.tint} />
+            <Text style={[styles.newsSectionTitle, { color: colors.text }]}>Noticias Financieras</Text>
+          </View>
+          {newsData?.lastUpdate ? (
+            <Text style={[styles.newsUpdateText, { color: colors.textTertiary }]}>
+              {formatTimeAgo(newsData.lastUpdate)}
+            </Text>
+          ) : null}
+        </View>
+
+        {newsLoading && !newsData ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="small" color={colors.tint} />
+            <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Cargando noticias...</Text>
+          </View>
+        ) : articles.length === 0 ? (
+          <View style={styles.emptyNews}>
+            <Ionicons name="newspaper-outline" size={40} color={colors.textTertiary} />
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No hay noticias disponibles</Text>
+          </View>
+        ) : (
+          articles.map((item, index) => (
+            <NewsCard key={`${item.source}-${index}`} item={item} colors={colors} isDark={isDark} />
+          ))
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -368,21 +352,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_500Medium",
     color: "#94A3B8",
   },
-  filterRow: {
-    flexDirection: "row",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-  },
-  filterChipText: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-  },
   loadingWrap: {
     alignItems: "center",
     paddingVertical: 30,
@@ -392,70 +361,72 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Inter_400Regular",
   },
-  quotesContainer: {
-    paddingHorizontal: 16,
-    gap: 8,
-    paddingBottom: 8,
+  sectionsContainer: {
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    gap: 12,
   },
-  quoteCard: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    borderRadius: 14,
+  sectionContainer: {
+    borderRadius: 12,
     borderWidth: 1,
+    overflow: "hidden",
   },
-  quoteLeft: {
+  sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    flex: 1,
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  quoteIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  quoteInfo: {
-    flex: 1,
-  },
-  quoteName: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-  },
-  quoteSymbol: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    marginTop: 1,
-  },
-  quoteRight: {
-    alignItems: "flex-end",
-    gap: 4,
-  },
-  quotePrice: {
+  sectionTitle: {
     fontSize: 15,
     fontFamily: "Inter_700Bold",
   },
-  changeBadge: {
+  tableHeader: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
   },
-  changeText: {
-    fontSize: 12,
+  colHeaderText: {
+    fontSize: 11,
+    fontFamily: "Inter_500Medium",
+    textTransform: "uppercase",
+  },
+  tableRow: {
+    flexDirection: "row",
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    alignItems: "center",
+  },
+  colName: {
+    flex: 1.2,
+  },
+  colValue: {
+    flex: 0.9,
+    textAlign: "right",
+  },
+  colVar: {
+    flex: 0.6,
+    textAlign: "right",
+  },
+  rowName: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+  },
+  rowValue: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
+  rowVar: {
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
   },
   newsSectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 20,
     paddingBottom: 12,
   },
@@ -465,7 +436,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   newsSectionTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontFamily: "Inter_700Bold",
   },
   newsUpdateText: {
@@ -473,9 +444,9 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
   },
   newsCard: {
-    marginHorizontal: 16,
+    marginHorizontal: 12,
     marginBottom: 10,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     padding: 14,
   },
@@ -486,14 +457,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   sourceBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 7,
     alignItems: "center",
     justifyContent: "center",
   },
   sourceIcon: {
-    fontSize: 11,
+    fontSize: 10,
     fontFamily: "Inter_700Bold",
   },
   sourceName: {
@@ -506,30 +477,21 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
   },
   newsTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: "Inter_600SemiBold",
-    lineHeight: 21,
+    lineHeight: 20,
     marginBottom: 6,
   },
   newsDesc: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
-    lineHeight: 19,
+    lineHeight: 18,
     marginBottom: 8,
   },
   newsFooter: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "flex-end",
     alignItems: "center",
-  },
-  newsCategoryBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  newsCategoryText: {
-    fontSize: 11,
-    fontFamily: "Inter_500Medium",
   },
   emptyNews: {
     alignItems: "center",
