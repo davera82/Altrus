@@ -371,8 +371,8 @@ export default function FondoDetailScreen() {
           />
           <InfoRow
             label="Comisión Diferida"
-            value={selectedSerie.hasDeferredCommission ? "Sí" : "No"}
-            valueColor={selectedSerie.hasDeferredCommission ? (isDark ? "#F87171" : "#DC2626") : (isDark ? "#34D399" : "#059669")}
+            value={selectedSerie.hasDeferredCommission ? "Ver Folleto" : "No"}
+            valueColor={selectedSerie.hasDeferredCommission ? (isDark ? "#FBBF24" : "#D97706") : (isDark ? "#34D399" : "#059669")}
             isDark={isDark}
           />
           <InfoRow

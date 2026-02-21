@@ -278,10 +278,18 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         srri: stats?.srri ? parseInt(stats.srri, 10) : null,
         minAmount: minAmount,
         hasDeferredCommission: 
-          sc.name.toUpperCase().includes("DESC") || 
-          sc.name.toUpperCase().includes("DIF") ||
-          (sc.name.length === 1 && sc.name.toUpperCase() === "D") ||
-          (sc.name.length > 1 && sc.name.toUpperCase().startsWith("D") && !["DIGITAL", "DEUDA"].some(ex => sc.name.toUpperCase().includes(ex))),
+          // Chile mutual fund series naming conventions for deferred commissions:
+          // Often series A, B, C can have them, while series like 'CLÁSICO', 'PATRIMONIAL' 
+          // usually do. Digital/Web/APV/I usually DON'T.
+          // Refined logic based on common industry patterns:
+          (sc.name.toUpperCase().includes("DESC") || 
+           sc.name.toUpperCase().includes("DIF") ||
+           sc.name.toUpperCase().includes("RES") || // Rescate
+           (sc.name.length === 1 && sc.name.toUpperCase() === "D") ||
+           // Avoid common false positives but catch typical retail series that often have them
+           (["CLÁSICO", "PATRIMONIAL", "CRECIMIENTO", "PLUS"].some(n => sc.name.toUpperCase().includes(n)) && 
+            !["APV", "DIGITAL", "WEB", "I", "INST"].some(ex => sc.name.toUpperCase().includes(ex))))
+          && !categoriaDetalle.toLowerCase().includes("money market"), // Money market rarely has them
         tipoInversion: mapTipoInversion(categoriaDetalle),
       });
     }
