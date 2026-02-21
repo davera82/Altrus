@@ -756,64 +756,120 @@ export default function FondoDetailScreen() {
             </Text>
           </View>
 
-          <View style={styles.rentTable}>
-            <View style={[styles.rentTableRow, { borderBottomColor: colors.separator }]}>
-              <View style={styles.rentTableLabel}>
+          {fondo.series.length > 3 && (
+            <View style={styles.scrollHint}>
+              <Feather name="chevrons-right" size={14} color={Colors.emerald} />
+              <Text style={[styles.scrollHintText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                Desliza para ver mas series
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.rentTableWrapper}>
+            <View style={[styles.rentTableFixed, { borderRightColor: colors.separator }]}>
+              <View style={[styles.rentTableFixedCell, { borderBottomColor: colors.separator }]}>
                 <Text style={[styles.rentTableHeaderText, { color: colors.textTertiary, fontFamily: "Inter_600SemiBold" }]}>
                   Periodo
                 </Text>
               </View>
-              {fondo.series.map((s) => (
-                <View key={s.id} style={styles.rentTableCell}>
-                  <Text style={[styles.rentTableHeaderText, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}>
-                    {s.serie}
-                  </Text>
-                  <Text style={[styles.rentTableClase, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-                    {s.claseInversionista.length > 8 ? s.claseInversionista.slice(0, 8) + ".." : s.claseInversionista}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            <View
-              style={[
-                styles.rentTableRow,
-                {
-                  backgroundColor: isDark ? "rgba(251, 191, 36, 0.06)" : "rgba(251, 191, 36, 0.04)",
-                  borderBottomColor: colors.separator,
-                },
-              ]}
-            >
-              <View style={styles.rentTableLabel}>
+              <View style={[styles.rentTableFixedCell, { backgroundColor: isDark ? "rgba(251, 191, 36, 0.06)" : "rgba(251, 191, 36, 0.04)", borderBottomColor: colors.separator }]}>
                 <Text style={[styles.rentTableLabelText, { color: isDark ? "#FBBF24" : "#D97706", fontFamily: "Inter_600SemiBold" }]}>
                   TAC
                 </Text>
               </View>
-              {fondo.series.map((s) => (
-                <View key={s.id} style={styles.rentTableCell}>
-                  <Text
-                    style={[
-                      styles.rentTableValue,
-                      {
-                        color: isDark ? "#FBBF24" : "#D97706",
-                        fontFamily: "Inter_600SemiBold",
-                      },
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.7}
-                  >
-                    {formatTac(s.tac)}
+              {[
+                { label: "MTD", highlight: false },
+                { label: "3 Meses", highlight: false },
+                { label: "6 Meses", highlight: false },
+                { label: "YTD", highlight: true },
+                { label: "1 Ano", highlight: true },
+                { label: "3 Anos", highlight: false },
+                { label: "5 Anos", highlight: false },
+              ].map((row) => (
+                <View
+                  key={row.label}
+                  style={[
+                    styles.rentTableFixedCell,
+                    {
+                      backgroundColor: row.highlight
+                        ? isDark ? "rgba(16, 185, 129, 0.06)" : "rgba(16, 185, 129, 0.04)"
+                        : "transparent",
+                      borderBottomColor: colors.separator,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.rentTableLabelText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                    {row.label}
                   </Text>
                 </View>
               ))}
             </View>
-            <RentRow label="MTD"  series={fondo.series} isDark={isDark} field="rentMtd" />
-            <RentRow label="3 Meses" series={fondo.series} isDark={isDark} field="rent3m" />
-            <RentRow label="6 Meses" series={fondo.series} isDark={isDark} field="rent6m" />
-            <RentRow label="YTD" series={fondo.series} isDark={isDark} field="rentYtd" isHighlight />
-            <RentRow label="1 Ano" series={fondo.series} isDark={isDark} field="rentNominal1a" isHighlight />
-            <RentRow label="3 Anos" series={fondo.series} isDark={isDark} field="rentNominal3a" />
-            <RentRow label="5 Anos" series={fondo.series} isDark={isDark} field="rentNominal5a" />
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rentTableScroll}>
+              <View>
+                <View style={[styles.rentScrollRow, { borderBottomColor: colors.separator }]}>
+                  {fondo.series.map((s) => (
+                    <View key={s.id} style={styles.rentScrollCell}>
+                      <Text style={[styles.rentScrollHeader, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}>
+                        {s.serie}
+                      </Text>
+                      <Text style={[styles.rentScrollClase, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                        {s.claseInversionista.length > 10 ? s.claseInversionista.slice(0, 10) + ".." : s.claseInversionista}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+
+                <View style={[styles.rentScrollRow, { backgroundColor: isDark ? "rgba(251, 191, 36, 0.06)" : "rgba(251, 191, 36, 0.04)", borderBottomColor: colors.separator }]}>
+                  {fondo.series.map((s) => (
+                    <View key={s.id} style={styles.rentScrollCell}>
+                      <Text style={[styles.rentScrollValue, { color: isDark ? "#FBBF24" : "#D97706", fontFamily: "Inter_600SemiBold" }]}>
+                        {formatTac(s.tac)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+
+                {([
+                  { field: "rentMtd" as const, highlight: false },
+                  { field: "rent3m" as const, highlight: false },
+                  { field: "rent6m" as const, highlight: false },
+                  { field: "rentYtd" as const, highlight: true },
+                  { field: "rentNominal1a" as const, highlight: true },
+                  { field: "rentNominal3a" as const, highlight: false },
+                  { field: "rentNominal5a" as const, highlight: false },
+                ]).map((row) => (
+                  <View
+                    key={row.field}
+                    style={[
+                      styles.rentScrollRow,
+                      {
+                        backgroundColor: row.highlight
+                          ? isDark ? "rgba(16, 185, 129, 0.06)" : "rgba(16, 185, 129, 0.04)"
+                          : "transparent",
+                        borderBottomColor: colors.separator,
+                      },
+                    ]}
+                  >
+                    {fondo.series.map((s) => (
+                      <View key={s.id} style={styles.rentScrollCell}>
+                        <Text
+                          style={[
+                            styles.rentScrollValue,
+                            {
+                              color: getRentColor(s[row.field], isDark),
+                              fontFamily: "Inter_600SemiBold",
+                            },
+                          ]}
+                        >
+                          {formatRent(s[row.field])}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
           </View>
         </View>
 
@@ -944,19 +1000,19 @@ const styles = StyleSheet.create({
   },
   infoLabel: { fontSize: 13, flex: 1 },
   infoValue: { fontSize: 13, textAlign: "right" as const, flex: 1 },
-  rentTable: {},
-  rentTableRow: {
-    flexDirection: "row",
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    alignItems: "center",
-  },
-  rentTableLabel: { width: 60 },
-  rentTableLabelText: { fontSize: 12 },
-  rentTableHeaderText: { fontSize: 12, textAlign: "center" as const },
-  rentTableClase: { fontSize: 9, textAlign: "center" as const, marginTop: 2 },
-  rentTableCell: { flex: 1, alignItems: "center" },
-  rentTableValue: { fontSize: 12, textAlign: "center" as const },
+  rentTableWrapper: { flexDirection: "row" },
+  rentTableFixed: { width: 70, borderRightWidth: 1 },
+  rentTableFixedCell: { height: 44, justifyContent: "center", borderBottomWidth: 1, paddingHorizontal: 4 },
+  rentTableScroll: { flex: 1 },
+  rentScrollRow: { flexDirection: "row", height: 44, borderBottomWidth: 1, alignItems: "center" },
+  rentScrollCell: { width: 80, alignItems: "center", justifyContent: "center" },
+  rentScrollHeader: { fontSize: 14, textAlign: "center" as const },
+  rentScrollClase: { fontSize: 10, textAlign: "center" as const, marginTop: 2 },
+  rentScrollValue: { fontSize: 14, textAlign: "center" as const },
+  scrollHint: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 10 },
+  scrollHintText: { fontSize: 11 },
+  rentTableLabelText: { fontSize: 13 },
+  rentTableHeaderText: { fontSize: 13, textAlign: "center" as const },
   errorState: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
   errorText: { fontSize: 16 },
   backButton: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
