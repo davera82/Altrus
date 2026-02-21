@@ -279,17 +279,22 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         minAmount: minAmount,
         hasDeferredCommission: 
           // Chile mutual fund series naming conventions for deferred commissions:
-          // Often series A, B, C can have them, while series like 'CLÁSICO', 'PATRIMONIAL' 
-          // usually do. Digital/Web/APV/I usually DON'T.
-          // Refined logic based on common industry patterns:
-          (sc.name.toUpperCase().includes("DESC") || 
+          // Series like A, B, C often have them.
+          // Series like 'CLÁSICO', 'PATRIMONIAL', 'CRECIMIENTO', 'PLUS', 'BASE' usually do.
+          // Digital/Web/APV/I/INST/F/G usually DON'T.
+          (
+           // Common prefixes or exact matches for retail series
+           ["CLÁSICO", "PATRIMONIAL", "CRECIMIENTO", "PLUS", "BASE", "ACCESO", "PERSONA", "A", "B", "C"].some(n => 
+             sc.name.toUpperCase() === n || sc.name.toUpperCase().startsWith(n + " ") || sc.name.toUpperCase().startsWith(n + "-")
+           ) ||
+           sc.name.toUpperCase().includes("DESC") || 
            sc.name.toUpperCase().includes("DIF") ||
-           sc.name.toUpperCase().includes("RES") || // Rescate
-           (sc.name.length === 1 && sc.name.toUpperCase() === "D") ||
-           // Avoid common false positives but catch typical retail series that often have them
-           (["CLÁSICO", "PATRIMONIAL", "CRECIMIENTO", "PLUS"].some(n => sc.name.toUpperCase().includes(n)) && 
-            !["APV", "DIGITAL", "WEB", "I", "INST"].some(ex => sc.name.toUpperCase().includes(ex))))
-          && !categoriaDetalle.toLowerCase().includes("money market"), // Money market rarely has them
+           sc.name.toUpperCase().includes("RES") ||
+           (sc.name.length === 1 && ["A", "B", "C", "D"].includes(sc.name.toUpperCase()))
+          ) && 
+          // Exclude known non-commission series even if they match above (e.g., 'APV A')
+          !["APV", "DIGITAL", "WEB", "I", "INST", "FIRE", "GOLD", "PLATINUM", "E ", "E-"].some(ex => sc.name.toUpperCase().includes(ex)) &&
+          !categoriaDetalle.toLowerCase().includes("money market"),
         tipoInversion: mapTipoInversion(categoriaDetalle),
       });
     }
