@@ -19,6 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getPerformanceLabel, getPerformanceColor, getSharpeLabel, getSharpeColor, type CMFFondo, type FondoAgrupado, type ComposicionCartera } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
+import { getApiUrl } from "@/lib/query-client";
 
 const AGF_URLS: Record<string, string> = {
   "Ameris Capital": "https://www.ameriscapital.com/",
@@ -254,9 +255,12 @@ export default function FondoDetailScreen() {
   const { data: carteraData, isLoading: carteraLoading } = useQuery({
     queryKey: ["/api/cartera", id],
     queryFn: async () => {
-      const res = await fetch(`/api/cartera/${id}`);
+      const baseUrl = getApiUrl();
+      const url = new URL(`/api/cartera/${id}`, baseUrl);
+      const res = await fetch(url.toString());
       if (!res.ok) return null;
-      return res.json();
+      const data = await res.json();
+      return data;
     },
     enabled: !!id,
     staleTime: 1000 * 60 * 60,
