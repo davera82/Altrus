@@ -249,7 +249,7 @@ export default function FondoDetailScreen() {
   const insets = useSafeAreaInsets();
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
-  const { fondosAgrupados } = useFondos();
+  const { fondosAgrupados, addToCompare, compareList } = useFondos();
   const fondo = fondosAgrupados.find((f) => String(f.foRun) === id);
   const [selectedSerieIdx, setSelectedSerieIdx] = useState(0);
   const [folletoLoading, setFolletoLoading] = useState(false);
@@ -906,6 +906,50 @@ export default function FondoDetailScreen() {
             </Text>
           </View>
           <Feather name="external-link" size={16} color={isDark ? "#60A5FA" : "#3B82F6"} />
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            addToCompare(fondo);
+            router.push("/(tabs)/comparador");
+          }}
+          disabled={compareList.length >= 3 && !compareList.some((c) => c.foRun === fondo.foRun)}
+          style={({ pressed }) => [
+            styles.folletoButton,
+            {
+              backgroundColor: compareList.some((c) => c.foRun === fondo.foRun)
+                ? isDark ? "rgba(16, 185, 129, 0.15)" : "rgba(16, 185, 129, 0.1)"
+                : isDark ? Colors.navyLight : "#F1F5F9",
+              borderColor: compareList.some((c) => c.foRun === fondo.foRun)
+                ? Colors.emerald
+                : isDark ? "rgba(96, 165, 250, 0.3)" : "rgba(59, 130, 246, 0.2)",
+              opacity: pressed ? 0.85 : (compareList.length >= 3 && !compareList.some((c) => c.foRun === fondo.foRun)) ? 0.5 : 1,
+            },
+          ]}
+        >
+          <Ionicons
+            name="git-compare"
+            size={20}
+            color={compareList.some((c) => c.foRun === fondo.foRun) ? Colors.emerald : isDark ? "#60A5FA" : "#3B82F6"}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.folletoTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+              {compareList.some((c) => c.foRun === fondo.foRun) ? "Ver en Comparador" : "Comparar con otros fondos"}
+            </Text>
+            <Text style={[styles.folletoSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+              {compareList.some((c) => c.foRun === fondo.foRun)
+                ? `${compareList.length}/3 fondos seleccionados`
+                : compareList.length >= 3
+                  ? "Maximo 3 fondos"
+                  : `${compareList.length}/3 fondos seleccionados`}
+            </Text>
+          </View>
+          <Feather
+            name="chevron-right"
+            size={16}
+            color={compareList.some((c) => c.foRun === fondo.foRun) ? Colors.emerald : isDark ? "#60A5FA" : "#3B82F6"}
+          />
         </Pressable>
 
         {AGF_URLS[fondo.agf] && (

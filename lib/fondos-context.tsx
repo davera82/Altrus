@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, ReactNode } from "react";
+import React, { createContext, useContext, useMemo, useState, useCallback, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { type CMFFondo, type CMFResponse, type FondoAgrupado, agruparFondos } from "@/lib/fondos-data";
 
@@ -15,6 +15,10 @@ interface FondosContextValue {
   isLoading: boolean;
   isError: boolean;
   refetch: () => void;
+  compareList: FondoAgrupado[];
+  addToCompare: (fondo: FondoAgrupado) => boolean;
+  removeFromCompare: (foRun: number) => void;
+  clearCompare: () => void;
 }
 
 const FondosContext = createContext<FondosContextValue | null>(null);
@@ -31,6 +35,26 @@ export function FondosProvider({ children }: { children: ReactNode }) {
     [data?.fondos]
   );
 
+  const [compareList, setCompareList] = useState<FondoAgrupado[]>([]);
+
+  const addToCompare = useCallback((fondo: FondoAgrupado) => {
+    let added = false;
+    setCompareList((prev) => {
+      if (prev.length >= 3 || prev.some((f) => f.foRun === fondo.foRun)) return prev;
+      added = true;
+      return [...prev, fondo];
+    });
+    return added;
+  }, []);
+
+  const removeFromCompare = useCallback((foRun: number) => {
+    setCompareList((prev) => prev.filter((f) => f.foRun !== foRun));
+  }, []);
+
+  const clearCompare = useCallback(() => {
+    setCompareList([]);
+  }, []);
+
   const value = useMemo(
     () => ({
       fondos: data?.fondos ?? [],
@@ -45,8 +69,12 @@ export function FondosProvider({ children }: { children: ReactNode }) {
       isLoading,
       isError,
       refetch,
+      compareList,
+      addToCompare,
+      removeFromCompare,
+      clearCompare,
     }),
-    [data, fondosAgrupados, isLoading, isError, refetch]
+    [data, fondosAgrupados, isLoading, isError, refetch, compareList, addToCompare, removeFromCompare, clearCompare]
   );
 
   return (

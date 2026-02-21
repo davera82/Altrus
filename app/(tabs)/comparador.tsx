@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import {
   StyleSheet,
   Text,
@@ -19,6 +19,8 @@ import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getSharpeColor, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
+
+const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
 
 function CompareRow({
   label,
@@ -85,43 +87,106 @@ function CompareRow({
   );
 }
 
+function FilterChip({ label, isActive, onPress, isDark }: { label: string; isActive: boolean; onPress: () => void; isDark: boolean }) {
+  const colors = isDark ? Colors.dark : Colors.light;
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[
+        styles.filterChip,
+        {
+          backgroundColor: isActive ? colors.chipBgActive : colors.chipBg,
+          borderColor: isActive ? Colors.emerald : colors.cardBorder,
+        },
+      ]}
+    >
+      <Text
+        style={[
+          styles.filterChipText,
+          {
+            color: isActive ? colors.chipTextActive : colors.chipText,
+            fontFamily: isActive ? "Inter_600SemiBold" : "Inter_500Medium",
+          },
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 export default function ComparadorScreen() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
-  const [selected, setSelected] = useState<FondoAgrupado[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [modalSearch, setModalSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [filterAgf, setFilterAgf] = useState("Todos");
+  const [filterCategoria, setFilterCategoria] = useState("Todas");
+  const [filterMoneda, setFilterMoneda] = useState("Todas");
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
-  const { fondosAgrupados } = useFondos();
+  const { fondosAgrupados, agfs, monedas, compareList, addToCompare, removeFromCompare } = useFondos();
+
+  const selected = compareList;
+
+  const handleModalSearchChange = useCallback((text: string) => {
+    setModalSearch(text);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      setDebouncedSearch(text);
+    }, 300);
+  }, []);
+
+  const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
+  const monedaChips = useMemo(() => ["Todas", ...monedas], [monedas]);
 
   const availableFondos = useMemo(
     () =>
-      fondosAgrupados.filter(
-        (f) =>
-          !selected.find((s) => s.foRun === f.foRun) &&
-          (!modalSearch ||
-            f.nombre.toLowerCase().includes(modalSearch.toLowerCase()) ||
-            f.agf.toLowerCase().includes(modalSearch.toLowerCase()))
-      ),
-    [fondosAgrupados, selected, modalSearch]
+      fondosAgrupados.filter((f) => {
+        if (selected.find((s) => s.foRun === f.foRun)) return false;
+        if (debouncedSearch) {
+          const q = debouncedSearch.toLowerCase();
+          if (!f.nombre.toLowerCase().includes(q) && !f.agf.toLowerCase().includes(q)) return false;
+        }
+        if (filterAgf !== "Todos" && f.agf !== filterAgf) return false;
+        if (filterCategoria !== "Todas" && f.categoria !== filterCategoria) return false;
+        if (filterMoneda !== "Todas" && f.moneda !== filterMoneda) return false;
+        return true;
+      }),
+    [fondosAgrupados, selected, debouncedSearch, filterAgf, filterCategoria, filterMoneda]
   );
 
   const addFondo = (fondo: FondoAgrupado) => {
-    if (selected.length < 3) {
-      if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      setSelected([...selected, fondo]);
-      setModalVisible(false);
-      setModalSearch("");
-    }
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    addToCompare(fondo);
+    setModalVisible(false);
+    resetModalFilters();
   };
 
   const removeFondo = (foRun: number) => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelected(selected.filter((f) => f.foRun !== foRun));
+    removeFromCompare(foRun);
   };
+
+  const resetModalFilters = () => {
+    setModalSearch("");
+    setDebouncedSearch("");
+    setFilterAgf("Todos");
+    setFilterCategoria("Todas");
+    setFilterMoneda("Todas");
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+  };
+
+  const closeModal = () => {
+    setModalVisible(false);
+    resetModalFilters();
+  };
+
+  const hasActiveFilters = filterAgf !== "Todos" || filterCategoria !== "Todas" || filterMoneda !== "Todas";
 
   const rentFormatter = (v: string | number | null) => {
     if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
@@ -343,10 +408,11 @@ export default function ComparadorScreen() {
               <Text style={[styles.modalTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
                 Seleccionar Fondo
               </Text>
-              <Pressable onPress={() => { setModalVisible(false); setModalSearch(""); }} testID="modal-close">
+              <Pressable onPress={closeModal} testID="modal-close">
                 <Feather name="x" size={24} color={colors.text} />
               </Pressable>
             </View>
+
             <View
               style={[
                 styles.modalSearch,
@@ -356,13 +422,87 @@ export default function ComparadorScreen() {
               <Feather name="search" size={16} color={colors.textTertiary} />
               <TextInput
                 style={[styles.modalSearchInput, { color: colors.text, fontFamily: "Inter_400Regular" }]}
-                placeholder="Buscar..."
+                placeholder="Buscar fondo o AGF..."
                 placeholderTextColor={colors.textTertiary}
                 value={modalSearch}
-                onChangeText={setModalSearch}
+                onChangeText={handleModalSearchChange}
+                autoCorrect={false}
+                autoCapitalize="none"
                 testID="modal-search-input"
               />
+              {modalSearch.length > 0 && (
+                <Pressable onPress={() => { setModalSearch(""); setDebouncedSearch(""); }}>
+                  <Feather name="x" size={16} color={colors.textTertiary} />
+                </Pressable>
+              )}
             </View>
+
+            <View style={styles.modalFilters}>
+              <View style={styles.filterGroup}>
+                <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+                  AGF
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+                  {agfChips.map((agf) => (
+                    <FilterChip
+                      key={agf}
+                      label={agf}
+                      isActive={filterAgf === agf}
+                      onPress={() => { if (Platform.OS !== "web") Haptics.selectionAsync(); setFilterAgf(agf); }}
+                      isDark={isDark}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+
+              <View style={styles.filterGroup}>
+                <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+                  Categoria
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+                  {ALL_CATS.map((cat) => (
+                    <FilterChip
+                      key={cat}
+                      label={cat}
+                      isActive={filterCategoria === cat}
+                      onPress={() => { if (Platform.OS !== "web") Haptics.selectionAsync(); setFilterCategoria(cat); }}
+                      isDark={isDark}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+
+              <View style={styles.filterGroup}>
+                <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+                  Moneda
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+                  {monedaChips.map((m) => (
+                    <FilterChip
+                      key={m}
+                      label={m}
+                      isActive={filterMoneda === m}
+                      onPress={() => { if (Platform.OS !== "web") Haptics.selectionAsync(); setFilterMoneda(m); }}
+                      isDark={isDark}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+
+              {hasActiveFilters && (
+                <Pressable onPress={() => { setFilterAgf("Todos"); setFilterCategoria("Todas"); setFilterMoneda("Todas"); }} style={styles.clearFiltersBtn}>
+                  <Feather name="x" size={14} color={Colors.emerald} />
+                  <Text style={[styles.clearFiltersText, { fontFamily: "Inter_500Medium" }]}>Limpiar filtros</Text>
+                </Pressable>
+              )}
+            </View>
+
+            <View style={styles.resultCountRow}>
+              <Text style={[styles.resultCount, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                {availableFondos.length} fondos disponibles
+              </Text>
+            </View>
+
             <FlatList
               data={availableFondos}
               keyExtractor={(item) => String(item.foRun)}
@@ -378,12 +518,12 @@ export default function ComparadorScreen() {
                   ]}
                   testID={`modal-fund-${item.foRun}`}
                 >
-                  <View pointerEvents="none">
+                  <View pointerEvents="none" style={{ flex: 1 }}>
                     <Text style={[styles.modalItemName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
                       {item.nombre}
                     </Text>
                     <Text style={[styles.modalItemAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-                      {item.agf} - {item.moneda} - {item.categoria} - {item.seriesCount} series
+                      {item.agf} · {item.moneda} · {item.categoria} · {item.seriesCount} series
                     </Text>
                   </View>
                   <Text
@@ -446,7 +586,7 @@ const styles = StyleSheet.create({
   instructionArea: { alignItems: "center", paddingTop: 60, gap: 16 },
   instructionText: { fontSize: 15, textAlign: "center" as const, paddingHorizontal: 40 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
-  modalContent: { height: "75%", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 8 },
+  modalContent: { height: "85%", borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 8 },
   modalHandle: {
     width: 40,
     height: 4,
@@ -475,6 +615,33 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   modalSearchInput: { flex: 1, fontSize: 14, height: 40 },
+  modalFilters: {
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+  },
+  filterGroup: { marginBottom: 8 },
+  filterLabel: { fontSize: 11, marginBottom: 6, textTransform: "uppercase" as const, letterSpacing: 0.5 },
+  filterRow: { gap: 6, paddingRight: 8 },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  filterChipText: { fontSize: 12 },
+  clearFiltersBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    marginTop: 4,
+  },
+  clearFiltersText: { fontSize: 12, color: Colors.emerald },
+  resultCountRow: {
+    paddingHorizontal: 20,
+    paddingVertical: 6,
+  },
+  resultCount: { fontSize: 12 },
   modalItem: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -485,5 +652,5 @@ const styles = StyleSheet.create({
   },
   modalItemName: { fontSize: 14 },
   modalItemAgf: { fontSize: 12, marginTop: 2 },
-  modalItemRent: { fontSize: 15 },
+  modalItemRent: { fontSize: 15, marginLeft: 8 },
 });
