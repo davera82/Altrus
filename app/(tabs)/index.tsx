@@ -351,7 +351,7 @@ export default function DashboardScreen() {
   const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
 
-  const { fondosAgrupados, agfs, monedas, fechaReporte, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
+  const { fondosAgrupados, agfs, monedas, fechaReporte, fechaStats, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
 
   const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
   const monedaChips = useMemo(() => ["Todas", ...monedas], [monedas]);
@@ -407,6 +407,11 @@ export default function DashboardScreen() {
             <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
               {fechaReporte ? `Datos AAFM al ${fechaReporte}` : "Fondos Mutuos Chile"}
             </Text>
+            {fechaStats ? (
+              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 2, opacity: 0.7 }]}>
+                Indicadores de riesgo al {fechaStats}
+              </Text>
+            ) : null}
           </View>
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>

@@ -433,6 +433,16 @@ export default function FondoDetailScreen() {
               Perfil de Riesgo - Serie {selectedSerie.serie}
             </Text>
           </View>
+          {selectedSerie.fechaStats ? (
+            <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8, paddingHorizontal: 4 }}>
+              <Ionicons name="time-outline" size={12} color={isDark ? "#94A3B8" : "#64748B"} />
+              <Text style={{ color: isDark ? "#94A3B8" : "#64748B", fontSize: 11, marginLeft: 4, fontFamily: "Inter_400Regular" }}>
+                Indicadores al {selectedSerie.fechaStats.length === 8
+                  ? `${selectedSerie.fechaStats.slice(6, 8)}/${selectedSerie.fechaStats.slice(4, 6)}/${selectedSerie.fechaStats.slice(0, 4)}`
+                  : selectedSerie.fechaStats}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.riskHeaderRow}>
             <View style={[styles.riskLevelBadge, { backgroundColor: getSrriColor(selectedSerie.srri, isDark) + "20" }]}>
               <Text style={[styles.riskLevelText, { color: getSrriColor(selectedSerie.srri, isDark), fontFamily: "Inter_700Bold" }]}>
