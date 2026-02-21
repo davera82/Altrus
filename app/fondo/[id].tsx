@@ -15,7 +15,7 @@ import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, type CMFFondo, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getPerformanceLabel, getPerformanceColor, getSharpeLabel, getSharpeColor, type CMFFondo, type FondoAgrupado, type ComposicionCartera } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 const AGF_URLS: Record<string, string> = {
@@ -451,6 +451,181 @@ export default function FondoDetailScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
+            <Ionicons name="wallet" size={18} color={Colors.emerald} />
+            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+              Patrimonio Administrado
+            </Text>
+          </View>
+          <View style={styles.patrimonioRow}>
+            <Text style={[styles.patrimonioValue, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+              {formatPatrimonio(fondo.patrimonio, fondo.moneda)}
+            </Text>
+            <Text style={[styles.patrimonioLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+              Patrimonio neto del fondo
+            </Text>
+          </View>
+          {fondo.bestPerformanceRating !== null && (
+            <View style={[styles.performanceRow, { borderTopColor: colors.separator }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View style={[styles.perfStars, { backgroundColor: getPerformanceColor(selectedSerie.performanceRating, isDark) + "20" }]}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Ionicons
+                      key={star}
+                      name={star <= (selectedSerie.performanceRating || 0) ? "star" : "star-outline"}
+                      size={14}
+                      color={getPerformanceColor(selectedSerie.performanceRating, isDark)}
+                    />
+                  ))}
+                </View>
+                <Text style={[styles.perfLabel, { color: getPerformanceColor(selectedSerie.performanceRating, isDark), fontFamily: "Inter_600SemiBold" }]}>
+                  {getPerformanceLabel(selectedSerie.performanceRating)}
+                </Text>
+              </View>
+              <Text style={[styles.perfSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                Rating AAFM - Serie {selectedSerie.serie}
+              </Text>
+            </View>
+          )}
+        </View>
+
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <View style={styles.sectionHeader}>
+            <Feather name="target" size={18} color={Colors.emerald} />
+            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+              Benchmark de Referencia
+            </Text>
+          </View>
+          <View style={styles.benchmarkBox}>
+            <Ionicons name="analytics" size={20} color={Colors.emerald} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.benchmarkName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+                {fondo.benchmark}
+              </Text>
+              <Text style={[styles.benchmarkSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                Indice de referencia estimado segun categoria
+              </Text>
+            </View>
+          </View>
+          <View style={[styles.benchmarkMeta, { borderTopColor: colors.separator }]}>
+            <View style={styles.benchmarkMetaItem}>
+              <Text style={[styles.benchmarkMetaLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>Categoria</Text>
+              <Text style={[styles.benchmarkMetaValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>{fondo.categoriaDetalle}</Text>
+            </View>
+            <View style={styles.benchmarkMetaItem}>
+              <Text style={[styles.benchmarkMetaLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>Moneda</Text>
+              <Text style={[styles.benchmarkMetaValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>{fondo.moneda}</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="pie-chart" size={18} color={Colors.emerald} />
+            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+              Composicion Estimada
+            </Text>
+          </View>
+          <View style={styles.compBar}>
+            {fondo.composicion.renta_variable > 0 && (
+              <View style={[styles.compSegment, { flex: fondo.composicion.renta_variable, backgroundColor: isDark ? "#60A5FA" : "#3B82F6" }]} />
+            )}
+            {fondo.composicion.renta_fija > 0 && (
+              <View style={[styles.compSegment, { flex: fondo.composicion.renta_fija, backgroundColor: isDark ? "#34D399" : "#059669" }]} />
+            )}
+            {fondo.composicion.money_market > 0 && (
+              <View style={[styles.compSegment, { flex: fondo.composicion.money_market, backgroundColor: isDark ? "#FBBF24" : "#D97706" }]} />
+            )}
+            {fondo.composicion.otros > 0 && (
+              <View style={[styles.compSegment, { flex: fondo.composicion.otros, backgroundColor: isDark ? "#94A3B8" : "#64748B" }]} />
+            )}
+          </View>
+          <View style={styles.compLegend}>
+            {fondo.composicion.renta_variable > 0 && (
+              <View style={styles.compLegendItem}>
+                <View style={[styles.compDot, { backgroundColor: isDark ? "#60A5FA" : "#3B82F6" }]} />
+                <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                  Renta Variable {fondo.composicion.renta_variable}%
+                </Text>
+              </View>
+            )}
+            {fondo.composicion.renta_fija > 0 && (
+              <View style={styles.compLegendItem}>
+                <View style={[styles.compDot, { backgroundColor: isDark ? "#34D399" : "#059669" }]} />
+                <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                  Renta Fija {fondo.composicion.renta_fija}%
+                </Text>
+              </View>
+            )}
+            {fondo.composicion.money_market > 0 && (
+              <View style={styles.compLegendItem}>
+                <View style={[styles.compDot, { backgroundColor: isDark ? "#FBBF24" : "#D97706" }]} />
+                <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                  Money Market {fondo.composicion.money_market}%
+                </Text>
+              </View>
+            )}
+            {fondo.composicion.otros > 0 && (
+              <View style={styles.compLegendItem}>
+                <View style={[styles.compDot, { backgroundColor: isDark ? "#94A3B8" : "#64748B" }]} />
+                <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                  Otros {fondo.composicion.otros}%
+                </Text>
+              </View>
+            )}
+          </View>
+          <Text style={[styles.compDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+            Estimacion basada en la categoria del fondo
+          </Text>
+        </View>
+
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="pulse" size={18} color={Colors.emerald} />
+            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+              Indicadores de Consistencia
+            </Text>
+          </View>
+          <View style={styles.consistRow}>
+            <View style={styles.consistMetric}>
+              <Text style={[styles.consistLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                Sharpe Ratio
+              </Text>
+              <Text style={[styles.consistValue, { color: getSharpeColor(fondo.consistencia.sharpe, isDark), fontFamily: "Inter_700Bold" }]}>
+                {fondo.consistencia.sharpe !== null ? fondo.consistencia.sharpe.toFixed(2) : "N/D"}
+              </Text>
+              <Text style={[styles.consistSub, { color: getSharpeColor(fondo.consistencia.sharpe, isDark), fontFamily: "Inter_500Medium" }]}>
+                {getSharpeLabel(fondo.consistencia.sharpe)}
+              </Text>
+            </View>
+            <View style={[styles.consistDivider, { backgroundColor: colors.separator }]} />
+            <View style={styles.consistMetric}>
+              <Text style={[styles.consistLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                Periodos Positivos
+              </Text>
+              <Text style={[styles.consistValue, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+                {fondo.consistencia.returnsPositive}/{fondo.consistencia.totalPeriods}
+              </Text>
+              <Text style={[styles.consistSub, { color: fondo.consistencia.totalPeriods > 0 && fondo.consistencia.returnsPositive / fondo.consistencia.totalPeriods >= 0.7 ? (isDark ? "#34D399" : "#059669") : colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+                {fondo.consistencia.totalPeriods > 0 ? `${Math.round(fondo.consistencia.returnsPositive / fondo.consistencia.totalPeriods * 100)}%` : "N/D"}
+              </Text>
+            </View>
+            <View style={[styles.consistDivider, { backgroundColor: colors.separator }]} />
+            <View style={styles.consistMetric}>
+              <Text style={[styles.consistLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                RAR
+              </Text>
+              <Text style={[styles.consistValue, { color: selectedSerie.indRarPond !== null ? getRentColor(selectedSerie.indRarPond, isDark) : colors.textTertiary, fontFamily: "Inter_700Bold" }]}>
+                {selectedSerie.indRarPond !== null ? selectedSerie.indRarPond.toFixed(2) : "N/D"}
+              </Text>
+              <Text style={[styles.consistSub, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+                Rent. Aj. Riesgo
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <View style={styles.sectionHeader}>
             <Ionicons name="stats-chart" size={18} color={Colors.emerald} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
               Rentabilidad por Serie
@@ -691,4 +866,31 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   cmfText: { fontSize: 13 },
+  patrimonioRow: { alignItems: "center", paddingVertical: 8 },
+  patrimonioValue: { fontSize: 28, letterSpacing: -0.5 },
+  patrimonioLabel: { fontSize: 12, marginTop: 4 },
+  performanceRow: { borderTopWidth: 1, paddingTop: 14, marginTop: 14 },
+  perfStars: { flexDirection: "row", gap: 2, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  perfLabel: { fontSize: 14 },
+  perfSub: { fontSize: 11, marginTop: 6 },
+  benchmarkBox: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
+  benchmarkName: { fontSize: 16 },
+  benchmarkSub: { fontSize: 11, marginTop: 2 },
+  benchmarkMeta: { flexDirection: "row", borderTopWidth: 1, paddingTop: 14, marginTop: 12 },
+  benchmarkMetaItem: { flex: 1 },
+  benchmarkMetaLabel: { fontSize: 11, marginBottom: 4 },
+  benchmarkMetaValue: { fontSize: 13 },
+  compBar: { flexDirection: "row", height: 16, borderRadius: 8, overflow: "hidden" as const, gap: 2 },
+  compSegment: { borderRadius: 4 },
+  compLegend: { flexDirection: "row", flexWrap: "wrap" as const, gap: 12, marginTop: 14 },
+  compLegendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  compDot: { width: 10, height: 10, borderRadius: 5 },
+  compLegendText: { fontSize: 12 },
+  compDisclaimer: { fontSize: 10, marginTop: 12, fontStyle: "italic" as const },
+  consistRow: { flexDirection: "row", alignItems: "flex-start" },
+  consistMetric: { flex: 1, alignItems: "center" },
+  consistLabel: { fontSize: 11, marginBottom: 6, textAlign: "center" as const },
+  consistValue: { fontSize: 20 },
+  consistSub: { fontSize: 11, marginTop: 4 },
+  consistDivider: { width: 1, height: 48, marginTop: 8 },
 });
