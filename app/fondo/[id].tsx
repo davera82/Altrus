@@ -693,6 +693,32 @@ export default function FondoDetailScreen() {
           </View>
         </View>
 
+        <Pressable
+          onPress={() => {
+            if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            Linking.openURL(`https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${fondo.foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=68`);
+          }}
+          style={({ pressed }) => [
+            styles.folletoButton,
+            {
+              backgroundColor: isDark ? Colors.navyLight : "#F1F5F9",
+              borderColor: isDark ? "rgba(96, 165, 250, 0.3)" : "rgba(59, 130, 246, 0.2)",
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Ionicons name="document-text" size={20} color={isDark ? "#60A5FA" : "#3B82F6"} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.folletoTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+              Folleto Informativo CMF
+            </Text>
+            <Text style={[styles.folletoSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+              Documento oficial regulatorio del fondo
+            </Text>
+          </View>
+          <Feather name="external-link" size={16} color={isDark ? "#60A5FA" : "#3B82F6"} />
+        </Pressable>
+
         {AGF_URLS[fondo.agf] && (
           <Pressable
             onPress={() => {
@@ -837,9 +863,21 @@ const styles = StyleSheet.create({
   riskMetricLabel: { fontSize: 11, marginBottom: 4 },
   riskMetricValue: { fontSize: 16 },
   riskMetricDivider: { width: 1, height: 32 },
+  folletoButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: 16,
+    marginTop: 8,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  folletoTitle: { fontSize: 15 },
+  folletoSub: { fontSize: 11, marginTop: 2 },
   invertirButton: {
     marginHorizontal: 16,
-    marginTop: 16,
+    marginTop: 8,
     marginBottom: 4,
     borderRadius: 14,
     overflow: "hidden" as const,
