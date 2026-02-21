@@ -213,8 +213,11 @@ export default function DashboardScreen() {
   const [search, setSearch] = useState("");
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
   const handleSearchChange = useCallback((text: string) => {
     setSearchInput(text);
+    setShowSuggestions(text.length > 0);
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
       setSearch(text);
@@ -224,6 +227,7 @@ export default function DashboardScreen() {
   const clearSearch = useCallback(() => {
     setSearchInput("");
     setSearch("");
+    setShowSuggestions(false);
     if (searchTimer.current) clearTimeout(searchTimer.current);
   }, []);
 
@@ -233,6 +237,20 @@ export default function DashboardScreen() {
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
 
   const { fondosAgrupados, agfs, monedas, fechaReporte, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
+
+  const searchSuggestions = useMemo(() => {
+    if (!searchInput || searchInput.length < 1) return [];
+    const q = searchInput.toLowerCase();
+    return fondosAgrupados
+      .filter((f) => f.nombre.toLowerCase().includes(q) || f.agf.toLowerCase().includes(q))
+      .slice(0, 8);
+  }, [fondosAgrupados, searchInput]);
+
+  const selectSuggestion = useCallback((fondo: FondoAgrupado) => {
+    setShowSuggestions(false);
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push(`/fondo/${fondo.foRun}`);
+  }, []);
 
   const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
   const monedaChips = useMemo(() => ["Todas", ...monedas], [monedas]);
@@ -316,6 +334,7 @@ export default function DashboardScreen() {
             autoCorrect={false}
             autoCapitalize="none"
             testID="search-input"
+            onFocus={() => { if (searchInput.length > 0) setShowSuggestions(true); }}
           />
           {searchInput.length > 0 && (
             <Pressable onPress={clearSearch}>
@@ -323,6 +342,66 @@ export default function DashboardScreen() {
             </Pressable>
           )}
         </View>
+
+        {showSuggestions && searchSuggestions.length > 0 && (
+          <View style={[styles.suggestionsContainer, { backgroundColor: isDark ? "#1A2D4A" : "#FFFFFF" }]}>
+            {searchSuggestions.map((fondo, idx) => (
+              <Pressable
+                key={fondo.foRun}
+                onPress={() => selectSuggestion(fondo)}
+                style={({ pressed }) => [
+                  styles.suggestionItem,
+                  {
+                    backgroundColor: pressed
+                      ? isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)"
+                      : "transparent",
+                    borderBottomColor: idx < searchSuggestions.length - 1
+                      ? isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)"
+                      : "transparent",
+                  },
+                ]}
+              >
+                <View style={styles.suggestionInfo}>
+                  <Text
+                    style={[styles.suggestionName, { color: isDark ? "#F1F5F9" : "#1E293B", fontFamily: "Inter_600SemiBold" }]}
+                    numberOfLines={1}
+                  >
+                    {fondo.nombre}
+                  </Text>
+                  <Text style={[styles.suggestionMeta, { color: isDark ? "#94A3B8" : "#64748B", fontFamily: "Inter_400Regular" }]}>
+                    {fondo.agf} · {fondo.moneda} · {fondo.categoria}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    styles.suggestionRent,
+                    { color: getRentColor(fondo.bestRent1a, isDark), fontFamily: "Inter_700Bold" },
+                  ]}
+                >
+                  {formatRent(fondo.bestRent1a)}
+                </Text>
+              </Pressable>
+            ))}
+            {searchSuggestions.length === 8 && (
+              <View style={styles.suggestionMore}>
+                <Text style={[styles.suggestionMoreText, { color: isDark ? "#64748B" : "#94A3B8", fontFamily: "Inter_400Regular" }]}>
+                  Escribe mas para refinar resultados...
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        {showSuggestions && searchInput.length > 0 && searchSuggestions.length === 0 && (
+          <View style={[styles.suggestionsContainer, { backgroundColor: isDark ? "#1A2D4A" : "#FFFFFF" }]}>
+            <View style={styles.suggestionEmpty}>
+              <Feather name="search" size={16} color={isDark ? "#64748B" : "#94A3B8"} />
+              <Text style={[styles.suggestionEmptyText, { color: isDark ? "#64748B" : "#94A3B8", fontFamily: "Inter_400Regular" }]}>
+                Sin resultados para "{searchInput}"
+              </Text>
+            </View>
+          </View>
+        )}
       </LinearGradient>
 
       <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>
@@ -547,6 +626,8 @@ export default function DashboardScreen() {
         initialNumToRender={15}
         maxToRenderPerBatch={20}
         windowSize={10}
+        keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={() => setShowSuggestions(false)}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Feather name="search" size={48} color={colors.textTertiary} />
@@ -654,6 +735,32 @@ const styles = StyleSheet.create({
   tipoBadgeText: { fontSize: 11 },
   seriesBadge: { flexDirection: "row", alignItems: "center", gap: 4 },
   seriesText: { fontSize: 11 },
+  suggestionsContainer: {
+    marginTop: 8,
+    borderRadius: 12,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  suggestionItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  suggestionInfo: { flex: 1, marginRight: 10 },
+  suggestionName: { fontSize: 14 },
+  suggestionMeta: { fontSize: 11, marginTop: 2 },
+  suggestionRent: { fontSize: 14 },
+  suggestionMore: { paddingVertical: 8, alignItems: "center" },
+  suggestionMoreText: { fontSize: 11 },
+  suggestionEmpty: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14 },
+  suggestionEmptyText: { fontSize: 13 },
   emptyState: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12 },
   emptyText: { fontSize: 16 },
   emptySubtext: { fontSize: 14 },
