@@ -4,6 +4,8 @@ import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./cmf-parser";
 import { fetchCarteraForFund, getCachedCartera } from "./cmf-cartera-fetcher";
 import { getFolletoUrl } from "./cmf-folleto-fetcher";
+import { getMarketData } from "./market-data-fetcher";
+import { getFinancialNews } from "./news-fetcher";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/fondos", async (_req, res) => {
@@ -114,6 +116,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err: any) {
       console.error("Error fetching folleto URL:", err);
       res.status(500).json({ error: "Error al obtener folleto", message: err.message });
+    }
+  });
+
+  app.get("/api/market", async (_req, res) => {
+    try {
+      const data = await getMarketData();
+      res.json(data);
+    } catch (err: any) {
+      console.error("Error fetching market data:", err);
+      res.status(500).json({ error: "Error al obtener datos de mercado", message: err.message });
+    }
+  });
+
+  app.get("/api/news", async (_req, res) => {
+    try {
+      const data = await getFinancialNews();
+      res.json(data);
+    } catch (err: any) {
+      console.error("Error fetching news:", err);
+      res.status(500).json({ error: "Error al obtener noticias", message: err.message });
     }
   });
 
