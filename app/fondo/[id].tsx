@@ -8,12 +8,14 @@ import {
   Platform,
   useColorScheme,
   Linking,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, router } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
+import { useQuery } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getPerformanceLabel, getPerformanceColor, getSharpeLabel, getSharpeColor, type CMFFondo, type FondoAgrupado, type ComposicionCartera } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
@@ -248,6 +250,18 @@ export default function FondoDetailScreen() {
   const { fondosAgrupados } = useFondos();
   const fondo = fondosAgrupados.find((f) => String(f.foRun) === id);
   const [selectedSerieIdx, setSelectedSerieIdx] = useState(0);
+
+  const { data: carteraData, isLoading: carteraLoading } = useQuery({
+    queryKey: ["/api/cartera", id],
+    queryFn: async () => {
+      const res = await fetch(`/api/cartera/${id}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!id,
+    staleTime: 1000 * 60 * 60,
+    refetchOnWindowFocus: false,
+  });
 
   if (!fondo) {
     return (
@@ -522,60 +536,166 @@ export default function FondoDetailScreen() {
           <View style={styles.sectionHeader}>
             <Ionicons name="pie-chart" size={18} color={Colors.emerald} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-              Composicion Estimada
+              {carteraData ? "Composicion de Cartera" : "Composicion Estimada"}
             </Text>
           </View>
-          <View style={styles.compBar}>
-            {fondo.composicion.renta_variable > 0 && (
-              <View style={[styles.compSegment, { flex: fondo.composicion.renta_variable, backgroundColor: isDark ? "#60A5FA" : "#3B82F6" }]} />
-            )}
-            {fondo.composicion.renta_fija > 0 && (
-              <View style={[styles.compSegment, { flex: fondo.composicion.renta_fija, backgroundColor: isDark ? "#34D399" : "#059669" }]} />
-            )}
-            {fondo.composicion.money_market > 0 && (
-              <View style={[styles.compSegment, { flex: fondo.composicion.money_market, backgroundColor: isDark ? "#FBBF24" : "#D97706" }]} />
-            )}
-            {fondo.composicion.otros > 0 && (
-              <View style={[styles.compSegment, { flex: fondo.composicion.otros, backgroundColor: isDark ? "#94A3B8" : "#64748B" }]} />
-            )}
-          </View>
-          <View style={styles.compLegend}>
-            {fondo.composicion.renta_variable > 0 && (
-              <View style={styles.compLegendItem}>
-                <View style={[styles.compDot, { backgroundColor: isDark ? "#60A5FA" : "#3B82F6" }]} />
-                <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-                  Renta Variable {fondo.composicion.renta_variable}%
-                </Text>
+          {carteraLoading ? (
+            <View style={styles.carteraLoading}>
+              <ActivityIndicator size="small" color={Colors.emerald} />
+              <Text style={[styles.compDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                Consultando CMF...
+              </Text>
+            </View>
+          ) : carteraData ? (
+            <>
+              <View style={styles.compBar}>
+                {carteraData.pctRentaVariable > 0 && (
+                  <View style={[styles.compSegment, { flex: carteraData.pctRentaVariable, backgroundColor: isDark ? "#60A5FA" : "#3B82F6" }]} />
+                )}
+                {carteraData.pctRentaFija > 0 && (
+                  <View style={[styles.compSegment, { flex: carteraData.pctRentaFija, backgroundColor: isDark ? "#34D399" : "#059669" }]} />
+                )}
+                {carteraData.pctOtros > 0 && (
+                  <View style={[styles.compSegment, { flex: carteraData.pctOtros, backgroundColor: isDark ? "#94A3B8" : "#64748B" }]} />
+                )}
               </View>
-            )}
-            {fondo.composicion.renta_fija > 0 && (
-              <View style={styles.compLegendItem}>
-                <View style={[styles.compDot, { backgroundColor: isDark ? "#34D399" : "#059669" }]} />
-                <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-                  Renta Fija {fondo.composicion.renta_fija}%
-                </Text>
+              <View style={styles.compLegend}>
+                {carteraData.pctRentaVariable > 0 && (
+                  <View style={styles.compLegendItem}>
+                    <View style={[styles.compDot, { backgroundColor: isDark ? "#60A5FA" : "#3B82F6" }]} />
+                    <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                      Renta Variable {carteraData.pctRentaVariable}%
+                    </Text>
+                  </View>
+                )}
+                {carteraData.pctRentaFija > 0 && (
+                  <View style={styles.compLegendItem}>
+                    <View style={[styles.compDot, { backgroundColor: isDark ? "#34D399" : "#059669" }]} />
+                    <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                      Renta Fija {carteraData.pctRentaFija}%
+                    </Text>
+                  </View>
+                )}
+                {carteraData.pctOtros > 0 && (
+                  <View style={styles.compLegendItem}>
+                    <View style={[styles.compDot, { backgroundColor: isDark ? "#94A3B8" : "#64748B" }]} />
+                    <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                      Otros {carteraData.pctOtros}%
+                    </Text>
+                  </View>
+                )}
               </View>
-            )}
-            {fondo.composicion.money_market > 0 && (
-              <View style={styles.compLegendItem}>
-                <View style={[styles.compDot, { backgroundColor: isDark ? "#FBBF24" : "#D97706" }]} />
-                <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-                  Money Market {fondo.composicion.money_market}%
-                </Text>
+              {(carteraData.acciones > 0 || carteraData.cuotasFM > 0 || carteraData.bonosEstado > 0 || carteraData.bonosEmpresas > 0 || carteraData.depositosBancarios > 0 || carteraData.pagaresEstado > 0) && (
+                <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
+                  {carteraData.acciones > 0 && (
+                    <View style={styles.carteraDetailRow}>
+                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Acciones</Text>
+                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.acciones / 1000).toFixed(0)}M</Text>
+                    </View>
+                  )}
+                  {carteraData.cuotasFM > 0 && (
+                    <View style={styles.carteraDetailRow}>
+                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Cuotas Fondos Mutuos</Text>
+                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.cuotasFM / 1000).toFixed(0)}M</Text>
+                    </View>
+                  )}
+                  {carteraData.bonosEstado > 0 && (
+                    <View style={styles.carteraDetailRow}>
+                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Bonos Estado/Bco. Central</Text>
+                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.bonosEstado / 1000).toFixed(0)}M</Text>
+                    </View>
+                  )}
+                  {carteraData.bonosEmpresas > 0 && (
+                    <View style={styles.carteraDetailRow}>
+                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Bonos Empresas</Text>
+                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.bonosEmpresas / 1000).toFixed(0)}M</Text>
+                    </View>
+                  )}
+                  {carteraData.pagaresEstado > 0 && (
+                    <View style={styles.carteraDetailRow}>
+                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Pagares Estado/Bco. Central</Text>
+                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.pagaresEstado / 1000).toFixed(0)}M</Text>
+                    </View>
+                  )}
+                  {carteraData.depositosBancarios > 0 && (
+                    <View style={styles.carteraDetailRow}>
+                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Depositos Bancarios</Text>
+                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.depositosBancarios / 1000).toFixed(0)}M</Text>
+                    </View>
+                  )}
+                  {carteraData.otrosCapitalizacion > 0 && (
+                    <View style={styles.carteraDetailRow}>
+                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Otros Capitalizacion</Text>
+                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.otrosCapitalizacion / 1000).toFixed(0)}M</Text>
+                    </View>
+                  )}
+                  {carteraData.otrosInstrumentos > 0 && (
+                    <View style={styles.carteraDetailRow}>
+                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Otros Instrumentos</Text>
+                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.otrosInstrumentos / 1000).toFixed(0)}M</Text>
+                    </View>
+                  )}
+                </View>
+              )}
+              <Text style={[styles.compDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                Fuente: CMF Chile - Periodo {carteraData.periodo}
+              </Text>
+            </>
+          ) : (
+            <>
+              <View style={styles.compBar}>
+                {fondo.composicion.renta_variable > 0 && (
+                  <View style={[styles.compSegment, { flex: fondo.composicion.renta_variable, backgroundColor: isDark ? "#60A5FA" : "#3B82F6" }]} />
+                )}
+                {fondo.composicion.renta_fija > 0 && (
+                  <View style={[styles.compSegment, { flex: fondo.composicion.renta_fija, backgroundColor: isDark ? "#34D399" : "#059669" }]} />
+                )}
+                {fondo.composicion.money_market > 0 && (
+                  <View style={[styles.compSegment, { flex: fondo.composicion.money_market, backgroundColor: isDark ? "#FBBF24" : "#D97706" }]} />
+                )}
+                {fondo.composicion.otros > 0 && (
+                  <View style={[styles.compSegment, { flex: fondo.composicion.otros, backgroundColor: isDark ? "#94A3B8" : "#64748B" }]} />
+                )}
               </View>
-            )}
-            {fondo.composicion.otros > 0 && (
-              <View style={styles.compLegendItem}>
-                <View style={[styles.compDot, { backgroundColor: isDark ? "#94A3B8" : "#64748B" }]} />
-                <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-                  Otros {fondo.composicion.otros}%
-                </Text>
+              <View style={styles.compLegend}>
+                {fondo.composicion.renta_variable > 0 && (
+                  <View style={styles.compLegendItem}>
+                    <View style={[styles.compDot, { backgroundColor: isDark ? "#60A5FA" : "#3B82F6" }]} />
+                    <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                      Renta Variable {fondo.composicion.renta_variable}%
+                    </Text>
+                  </View>
+                )}
+                {fondo.composicion.renta_fija > 0 && (
+                  <View style={styles.compLegendItem}>
+                    <View style={[styles.compDot, { backgroundColor: isDark ? "#34D399" : "#059669" }]} />
+                    <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                      Renta Fija {fondo.composicion.renta_fija}%
+                    </Text>
+                  </View>
+                )}
+                {fondo.composicion.money_market > 0 && (
+                  <View style={styles.compLegendItem}>
+                    <View style={[styles.compDot, { backgroundColor: isDark ? "#FBBF24" : "#D97706" }]} />
+                    <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                      Money Market {fondo.composicion.money_market}%
+                    </Text>
+                  </View>
+                )}
+                {fondo.composicion.otros > 0 && (
+                  <View style={styles.compLegendItem}>
+                    <View style={[styles.compDot, { backgroundColor: isDark ? "#94A3B8" : "#64748B" }]} />
+                    <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                      Otros {fondo.composicion.otros}%
+                    </Text>
+                  </View>
+                )}
               </View>
-            )}
-          </View>
-          <Text style={[styles.compDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-            Estimacion basada en la categoria del fondo
-          </Text>
+              <Text style={[styles.compDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                Estimacion basada en la categoria del fondo
+              </Text>
+            </>
+          )}
         </View>
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -925,6 +1045,11 @@ const styles = StyleSheet.create({
   compDot: { width: 10, height: 10, borderRadius: 5 },
   compLegendText: { fontSize: 12 },
   compDisclaimer: { fontSize: 10, marginTop: 12, fontStyle: "italic" as const },
+  carteraLoading: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 16, justifyContent: "center" },
+  carteraDetail: { borderTopWidth: 1, marginTop: 14, paddingTop: 10 },
+  carteraDetailRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 6 },
+  carteraDetailLabel: { fontSize: 12, flex: 1 },
+  carteraDetailValue: { fontSize: 12, textAlign: "right" as const },
   consistRow: { flexDirection: "row", alignItems: "flex-start" },
   consistMetric: { flex: 1, alignItems: "center" },
   consistLabel: { fontSize: 11, marginBottom: 6, textAlign: "center" as const },
