@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -209,7 +209,24 @@ export default function DashboardScreen() {
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleSearchChange = useCallback((text: string) => {
+    setSearchInput(text);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      setSearch(text);
+    }, 300);
+  }, []);
+
+  const clearSearch = useCallback(() => {
+    setSearchInput("");
+    setSearch("");
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+  }, []);
+
   const [selectedAgf, setSelectedAgf] = useState("Todos");
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
   const [selectedTipo, setSelectedTipo] = useState("Todos");
@@ -294,12 +311,14 @@ export default function DashboardScreen() {
             style={[styles.searchInput, { color: "#F1F5F9", fontFamily: "Inter_400Regular" }]}
             placeholder="Buscar fondo o AGF..."
             placeholderTextColor="#64748B"
-            value={search}
-            onChangeText={setSearch}
+            value={searchInput}
+            onChangeText={handleSearchChange}
+            autoCorrect={false}
+            autoCapitalize="none"
             testID="search-input"
           />
-          {search.length > 0 && (
-            <Pressable onPress={() => setSearch("")}>
+          {searchInput.length > 0 && (
+            <Pressable onPress={clearSearch}>
               <Feather name="x" size={18} color="#64748B" />
             </Pressable>
           )}
