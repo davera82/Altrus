@@ -209,24 +209,6 @@ const CURRENCY_LABELS: Record<string, string> = {
   ZA: "ZAR (Rand)",
 };
 
-const COUNTRY_CODE_TO_CURRENCY: Record<string, string> = {
-  LU: "EUR",
-  IE: "EUR",
-  DE: "EUR",
-  FR: "EUR",
-  NL: "EUR",
-  ES: "EUR",
-  IT: "EUR",
-  AT: "EUR",
-  BE: "EUR",
-  FI: "EUR",
-  PT: "EUR",
-  GR: "EUR",
-  KY: "USD",
-  BM: "USD",
-  VG: "USD",
-  PA: "USD",
-};
 
 const TIPO_FULL_LABELS: Record<string, string> = {
   BB: "Bono Bancario",
@@ -269,15 +251,12 @@ function parseDetailHTML(html: string, forceInternational = false): { riesgo: Re
     const baseType = type.replace(/[AE]$/, "");
     if (type) tipoInst[baseType || type] = (tipoInst[baseType || type] || 0) + pct;
 
-    let currKey = countryCurr;
-    if (countryCurr === "CL") {
-      currKey = denomination === "UF" ? "UF" : "CLP";
-    } else if (COUNTRY_CODE_TO_CURRENCY[countryCurr]) {
-      currKey = COUNTRY_CODE_TO_CURRENCY[countryCurr];
-    } else if (isIntl && !CURRENCY_LABELS[countryCurr]) {
-      const countryCode = cells[2] || "";
-      if (COUNTRY_CODE_TO_CURRENCY[countryCode]) {
-        currKey = COUNTRY_CODE_TO_CURRENCY[countryCode];
+    let currKey = cells[17] || "";
+    if (!currKey || currKey === "CL") {
+      if (cells[2] === "CL" || !isIntl) {
+        currKey = denomination === "UF" ? "UF" : "CLP";
+      } else {
+        currKey = cells[2] || "";
       }
     }
     if (currKey) moneda[currKey] = (moneda[currKey] || 0) + pct;
@@ -299,7 +278,7 @@ function parseDetailHTML(html: string, forceInternational = false): { riesgo: Re
           nombre: instrName,
           tipo: TIPO_FULL_LABELS[baseType] || TIPO_FULL_LABELS[type] || type,
           riesgo: risk === "NA" ? "N/A" : risk,
-          moneda: currKey === "UF" ? "UF" : (CURRENCY_LABELS[currKey] || currKey),
+          moneda: CURRENCY_LABELS[currKey] || currKey,
           pct,
         });
       }
