@@ -28,7 +28,7 @@ Mobile app for comparing Chilean mutual funds (Fondos Mutuos) by profitability, 
 - Risk data: SRRI (1-7 scale, 68% coverage), Volatilidad (%, 68%), RAR (38%), TAC (61%)
 - Return periods: mtd, 3m, 6m, ytd, 1y, 3y, 5y (nominal only; AAFM does not provide real/inflation-adjusted returns or 10y data)
 - Fund metadata: operations_start_date → antiguedadAnos (calculated), fund_type → tipoFondo, registration_number → registroCMF
-- CMF Reglamento Interno URL: `https://www.cmfchile.cl/institucional/inc/reglamento/reg_int_ffmm.php?run_ffmm={foRun}` (returns PDF directly)
+- CMF Reglamento Interno URL: `https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut={foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56` (CMF entity page, Reglamento Interno tab)
 
 ## AAFM API Endpoints
 - `GET /api/funds-list/` - List all active funds with UUID, run, name, category

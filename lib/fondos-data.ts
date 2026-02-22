@@ -203,7 +203,7 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       fechaInicio: first.fechaInicio,
       tipoFondo: first.tipoFondo,
       antiguedadAnos: first.fechaInicio ? calcAntiguedad(first.fechaInicio) : null,
-      reglamentoCMFUrl: `https://www.cmfchile.cl/institucional/inc/reglamento/reg_int_ffmm.php?run_ffmm=${foRun}`,
+      reglamentoCMFUrl: `https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56`,
       series: series.sort((a, b) => a.serie.localeCompare(b.serie)),
       bestRentMtd: bestOf(series, "rentMtd"),
       bestRent3m: bestOf(series, "rent3m"),

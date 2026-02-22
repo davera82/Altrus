@@ -939,7 +939,7 @@ export default function FondoDetailScreen() {
                 Reglamento Interno
               </Text>
               <Text style={[styles.folletoSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-                Ver PDF del reglamento en CMF
+                Ver reglamento en CMF
               </Text>
             </View>
             <Feather name="external-link" size={16} color={isDark ? "#60A5FA" : "#3B82F6"} />
