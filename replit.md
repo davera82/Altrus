@@ -22,11 +22,13 @@ Mobile app for comparing Chilean mutual funds (Fondos Mutuos) by profitability, 
 5. **Fund Detail** (`app/fondo/[id].tsx`) - id = foRun. Shows all series with selectable chips, ficha tecnica per serie (TAC, SRRI, Volatilidad, RAR), Perfil de Riesgo section with visual SRRI gauge (1-7 color-coded segments), and nominal rentability table with 7 periods (MTD/3M/6M/YTD/1A/3A/5A)
 
 ## Data Model
-- `CMFFondo`: Individual series entry (nombre, agf, serie, foRun, rentMtd/rent3m/rent6m/rentYtd/rentNominal1a/3a/5a, tac, volatilidad, srri, indRarPond)
-- `FondoAgrupado`: Grouped fund (foRun, nombre, agf, series[], bestRentMtd/3m/6m/Ytd/1a/3a/5a, bestRar, seriesCount, tacRange, srriRange, volatilityRange, bestSrri)
+- `CMFFondo`: Individual series entry (nombre, agf, serie, foRun, rentMtd/rent3m/rent6m/rentYtd/rentNominal1a/3a/5a, tac, volatilidad, srri, indRarPond, fechaInicio, tipoFondo, registroCMF)
+- `FondoAgrupado`: Grouped fund (foRun, nombre, agf, series[], bestRentMtd/3m/6m/Ytd/1a/3a/5a, bestRar, seriesCount, tacRange, srriRange, volatilityRange, bestSrri, antiguedadAnos, tipoFondo, reglamentoCMFUrl)
 - Navigation uses foRun as the fund identifier (not individual series id)
 - Risk data: SRRI (1-7 scale, 68% coverage), Volatilidad (%, 68%), RAR (38%), TAC (61%)
 - Return periods: mtd, 3m, 6m, ytd, 1y, 3y, 5y (nominal only; AAFM does not provide real/inflation-adjusted returns or 10y data)
+- Fund metadata: operations_start_date → antiguedadAnos (calculated), fund_type → tipoFondo, registration_number → registroCMF
+- CMF Reglamento Interno URL: `https://www.cmfchile.cl/institucional/inc/reglamento/reg_int_ffmm.php?run_ffmm={foRun}` (returns PDF directly)
 
 ## AAFM API Endpoints
 - `GET /api/funds-list/` - List all active funds with UUID, run, name, category
@@ -46,4 +48,5 @@ Mobile app for comparing Chilean mutual funds (Fondos Mutuos) by profitability, 
 - Feb 2026: Added sub-annual return periods (MTD, 3M, 6M, YTD) throughout app. Fund Detail shows 7-period rentability table. Comparador includes all return periods. Created Ranking tab with category-based filtering and multi-metric sorting (RAR, MTD, 3M, 6M, YTD, 1A, 3A, 5A). Top 3 funds get medal highlights.
 - Feb 2026: Replaced estimated portfolio composition with real CMF data. New `server/cmf-cartera-fetcher.ts` scrapes CMF cartera de inversiones page per fund (POST to ffm_cartera.php). Shows Renta Variable/Renta Fija/Otros percentages from official FECU accounting codes, plus detailed instrument breakdown. 24h cache with JSON persistence. Falls back to category-based estimates when CMF data unavailable. API endpoint: `GET /api/cartera/:foRun`.
 - Feb 2026: Added stats persistence cache for risk indicators (TAC/SRRI/Volatilidad/RAR). When AAFM API returns null, falls back to last known cached values with fechaStats timestamp. Frontend shows "Indicadores de riesgo al DD/MM/YYYY" when using cached stats.
+- Feb 2026: Added fund age (antigüedad), legal type (tipoFondo), and CMF reglamento PDF links. AAFM provides operations_start_date and fund_type for 100% of funds. Fund Detail has "Datos del Fondo" section with antigüedad, tipo legal, moneda, categoría, series count, and clickable "Ver PDF" reglamento link. Dashboard/Ranking cards show antigüedad badge. Comparador adds Antigüedad and Tipo Legal rows.
 - Feb 2026: Redesigned "Mercados" tab with LarrainVial-style sectioned tables. Backend returns `sections[]` with structured market data: Indicadores Chile (UF/UTM/Dólar Obs/IPC/TPM from mindicador.cl), Índices (IPSA, S&P 500, Dow Jones, NASDAQ 100/Comp, Bovespa, Merval, FTSE, DAX, IBEX, Nikkei, Hang Seng, Euro Stoxx 50), Monedas (10 currency pairs incl. LATAM), Commodities (Cobre, Petróleo WTI, Oro, Plata, Gas Natural), Renta Fija/Bonos (US Treasury 2Y/5Y/10Y), Criptomonedas (BTC/ETH). 5-min cache. News section below with 48h filter, Spanish-only, relevance scoring. API: `GET /api/market` returns `{sections[], lastUpdate}`, `GET /api/news` returns `{articles[], lastUpdate}`.
