@@ -265,7 +265,7 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
         )}
         <View style={[styles.tipoBadge, { backgroundColor: colors.chipBg }]}>
           <Text style={[styles.tipoBadgeText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-            {fondo.series[0]?.tipoInversion || "Otros"}
+            {fondo.tipoInversion || "Otros"}
           </Text>
         </View>
         <View style={styles.seriesBadge}>
@@ -378,7 +378,7 @@ export default function DashboardScreen() {
       result = result.filter((f) => f.categoria === selectedCategoria);
     }
     if (selectedTipo !== "Todos") {
-      result = result.filter((f) => f.series[0]?.tipoInversion === selectedTipo);
+      result = result.filter((f) => f.tipoInversion === selectedTipo);
     }
     if (search) {
       const q = search.toLowerCase();

@@ -191,8 +191,11 @@ const EXTRA_CATEGORY_CODES: Record<string, string> = {
 function mapTipoInversion(categoriaDetalle: string): "Nacional" | "Internacional" | "Money Market" | "Otros" {
   const c = categoriaDetalle.toLowerCase();
   if (c.includes("money market") || c.includes("mercado monetario") || c.includes("corto plazo") || c.includes("< 90")) return "Money Market";
-  if (c.includes("nacional") || c.includes("chile") || c.includes("nac")) return "Nacional";
-  if (c.includes("internacional") || c.includes("global") || c.includes("ee.uu") || c.includes("europa") || c.includes("asia") || c.includes("emergente") || c.includes("desarrollado") || c.includes("int")) return "Internacional";
+  if (c.includes("internacional") || c.includes("global") || c.includes("eeuu") || c.includes("ee.uu") ||
+      c.includes("europa") || c.includes("asia") || c.includes("emergente") || c.includes("desarrollado") ||
+      c.includes("america latina") || c.includes("latam") || c.includes("brasil") || c.includes("sectorial") ||
+      /\bint\b/.test(c) || /\bint\./.test(c)) return "Internacional";
+  if (c.includes("nacional") || c.includes("chile") || /\bnac\b/.test(c) || /\bnac\./.test(c)) return "Nacional";
   return "Otros";
 }
 

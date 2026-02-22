@@ -47,6 +47,7 @@ export interface FondoAgrupado {
   categoria: string;
   categoriaDetalle: string;
   moneda: string;
+  tipoInversion: string;
   series: CMFFondo[];
   bestRentMtd: number | null;
   bestRent3m: number | null;
@@ -177,6 +178,7 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       categoria: first.categoria,
       categoriaDetalle: first.categoriaDetalle,
       moneda: first.moneda || "CLP",
+      tipoInversion: first.tipoInversion,
       series: series.sort((a, b) => a.serie.localeCompare(b.serie)),
       bestRentMtd: bestOf(series, "rentMtd"),
       bestRent3m: bestOf(series, "rent3m"),

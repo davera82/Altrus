@@ -207,7 +207,7 @@ export default function RankingScreen() {
       filtered = filtered.filter((f) => f.categoria === selectedCategoria);
     }
     if (selectedTipo !== "Todos") {
-      filtered = filtered.filter((f) => f.series[0]?.tipoInversion === selectedTipo);
+      filtered = filtered.filter((f) => f.tipoInversion === selectedTipo);
     }
     return filtered
       .filter((f) => getSortValue(f, sortField) !== null)
@@ -222,7 +222,7 @@ export default function RankingScreen() {
     let base = fondosAgrupados;
     if (selectedMoneda !== "Todas") base = base.filter((f) => f.moneda === selectedMoneda);
     if (selectedCategoria !== "Todas") base = base.filter((f) => f.categoria === selectedCategoria);
-    if (selectedTipo !== "Todos") base = base.filter((f) => f.series[0]?.tipoInversion === selectedTipo);
+    if (selectedTipo !== "Todos") base = base.filter((f) => f.tipoInversion === selectedTipo);
     return base.length;
   }, [fondosAgrupados, selectedCategoria, selectedTipo, selectedMoneda]);
 
