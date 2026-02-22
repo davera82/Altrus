@@ -22,6 +22,7 @@ import DisclaimerBanner from "@/components/DisclaimerBanner";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getPerformanceLabel, getPerformanceColor, getSharpeLabel, getSharpeColor, formatAntiguedad, type CMFFondo, type FondoAgrupado, type ComposicionCartera } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 import { getApiUrl } from "@/lib/query-client";
+import PieChart from "@/components/PieChart";
 
 const AGF_URLS: Record<string, string> = {
   "Ameris Capital": "https://www.ameriscapital.com/",
@@ -614,56 +615,19 @@ export default function FondoDetailScreen() {
                   </View>
                 )}
               </View>
-              {(carteraData.acciones > 0 || carteraData.cuotasFM > 0 || carteraData.bonosEstado > 0 || carteraData.bonosEmpresas > 0 || carteraData.depositosBancarios > 0 || carteraData.pagaresEstado > 0) && (
+              {carteraData.tipoInstrumentoBreakdown && carteraData.tipoInstrumentoBreakdown.length > 0 && (
                 <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
-                  {carteraData.acciones > 0 && (
-                    <View style={styles.carteraDetailRow}>
-                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Acciones</Text>
-                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.acciones / 1000).toFixed(0)}M</Text>
-                    </View>
-                  )}
-                  {carteraData.cuotasFM > 0 && (
-                    <View style={styles.carteraDetailRow}>
-                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Cuotas Fondos Mutuos</Text>
-                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.cuotasFM / 1000).toFixed(0)}M</Text>
-                    </View>
-                  )}
-                  {carteraData.bonosEstado > 0 && (
-                    <View style={styles.carteraDetailRow}>
-                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Bonos Estado/Bco. Central</Text>
-                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.bonosEstado / 1000).toFixed(0)}M</Text>
-                    </View>
-                  )}
-                  {carteraData.bonosEmpresas > 0 && (
-                    <View style={styles.carteraDetailRow}>
-                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Bonos Empresas</Text>
-                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.bonosEmpresas / 1000).toFixed(0)}M</Text>
-                    </View>
-                  )}
-                  {carteraData.pagaresEstado > 0 && (
-                    <View style={styles.carteraDetailRow}>
-                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Pagares Estado/Bco. Central</Text>
-                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.pagaresEstado / 1000).toFixed(0)}M</Text>
-                    </View>
-                  )}
-                  {carteraData.depositosBancarios > 0 && (
-                    <View style={styles.carteraDetailRow}>
-                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Depositos Bancarios</Text>
-                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.depositosBancarios / 1000).toFixed(0)}M</Text>
-                    </View>
-                  )}
-                  {carteraData.otrosCapitalizacion > 0 && (
-                    <View style={styles.carteraDetailRow}>
-                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Otros Capitalizacion</Text>
-                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.otrosCapitalizacion / 1000).toFixed(0)}M</Text>
-                    </View>
-                  )}
-                  {carteraData.otrosInstrumentos > 0 && (
-                    <View style={styles.carteraDetailRow}>
-                      <Text style={[styles.carteraDetailLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>Otros Instrumentos</Text>
-                      <Text style={[styles.carteraDetailValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>${(carteraData.otrosInstrumentos / 1000).toFixed(0)}M</Text>
-                    </View>
-                  )}
+                  <PieChart data={carteraData.tipoInstrumentoBreakdown} title="Tipo de Instrumento" isDark={isDark} />
+                </View>
+              )}
+              {carteraData.monedaBreakdown && carteraData.monedaBreakdown.length > 0 && (
+                <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
+                  <PieChart data={carteraData.monedaBreakdown} title="Moneda" isDark={isDark} colors={["#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6"]} />
+                </View>
+              )}
+              {carteraData.riesgoBreakdown && carteraData.riesgoBreakdown.length > 0 && (
+                <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
+                  <PieChart data={carteraData.riesgoBreakdown} title="Clasificacion de Riesgo" isDark={isDark} colors={["#10B981", "#22D3EE", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#94A3B8"]} />
                 </View>
               )}
               <Text style={[styles.compDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
