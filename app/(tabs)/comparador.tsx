@@ -18,7 +18,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getSharpeColor, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getSharpeColor, formatAntiguedad, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
@@ -319,6 +319,10 @@ export default function ComparadorScreen() {
             <CompareRow label="AGF" values={selected.map((f) => f.agf)} isDark={isDark} />
             <CompareRow label="Moneda" values={selected.map((f) => f.moneda)} isDark={isDark} />
             <CompareRow label="Categoria" values={selected.map((f) => f.categoriaDetalle)} isDark={isDark} />
+            <CompareRow label="Antigüedad" values={selected.map((f) => formatAntiguedad(f.antiguedadAnos))} isDark={isDark} />
+            {selected.some((f) => f.tipoFondo) && (
+              <CompareRow label="Tipo Legal" values={selected.map((f) => f.tipoFondo || "N/D")} isDark={isDark} />
+            )}
             <CompareRow label="Series" values={selected.map((f) => f.series.map((s) => s.serie).join(", "))} isDark={isDark} />
             <CompareRow
               label="SRRI"

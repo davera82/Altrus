@@ -24,6 +24,7 @@ import {
   formatTac,
   formatVolatilidad,
   getSrriColor,
+  formatAntiguedad,
   type FondoAgrupado,
 } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
@@ -146,6 +147,11 @@ function RankingCard({
                 SRRI {fondo.bestSrri}/7
               </Text>
             </View>
+          )}
+          {fondo.antiguedadAnos !== null && (
+            <Text style={[styles.rankCat, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+              {formatAntiguedad(fondo.antiguedadAnos)}
+            </Text>
           )}
         </View>
       </View>

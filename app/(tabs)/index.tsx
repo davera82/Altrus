@@ -17,7 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, formatPatrimonio, type FondoAgrupado } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, formatPatrimonio, formatAntiguedad, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
 
@@ -268,6 +268,13 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
             {fondo.tipoInversion || "Otros"}
           </Text>
         </View>
+        {fondo.antiguedadAnos !== null && (
+          <View style={[styles.monedaBadge, { backgroundColor: "rgba(148, 163, 184, 0.08)" }]}>
+            <Text style={[styles.monedaBadgeText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+              {formatAntiguedad(fondo.antiguedadAnos)}
+            </Text>
+          </View>
+        )}
         <View style={styles.seriesBadge}>
           <Feather name="layers" size={11} color={colors.textTertiary} />
           <Text style={[styles.seriesText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
