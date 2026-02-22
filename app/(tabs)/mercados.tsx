@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
 import {
   StyleSheet,
   Text,
@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   RefreshControl,
   Linking,
+  Animated,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
@@ -104,7 +105,89 @@ function getSectionIcon(title: string): string {
   return "stats-chart";
 }
 
-const SectionTable = React.memo(({ section, colors, isDark }: { section: MarketSection; colors: any; isDark: boolean }) => {
+type FlashDirection = "up" | "down" | null;
+
+const MarketRow = React.memo(({ item, isLast, hasVarColumn, colors, isDark, flash }: {
+  item: MarketQuote;
+  isLast: boolean;
+  hasVarColumn: boolean;
+  colors: any;
+  isDark: boolean;
+  flash: FlashDirection;
+}) => {
+  const flashAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (flash) {
+      flashAnim.setValue(1);
+      Animated.timing(flashAnim, {
+        toValue: 0,
+        duration: 1200,
+        useNativeDriver: false,
+      }).start();
+    }
+  }, [flash]);
+
+  const isPositive = item.changePercent > 0;
+  const isNegative = item.changePercent < 0;
+  const isZero = item.changePercent === 0;
+  const varColor = isPositive ? colors.positive : isNegative ? colors.negative : colors.textSecondary;
+
+  const flashUpColor = isDark ? "rgba(16, 185, 129, 0.25)" : "rgba(16, 185, 129, 0.15)";
+  const flashDownColor = isDark ? "rgba(239, 68, 68, 0.25)" : "rgba(239, 68, 68, 0.15)";
+  const transparent = "rgba(0,0,0,0)";
+
+  const bgColor = flash
+    ? flashAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [transparent, flash === "up" ? flashUpColor : flashDownColor],
+      })
+    : transparent;
+
+  const valueColor = flash
+    ? flashAnim.interpolate({
+        inputRange: [0, 0.5, 1],
+        outputRange: [
+          colors.text,
+          flash === "up" ? (isDark ? "#34D399" : "#059669") : (isDark ? "#F87171" : "#DC2626"),
+          flash === "up" ? (isDark ? "#34D399" : "#059669") : (isDark ? "#F87171" : "#DC2626"),
+        ],
+      })
+    : colors.text;
+
+  return (
+    <Animated.View
+      style={[
+        styles.tableRow,
+        { backgroundColor: bgColor },
+        !isLast && { borderBottomColor: isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)", borderBottomWidth: StyleSheet.hairlineWidth },
+      ]}
+    >
+      <Text style={[styles.colName, styles.rowName, { color: colors.text }]} numberOfLines={1}>
+        {item.name}
+      </Text>
+      <Animated.Text style={[styles.colValue, styles.rowValue, { color: valueColor }]}>
+        {formatValue(item.price, item.type, item.currency)}
+      </Animated.Text>
+      {hasVarColumn && (
+        <Text style={[styles.colVar, styles.rowVar, { color: varColor }]}>
+          {item.type === "indicator" ? "" :
+            isZero ? "0,00" :
+            `${isPositive ? "+" : ""}${item.changePercent.toFixed(2)}`
+          }
+        </Text>
+      )}
+    </Animated.View>
+  );
+});
+
+const SectionTable = React.memo(({ section, colors, isDark, flashMap, flashCounter }: {
+  section: MarketSection;
+  colors: any;
+  isDark: boolean;
+  flashMap: Map<string, FlashDirection>;
+  flashCounter: number;
+}) => {
   const iconName = getSectionIcon(section.title);
   const hasVarColumn = section.columns[2] !== "";
 
@@ -124,35 +207,19 @@ const SectionTable = React.memo(({ section, colors, isDark }: { section: MarketS
       </View>
 
       {section.items.map((item, idx) => {
-        const isPositive = item.changePercent > 0;
-        const isNegative = item.changePercent < 0;
-        const isZero = item.changePercent === 0;
-        const varColor = isPositive ? colors.positive : isNegative ? colors.negative : colors.textSecondary;
         const isLast = idx === section.items.length - 1;
+        const flash = flashMap.get(item.symbol) || null;
 
         return (
-          <View
-            key={item.symbol}
-            style={[
-              styles.tableRow,
-              !isLast && { borderBottomColor: isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)", borderBottomWidth: StyleSheet.hairlineWidth },
-            ]}
-          >
-            <Text style={[styles.colName, styles.rowName, { color: colors.text }]} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <Text style={[styles.colValue, styles.rowValue, { color: colors.text }]}>
-              {formatValue(item.price, item.type, item.currency)}
-            </Text>
-            {hasVarColumn && (
-              <Text style={[styles.colVar, styles.rowVar, { color: varColor }]}>
-                {item.type === "indicator" ? "" :
-                  isZero ? "0,00" :
-                  `${isPositive ? "+" : ""}${item.changePercent.toFixed(2)}`
-                }
-              </Text>
-            )}
-          </View>
+          <MarketRow
+            key={`${item.symbol}-${flash ? flashCounter : 0}`}
+            item={item}
+            isLast={isLast}
+            hasVarColumn={hasVarColumn}
+            colors={colors}
+            isDark={isDark}
+            flash={flash}
+          />
         );
       })}
     </View>
@@ -202,10 +269,13 @@ export default function MercadosScreen() {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
 
+  const prevPricesRef = useRef<Map<string, number>>(new Map());
+  const [flashState, setFlashState] = useState<{ map: Map<string, FlashDirection>; counter: number }>({ map: new Map(), counter: 0 });
+
   const { data: marketData, isLoading: marketLoading, refetch: refetchMarket } = useQuery<MarketData>({
     queryKey: ["/api/market"],
-    staleTime: 1000 * 60 * 2,
-    refetchInterval: 1000 * 60 * 5,
+    staleTime: 0,
+    refetchInterval: 3000,
   });
 
   const { data: newsData, isLoading: newsLoading, refetch: refetchNews } = useQuery<NewsData>({
@@ -213,6 +283,31 @@ export default function MercadosScreen() {
     staleTime: 1000 * 60 * 5,
     refetchInterval: 1000 * 60 * 10,
   });
+
+  useEffect(() => {
+    if (!marketData?.sections) return;
+
+    const newFlashes = new Map<string, FlashDirection>();
+    const currentPrices = new Map<string, number>();
+    let hasChanges = false;
+
+    for (const section of marketData.sections) {
+      for (const item of section.items) {
+        currentPrices.set(item.symbol, item.price);
+        const prevPrice = prevPricesRef.current.get(item.symbol);
+        if (prevPrice !== undefined && prevPrice !== item.price) {
+          newFlashes.set(item.symbol, item.price > prevPrice ? "up" : "down");
+          hasChanges = true;
+        }
+      }
+    }
+
+    prevPricesRef.current = currentPrices;
+
+    if (hasChanges) {
+      setFlashState(prev => ({ map: newFlashes, counter: prev.counter + 1 }));
+    }
+  }, [marketData]);
 
   const [refreshing, setRefreshing] = useState(false);
 
@@ -255,12 +350,18 @@ export default function MercadosScreen() {
               <Text style={styles.headerTitle}>Mercados</Text>
               <Text style={styles.headerSubtitle}>Datos en tiempo real</Text>
             </View>
-            {lastUpdateTime ? (
-              <View style={styles.updateBadge}>
-                <Ionicons name="sync" size={12} color="#94A3B8" />
-                <Text style={styles.updateText}>{lastUpdateTime}</Text>
+            <View style={styles.headerRight}>
+              <View style={styles.liveBadge}>
+                <View style={styles.liveDot} />
+                <Text style={styles.liveText}>LIVE</Text>
               </View>
-            ) : null}
+              {lastUpdateTime ? (
+                <View style={styles.updateBadge}>
+                  <Ionicons name="sync" size={12} color="#94A3B8" />
+                  <Text style={styles.updateText}>{lastUpdateTime}</Text>
+                </View>
+              ) : null}
+            </View>
           </View>
         </LinearGradient>
 
@@ -277,7 +378,7 @@ export default function MercadosScreen() {
         ) : (
           <View style={styles.sectionsContainer}>
             {sections.map((section) => (
-              <SectionTable key={section.title} section={section} colors={colors} isDark={isDark} />
+              <SectionTable key={section.title} section={section} colors={colors} isDark={isDark} flashMap={flashState.map} flashCounter={flashState.counter} />
             ))}
           </View>
         )}
@@ -345,6 +446,32 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     color: "#94A3B8",
   },
+  headerRight: {
+    alignItems: "flex-end",
+    gap: 6,
+    marginTop: 4,
+  },
+  liveBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: "#10B981",
+  },
+  liveText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    color: "#10B981",
+    letterSpacing: 1,
+  },
   updateBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -353,7 +480,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
-    marginTop: 4,
   },
   updateText: {
     fontSize: 11,
