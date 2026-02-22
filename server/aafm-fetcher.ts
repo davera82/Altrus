@@ -296,6 +296,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
 
       const minAmountStr = sc.min_amount || stats?.min_amount;
       const minAmount = minAmountStr ? parseFloat(minAmountStr) : null;
+      const minAmountMoneda = stats?.currency || fund.currency || "CLP";
 
       const patrimonioVal = fund.net_worth ? parseFloat(fund.net_worth) : null;
       const cacheKey = `${fund.run}-${serieName}`;
@@ -370,6 +371,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         performanceRating: perfVal,
         patrimonio: patrimonioVal && !isNaN(patrimonioVal) ? patrimonioVal : null,
         minAmount: minAmount,
+        minAmountMoneda: minAmountMoneda,
         tipoInversion: mapTipoInversion(categoriaDetalle),
         fechaStats: statsDate,
         fechaInicio: fund.operations_start_date || null,

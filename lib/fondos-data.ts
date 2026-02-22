@@ -29,6 +29,7 @@ export interface CMFFondo {
   performanceRating: number | null;
   patrimonio: number | null;
   minAmount: number | null;
+  minAmountMoneda: string;
   tipoInversion: "Nacional" | "Internacional" | "Money Market" | "Otros";
   fechaStats?: string;
   fechaInicio: string | null;

@@ -474,7 +474,7 @@ export default function FondoDetailScreen() {
           <InfoRow label="Antigüedad" value={formatAntiguedad(fondo.antiguedadAnos)} isDark={isDark} />
           <InfoRow
             label="Monto Mínimo"
-            value={selectedSerie.minAmount !== null && selectedSerie.minAmount !== undefined ? (selectedSerie.moneda === "USD" ? `USD ${selectedSerie.minAmount.toLocaleString("en-US")}` : `$${selectedSerie.minAmount.toLocaleString("es-CL")}`) : "Sin mínimo"}
+            value={selectedSerie.minAmount !== null && selectedSerie.minAmount !== undefined ? (selectedSerie.minAmountMoneda === "USD" ? `USD ${selectedSerie.minAmount.toLocaleString("en-US")}` : `$${selectedSerie.minAmount.toLocaleString("es-CL")}`) : "Sin mínimo"}
             isDark={isDark}
           />
           <InfoRow label="RUN" value={String(selectedSerie.foRun)} isDark={isDark} />
