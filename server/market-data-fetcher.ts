@@ -1,7 +1,7 @@
 import * as https from "https";
 import * as http from "http";
 
-const CACHE_TTL = 5 * 60 * 1000;
+const CACHE_TTL = 30 * 1000;
 
 interface MarketQuote {
   symbol: string;
