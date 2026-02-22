@@ -21,7 +21,7 @@ import Colors from "@/constants/colors";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getPerformanceLabel, getPerformanceColor, getSharpeLabel, getSharpeColor, formatAntiguedad, type CMFFondo, type FondoAgrupado, type ComposicionCartera } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
-import { getApiUrl } from "@/lib/query-client";
+import { getApiUrl, apiRequest } from "@/lib/query-client";
 import PieChart from "@/components/PieChart";
 
 const AGF_URLS: Record<string, string> = {
@@ -249,17 +249,15 @@ function ReglamentoButton({ foRun, isDark, colors }: { foRun: number; isDark: bo
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setLoading(true);
     try {
-      const resp = await fetch(getApiUrl(`/api/reglamento/${foRun}`));
+      const resp = await apiRequest("GET", `/api/reglamento/${foRun}`);
       const data = await resp.json();
       if (data.url) {
         Linking.openURL(data.url);
       } else {
-        const fallback = `https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56`;
-        Linking.openURL(fallback);
+        Linking.openURL(`https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56`);
       }
     } catch {
-      const fallback = `https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56`;
-      Linking.openURL(fallback);
+      Linking.openURL(`https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56`);
     } finally {
       setLoading(false);
     }
