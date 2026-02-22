@@ -17,6 +17,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
+import DisclaimerBanner from "@/components/DisclaimerBanner";
 
 interface MarketQuote {
   symbol: string;
@@ -308,6 +309,13 @@ export default function MercadosScreen() {
             <NewsCard key={`${item.source}-${index}`} item={item} colors={colors} isDark={isDark} />
           ))
         )}
+
+        <View style={[styles.sourcesBox, { backgroundColor: isDark ? "rgba(148,163,184,0.06)" : "rgba(148,163,184,0.08)" }]}>
+          <Ionicons name="information-circle-outline" size={13} color={colors.textTertiary} />
+          <Text style={[styles.sourcesText, { color: colors.textTertiary }]}>
+            Indicadores: mindicador.cl (Banco Central de Chile). Mercados internacionales: Yahoo Finance. Informacion referencial con delay, no constituye asesoria de inversion.
+          </Text>
+        </View>
       </ScrollView>
     </View>
   );
@@ -501,5 +509,21 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14,
     fontFamily: "Inter_400Regular",
+  },
+  sourcesBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    marginHorizontal: 12,
+    marginTop: 16,
+    marginBottom: 8,
+    padding: 10,
+    borderRadius: 10,
+  },
+  sourcesText: {
+    flex: 1,
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 14,
   },
 });

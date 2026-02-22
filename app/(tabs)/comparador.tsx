@@ -17,6 +17,7 @@ import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
+import DisclaimerBanner from "@/components/DisclaimerBanner";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getSharpeColor, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 
@@ -398,6 +399,8 @@ export default function ComparadorScreen() {
             </Text>
           </View>
         )}
+
+        <DisclaimerBanner compact />
       </ScrollView>
 
       <Modal visible={modalVisible} animationType="slide" transparent>

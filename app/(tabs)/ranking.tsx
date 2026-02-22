@@ -16,6 +16,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
+import DisclaimerBanner from "@/components/DisclaimerBanner";
 import {
   getRiskColor,
   formatRent,
@@ -449,6 +450,7 @@ export default function RankingScreen() {
           <RankingCard fondo={item} rank={index + 1} isDark={isDark} sortField={sortField} />
         )}
         ListHeaderComponent={renderHeader}
+        ListFooterComponent={<DisclaimerBanner compact />}
         contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
         showsVerticalScrollIndicator={false}
         initialNumToRender={20}

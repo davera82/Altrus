@@ -19,6 +19,7 @@ import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, formatPatrimonio, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
+import DisclaimerBanner from "@/components/DisclaimerBanner";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
 const ALL_TYPES = ["Todos", "Nacional", "Internacional"];
@@ -653,6 +654,7 @@ export default function DashboardScreen() {
         keyExtractor={(item) => String(item.foRun)}
         renderItem={({ item }) => <FondoCard fondo={item} isDark={isDark} />}
         ListHeaderComponent={renderHeader()}
+        ListFooterComponent={<DisclaimerBanner compact />}
         contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
         showsVerticalScrollIndicator={false}
         initialNumToRender={15}

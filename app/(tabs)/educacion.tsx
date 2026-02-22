@@ -93,6 +93,68 @@ const topics: EducationTopic[] = [
   },
 ];
 
+const legalTopics: EducationTopic[] = [
+  {
+    id: "disclaimer",
+    icon: "shield-checkmark-outline",
+    iconSet: "ionicons",
+    title: "Aviso Legal y Disclaimer",
+    shortDesc: "Condiciones de uso de la informacion",
+    content: [
+      "La informacion contenida en esta aplicacion es de caracter referencial e informativo. No constituye una oferta, solicitud, recomendacion o asesoria de inversion en los terminos de la Ley N° 18.045 de Mercado de Valores, la Ley N° 20.712 de Fondos Mutuos, ni de la Norma de Caracter General N° 311 de la CMF.",
+      "Las rentabilidades pasadas no garantizan rentabilidades futuras. Los fondos mutuos no son depositos, no cuentan con garantia estatal, y su valor puede subir o bajar segun las condiciones de mercado.",
+      "Clarity Fondos Chile no es una administradora de fondos, corredora de bolsa, ni entidad regulada por la Comision para el Mercado Financiero (CMF). Esta aplicacion solo recopila y presenta informacion publica disponible.",
+      "Antes de tomar cualquier decision de inversion, se recomienda consultar con un asesor financiero debidamente inscrito en el Registro de Asesores de Inversion de la CMF, y revisar el Reglamento Interno y el folleto informativo del fondo disponibles en cmfchile.cl.",
+    ],
+    tip: "Nunca inviertas dinero que necesitas a corto plazo sin consultar con un profesional financiero.",
+  },
+  {
+    id: "fuentes",
+    icon: "server-outline",
+    iconSet: "ionicons",
+    title: "Fuentes de Datos",
+    shortDesc: "De donde viene la informacion",
+    content: [
+      "Fondos mutuos: AAFM (Asociacion de Administradoras de Fondos Mutuos de Chile), entidad gremial que agrupa a las AGFs. Los datos de rentabilidad, TAC, SRRI y volatilidad provienen de su plataforma Dashboard FFMM.",
+      "Composicion de cartera: Comision para el Mercado Financiero (CMF), obtenida de los reportes FECU de cartera de inversiones publicados por cada fondo.",
+      "Indicadores economicos: mindicador.cl, servicio basado en datos del Banco Central de Chile (UF, UTM, Dolar Observado, IPC, TPM).",
+      "Mercados internacionales: Datos referenciales con delay. No deben utilizarse para tomar decisiones de trading en tiempo real.",
+      "Los datos se actualizan periodicamente pero pueden tener retrasos respecto a la informacion oficial. Para datos actualizados en tiempo real, consulte directamente los sitios oficiales de cada fuente.",
+    ],
+    tip: "Siempre verifica la informacion con fuentes oficiales antes de tomar decisiones de inversion.",
+  },
+  {
+    id: "normativa",
+    icon: "document-text-outline",
+    iconSet: "ionicons",
+    title: "Normativa Aplicable",
+    shortDesc: "Marco regulatorio chileno",
+    content: [
+      "Ley N° 18.045 - Ley de Mercado de Valores: Regula la oferta publica de valores y las actividades de intermediacion en Chile.",
+      "Ley N° 20.712 - Ley Unica de Fondos: Establece el marco legal para fondos mutuos y fondos de inversion en Chile, incluyendo requisitos de informacion al publico.",
+      "NCG N° 311 de la CMF: Regula la publicidad y difusion de informacion sobre fondos mutuos, estableciendo que toda informacion debe ser veraz, suficiente y oportuna.",
+      "Ley N° 19.628 - Proteccion de Datos Personales: Esta aplicacion no recopila ni almacena datos personales de los usuarios. No requiere registro ni autenticacion.",
+      "DL N° 3.538 - Comision para el Mercado Financiero: La CMF es el organismo fiscalizador encargado de supervisar a las AGFs y proteger a los inversionistas.",
+    ],
+    tip: "Puedes consultar toda la normativa vigente en www.cmfchile.cl y www.bcn.cl/leychile.",
+  },
+  {
+    id: "riesgos",
+    icon: "warning-outline",
+    iconSet: "ionicons",
+    title: "Advertencia de Riesgos",
+    shortDesc: "Riesgos asociados a fondos mutuos",
+    content: [
+      "Riesgo de mercado: El valor de las inversiones puede fluctuar por cambios en tasas de interes, tipo de cambio, precios de acciones y condiciones economicas generales.",
+      "Riesgo de liquidez: Algunos fondos pueden tener plazos de rescate de hasta 10 dias habiles. Verifique las condiciones de rescate antes de invertir.",
+      "Riesgo de credito: En fondos de renta fija, existe el riesgo de que los emisores de los instrumentos no cumplan con sus obligaciones de pago.",
+      "Riesgo de concentracion: Fondos con alta concentracion en un sector, region o tipo de activo pueden tener mayor volatilidad.",
+      "Informe de riesgos: Cada fondo cuenta con un indicador SRRI (Indicador Sintetico de Riesgo y Rentabilidad) en escala de 1 a 7. A mayor SRRI, mayor riesgo y mayor rentabilidad potencial esperada.",
+    ],
+    tip: "Diversifica tus inversiones entre distintos tipos de fondos y administradoras para reducir riesgos.",
+  },
+];
+
 function TopicCard({ topic, isDark }: { topic: EducationTopic; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
   const [expanded, setExpanded] = useState(false);
@@ -204,10 +266,28 @@ export default function EducacionScreen() {
           <TopicCard key={topic.id} topic={topic} isDark={isDark} />
         ))}
 
+        <View style={styles.legalSectionHeader}>
+          <View style={[styles.legalIconWrap, { backgroundColor: isDark ? "rgba(148,163,184,0.1)" : "rgba(148,163,184,0.08)" }]}>
+            <Ionicons name="shield-checkmark" size={20} color={colors.textSecondary} />
+          </View>
+          <View>
+            <Text style={[styles.legalTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+              Legal y Normativa
+            </Text>
+            <Text style={[styles.legalSubtitle, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+              Disclaimer, fuentes y regulacion chilena
+            </Text>
+          </View>
+        </View>
+
+        {legalTopics.map((topic) => (
+          <TopicCard key={topic.id} topic={topic} isDark={isDark} />
+        ))}
+
         <View style={[styles.disclaimerBox, { backgroundColor: colors.chipBg }]}>
           <Feather name="alert-circle" size={16} color={colors.textTertiary} />
           <Text style={[styles.disclaimerText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-            Este contenido es educativo y no constituye asesoria financiera. Consulta siempre con un asesor antes de invertir.
+            Este contenido es educativo y no constituye asesoria financiera. Consulta siempre con un asesor antes de invertir. Regulacion: CMF Chile (cmfchile.cl).
           </Text>
         </View>
       </ScrollView>
@@ -269,6 +349,23 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   tipText: { flex: 1, fontSize: 13, lineHeight: 19 },
+  legalSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: 16,
+    marginTop: 24,
+    marginBottom: 16,
+  },
+  legalIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  legalTitle: { fontSize: 17 },
+  legalSubtitle: { fontSize: 12, marginTop: 2 },
   disclaimerBox: {
     flexDirection: "row",
     alignItems: "flex-start",
