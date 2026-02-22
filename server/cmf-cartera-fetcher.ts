@@ -153,6 +153,8 @@ const INST_TYPE_LABELS: Record<string, string> = {
   CFM: "Cuotas Fondos Mutuos",
   OPC: "Opciones",
   ETF: "ETF",
+  FWD: "Forward",
+  FUT: "Futuros",
 };
 
 const RISK_LABELS: Record<string, string> = {
@@ -205,11 +207,16 @@ const TIPO_FULL_LABELS: Record<string, string> = {
   OPC: "Opción",
 };
 
-function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoInst: Record<string, number>; moneda: Record<string, number>; holdings: TopHolding[] } {
+function isInternationalPage(html: string): boolean {
+  return html.includes("Extranjera") || html.includes("Internacional");
+}
+
+function parseDetailHTML(html: string, forceInternational = false): { riesgo: Record<string, number>; tipoInst: Record<string, number>; moneda: Record<string, number>; holdings: TopHolding[] } {
   const riesgo: Record<string, number> = {};
   const tipoInst: Record<string, number> = {};
   const moneda: Record<string, number> = {};
   const holdingsMap: Map<string, TopHolding> = new Map();
+  const isIntl = forceInternational || isInternationalPage(html);
 
   const rows = extractTableRows(html);
   for (const cells of rows) {
@@ -221,8 +228,9 @@ function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoIn
     const pct = parsePct(cells[20]);
     if (pct <= 0) continue;
 
-    if (risk) riesgo[risk] = (riesgo[risk] || 0) + pct;
-    if (type) tipoInst[type] = (tipoInst[type] || 0) + pct;
+    if (risk && risk !== "NA") riesgo[risk] = (riesgo[risk] || 0) + pct;
+    const baseType = type.replace(/[AE]$/, "");
+    if (type) tipoInst[baseType || type] = (tipoInst[baseType || type] || 0) + pct;
 
     let currKey = countryCurr;
     if (countryCurr === "CL") {
@@ -231,8 +239,13 @@ function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoIn
     if (currKey) moneda[currKey] = (moneda[currKey] || 0) + pct;
 
     const nemo = cells[0] || "";
-    const rut = cells[1] || "";
-    const instrName = resolveHoldingName(nemo, rut, type) || nemo;
+    const col1 = cells[1] || "";
+    let instrName: string;
+    if (isIntl) {
+      instrName = col1 || nemo;
+    } else {
+      instrName = resolveHoldingName(nemo, col1, type) || nemo;
+    }
     if (instrName) {
       const existing = holdingsMap.get(instrName);
       if (existing) {
@@ -240,8 +253,8 @@ function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoIn
       } else {
         holdingsMap.set(instrName, {
           nombre: instrName,
-          tipo: TIPO_FULL_LABELS[type] || type,
-          riesgo: risk,
+          tipo: TIPO_FULL_LABELS[baseType] || TIPO_FULL_LABELS[type] || type,
+          riesgo: risk === "NA" ? "N/A" : risk,
           moneda: currKey === "UF" ? "UF" : (CURRENCY_LABELS[currKey] || currKey),
           pct,
         });
@@ -392,8 +405,8 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
 
       if (monedaBreakdown.some(s => s.label === "Extranjero" && s.pct > 0)) {
         try {
-          const intHtml = await fetchHTML(baseUrl, `tipo=I&mm=${mm}&aa=${aa}`);
-          const intDetail = parseDetailHTML(intHtml);
+          const intHtml = await fetchHTML(baseUrl, `tipo=E&mm=${mm}&aa=${aa}`);
+          const intDetail = parseDetailHTML(intHtml, true);
           for (const [k, v] of Object.entries(intDetail.riesgo)) {
             allRiesgo[k] = (allRiesgo[k] || 0) + v;
           }
