@@ -390,7 +390,7 @@ export default function DashboardScreen() {
       );
     }
     return result.sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));
-  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedMoneda, search]);
+  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedTipo, selectedMoneda, search]);
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 

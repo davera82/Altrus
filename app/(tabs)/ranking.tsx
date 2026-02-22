@@ -216,7 +216,7 @@ export default function RankingScreen() {
         const vb = getSortValue(b, sortField) ?? -Infinity;
         return vb - va;
       });
-  }, [fondosAgrupados, selectedCategoria, selectedMoneda, sortField]);
+  }, [fondosAgrupados, selectedCategoria, selectedTipo, selectedMoneda, sortField]);
 
   const totalInCategory = useMemo(() => {
     let base = fondosAgrupados;
@@ -224,7 +224,7 @@ export default function RankingScreen() {
     if (selectedCategoria !== "Todas") base = base.filter((f) => f.categoria === selectedCategoria);
     if (selectedTipo !== "Todos") base = base.filter((f) => f.series[0]?.tipoInversion === selectedTipo);
     return base.length;
-  }, [fondosAgrupados, selectedCategoria, selectedMoneda]);
+  }, [fondosAgrupados, selectedCategoria, selectedTipo, selectedMoneda]);
 
   if (isLoading) {
     return (
