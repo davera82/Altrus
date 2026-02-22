@@ -629,6 +629,35 @@ export default function FondoDetailScreen() {
                   <PieChart data={carteraData.riesgoBreakdown} title="Clasificacion de Riesgo" isDark={isDark} colors={["#10B981", "#22D3EE", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#94A3B8"]} />
                 </View>
               )}
+              {carteraData.topHoldings && carteraData.topHoldings.length > 0 && (
+                <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
+                  <Text style={[styles.holdingsTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+                    Mayores Posiciones
+                  </Text>
+                  {carteraData.topHoldings.map((h: any, i: number) => (
+                    <View key={i} style={[styles.holdingRow, i < carteraData.topHoldings.length - 1 && { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+                      <View style={styles.holdingRank}>
+                        <Text style={[styles.holdingRankText, { color: colors.textTertiary, fontFamily: "Inter_600SemiBold" }]}>
+                          {i + 1}
+                        </Text>
+                      </View>
+                      <View style={styles.holdingInfo}>
+                        <Text style={[styles.holdingName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>
+                          {h.nombre}
+                        </Text>
+                        <Text style={[styles.holdingMeta, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]} numberOfLines={1}>
+                          {h.tipo} · {h.moneda}{h.riesgo && h.riesgo !== "NA" ? ` · ${h.riesgo}` : ""}
+                        </Text>
+                      </View>
+                      <View style={styles.holdingPctContainer}>
+                        <Text style={[styles.holdingPct, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>
+                          {h.pct}%
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
               <Text style={[styles.compDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
                 Fuente: CMF Chile - Periodo {carteraData.periodo}
               </Text>
@@ -1180,4 +1209,13 @@ const styles = StyleSheet.create({
   consistValue: { fontSize: 20 },
   consistSub: { fontSize: 11, marginTop: 4 },
   consistDivider: { width: 1, height: 48, marginTop: 8 },
+  holdingsTitle: { fontSize: 13, marginBottom: 8 },
+  holdingRow: { flexDirection: "row", alignItems: "center", paddingVertical: 8, gap: 10 },
+  holdingRank: { width: 20, alignItems: "center" },
+  holdingRankText: { fontSize: 12 },
+  holdingInfo: { flex: 1 },
+  holdingName: { fontSize: 13 },
+  holdingMeta: { fontSize: 11, marginTop: 2 },
+  holdingPctContainer: { minWidth: 48, alignItems: "flex-end" },
+  holdingPct: { fontSize: 14 },
 });

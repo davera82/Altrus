@@ -12,6 +12,14 @@ export interface PieSlice {
   pct: number;
 }
 
+export interface TopHolding {
+  nombre: string;
+  tipo: string;
+  riesgo: string;
+  moneda: string;
+  pct: number;
+}
+
 export interface CarteraInversiones {
   foRun: number;
   periodo: string;
@@ -36,6 +44,7 @@ export interface CarteraInversiones {
   monedaBreakdown: PieSlice[];
   tipoInstrumentoBreakdown: PieSlice[];
   riesgoBreakdown: PieSlice[];
+  topHoldings: TopHolding[];
 }
 
 let carteraCache: Map<number, CarteraInversiones> = new Map();
@@ -164,10 +173,27 @@ const CURRENCY_LABELS: Record<string, string> = {
   CL: "CLP (Peso Chileno)",
 };
 
-function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoInst: Record<string, number>; moneda: Record<string, number> } {
+const TIPO_FULL_LABELS: Record<string, string> = {
+  BB: "Bono Bancario",
+  BE: "Bono Empresa",
+  BTU: "Bono Tesoro UF",
+  BTP: "Bono Tesoro Pesos",
+  DPC: "Depósito a Plazo",
+  PE: "Pagaré Empresa",
+  LC: "Letra de Crédito",
+  ACC: "Acción",
+  CFM: "Cuota F. Mutuo",
+  CFI: "C.F.I.",
+  ETF: "ETF",
+  OIIF: "Otro Instrumento",
+  OPC: "Opción",
+};
+
+function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoInst: Record<string, number>; moneda: Record<string, number>; holdings: TopHolding[] } {
   const riesgo: Record<string, number> = {};
   const tipoInst: Record<string, number> = {};
   const moneda: Record<string, number> = {};
+  const holdingsMap: Map<string, TopHolding> = new Map();
 
   const rows = extractTableRows(html);
   for (const cells of rows) {
@@ -187,9 +213,27 @@ function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoIn
       currKey = denomination === "UF" ? "UF" : "CLP";
     }
     if (currKey) moneda[currKey] = (moneda[currKey] || 0) + pct;
+
+    const instrName = cells[0] || "";
+    if (instrName) {
+      const existing = holdingsMap.get(instrName);
+      if (existing) {
+        existing.pct += pct;
+      } else {
+        holdingsMap.set(instrName, {
+          nombre: instrName,
+          tipo: TIPO_FULL_LABELS[type] || type,
+          riesgo: risk,
+          moneda: currKey === "UF" ? "UF" : (CURRENCY_LABELS[currKey] || currKey),
+          pct,
+        });
+      }
+    }
   }
 
-  return { riesgo, tipoInst, moneda };
+  const holdings = Array.from(holdingsMap.values());
+
+  return { riesgo, tipoInst, moneda, holdings };
 }
 
 function mapToSlices(data: Record<string, number>, labelMap: Record<string, string>): PieSlice[] {
@@ -204,7 +248,7 @@ function mapToSlices(data: Record<string, number>, labelMap: Record<string, stri
   }));
 }
 
-function parseCarteraResumen(html: string, foRun: number, periodo: string): Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown"> | null {
+function parseCarteraResumen(html: string, foRun: number, periodo: string): Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown" | "topHoldings"> | null {
   const rows = extractTableRows(html).filter(r => r.length >= 5);
   if (rows.length < 10) return null;
 
@@ -250,7 +294,7 @@ function parseCarteraResumen(html: string, foRun: number, periodo: string): Omit
   };
 }
 
-function buildInstrumentBreakdownFromResumen(resumen: Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown">): PieSlice[] {
+function buildInstrumentBreakdownFromResumen(resumen: Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown" | "topHoldings">): PieSlice[] {
   const items: { label: string; value: number }[] = [];
   if (resumen.acciones > 0) items.push({ label: "Acciones", value: resumen.acciones });
   if (resumen.cfi > 0) items.push({ label: "C.F.I.", value: resumen.cfi });
@@ -320,11 +364,13 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
     const monedaBreakdown = buildCurrencyFromResumen(resumenHtml);
 
     let riesgoBreakdown: PieSlice[] = [];
+    let allHoldings: TopHolding[] = [];
     try {
       const nacHtml = await fetchHTML(baseUrl, `tipo=N&mm=${mm}&aa=${aa}`);
       const nacDetail = parseDetailHTML(nacHtml);
       const allRiesgo = { ...nacDetail.riesgo };
       const combinedMoneda: Record<string, number> = { ...nacDetail.moneda };
+      allHoldings = [...nacDetail.holdings];
 
       if (monedaBreakdown.some(s => s.label === "Extranjero" && s.pct > 0)) {
         try {
@@ -336,6 +382,7 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
           for (const [k, v] of Object.entries(intDetail.moneda)) {
             combinedMoneda[k] = (combinedMoneda[k] || 0) + v;
           }
+          allHoldings.push(...intDetail.holdings);
         } catch {}
       }
 
@@ -350,11 +397,17 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
       riesgoBreakdown = mapToSlices(allRiesgo, RISK_LABELS);
     } catch {}
 
+    const topHoldings = allHoldings
+      .sort((a, b) => b.pct - a.pct)
+      .slice(0, 10)
+      .map(h => ({ ...h, pct: Math.round(h.pct * 100) / 100 }));
+
     const result: CarteraInversiones = {
       ...resumen,
       monedaBreakdown,
       tipoInstrumentoBreakdown,
       riesgoBreakdown,
+      topHoldings,
     };
 
     carteraCache.set(foRun, result);
