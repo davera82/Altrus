@@ -6,6 +6,22 @@ const CMF_CARTERA_URL = "https://www.cmfchile.cl/institucional/mercados/entidad.
 const CACHE_FILE = path.join("/tmp", "cmf_cartera_cache.json");
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 
+let fundNameMap: Map<number, string> = new Map();
+
+export function setFundNameMap(map: Map<number, string>) {
+  fundNameMap = map;
+}
+
+function resolveHoldingName(nemo: string, rut: string, tipo: string): string {
+  if (tipo === "CFM" || tipo === "CFI") {
+    const rutNum = parseInt(rut.split("-")[0].replace(/\./g, ""), 10);
+    if (!isNaN(rutNum) && fundNameMap.has(rutNum)) {
+      return fundNameMap.get(rutNum)!;
+    }
+  }
+  return nemo;
+}
+
 export interface PieSlice {
   label: string;
   value: number;
@@ -214,7 +230,9 @@ function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoIn
     }
     if (currKey) moneda[currKey] = (moneda[currKey] || 0) + pct;
 
-    const instrName = cells[0] || "";
+    const nemo = cells[0] || "";
+    const rut = cells[1] || "";
+    const instrName = resolveHoldingName(nemo, rut, type) || nemo;
     if (instrName) {
       const existing = holdingsMap.get(instrName);
       if (existing) {

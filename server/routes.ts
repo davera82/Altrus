@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./cmf-parser";
-import { fetchCarteraForFund, getCachedCartera } from "./cmf-cartera-fetcher";
+import { fetchCarteraForFund, getCachedCartera, setFundNameMap } from "./cmf-cartera-fetcher";
 import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
@@ -19,6 +19,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         data = await getCMFData();
         source = "CMF";
       }
+
+      const nameMap = new Map<number, string>();
+      for (const f of data) {
+        if (f.foRun && f.nombre && !nameMap.has(f.foRun)) {
+          nameMap.set(f.foRun, f.nombre);
+        }
+      }
+      setFundNameMap(nameMap);
 
       const agfs = getAGFList(data);
       const categorias = getCategoriaList(data);
