@@ -228,18 +228,22 @@ const TIPO_FULL_LABELS: Record<string, string> = {
 
 const KNOWN_CURRENCY_CODES = new Set(["US", "EU", "GB", "JP", "BR", "MX", "CN", "CH", "AU", "CA", "NO", "SE", "DK", "KR", "HK", "SG", "NZ", "TW", "IN", "ZA", "CL"]);
 
-const COUNTRY_TO_LIKELY_CURRENCY: Record<string, string> = {
-  LU: "US", IE: "US", KY: "US", BM: "US", VG: "US", PA: "US",
+const COUNTRY_TO_CURRENCY_FALLBACK: Record<string, string> = {
+  KY: "US", BM: "US", VG: "US", PA: "US",
+  LU: "EU", IE: "EU",
   DE: "EU", FR: "EU", NL: "EU", ES: "EU", IT: "EU", AT: "EU", BE: "EU", FI: "EU", PT: "EU", GR: "EU",
 };
 
 function extractCurrencyFromName(name: string): string | null {
   const upper = name.toUpperCase();
-  if (/\bUSD\b|\bU\.?S\.?\s*D|\-USD|CUSD|IUSD/.test(upper)) return "US";
+  if (/\bUSD\b|\bU\.?S\.?\s*D|\-USD|CUSD|IUSD|\$\s/.test(upper)) return "US";
   if (/\bEUR\b|\bEURO\b|\-EUR|CEUR|IEUR/.test(upper)) return "EU";
   if (/\bGBP\b|\bSTERLING\b|\-GBP/.test(upper)) return "GB";
   if (/\bJPY\b|\bYEN\b|\-JPY/.test(upper)) return "JP";
   if (/\bCHF\b|\-CHF/.test(upper)) return "CH";
+  if (/\bBRL\b|\-BRL/.test(upper)) return "BR";
+  if (/\bAUD\b|\-AUD/.test(upper)) return "AU";
+  if (/\bCAD\b|\-CAD/.test(upper)) return "CA";
   return null;
 }
 
@@ -263,8 +267,8 @@ function resolveCurrency(cells: string[], isIntl: boolean, denomination: string)
   const fromName = extractCurrencyFromName(name) || extractCurrencyFromName(nemo);
   if (fromName) return fromName;
 
-  if (COUNTRY_TO_LIKELY_CURRENCY[col17]) {
-    return COUNTRY_TO_LIKELY_CURRENCY[col17];
+  if (COUNTRY_TO_CURRENCY_FALLBACK[col17]) {
+    return COUNTRY_TO_CURRENCY_FALLBACK[col17];
   }
 
   return col17 || col2 || "US";
