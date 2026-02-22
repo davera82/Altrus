@@ -243,6 +243,59 @@ function RentRow({
   );
 }
 
+function ReglamentoButton({ foRun, isDark, colors }: { foRun: number; isDark: boolean; colors: any }) {
+  const [loading, setLoading] = useState(false);
+  const handlePress = useCallback(async () => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setLoading(true);
+    try {
+      const resp = await fetch(getApiUrl(`/api/reglamento/${foRun}`));
+      const data = await resp.json();
+      if (data.url) {
+        Linking.openURL(data.url);
+      } else {
+        const fallback = `https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56`;
+        Linking.openURL(fallback);
+      }
+    } catch {
+      const fallback = `https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56`;
+      Linking.openURL(fallback);
+    } finally {
+      setLoading(false);
+    }
+  }, [foRun]);
+
+  return (
+    <Pressable
+      onPress={handlePress}
+      disabled={loading}
+      style={({ pressed }) => [
+        styles.folletoButton,
+        {
+          backgroundColor: isDark ? Colors.navyLight : "#F1F5F9",
+          borderColor: isDark ? "rgba(96, 165, 250, 0.3)" : "rgba(59, 130, 246, 0.2)",
+          opacity: pressed || loading ? 0.65 : 1,
+        },
+      ]}
+    >
+      <Ionicons name="book" size={20} color={isDark ? "#60A5FA" : "#3B82F6"} />
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.folletoTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+          Reglamento Interno
+        </Text>
+        <Text style={[styles.folletoSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+          {loading ? "Obteniendo PDF vigente..." : "Ver PDF del reglamento en CMF"}
+        </Text>
+      </View>
+      {loading ? (
+        <ActivityIndicator size="small" color={isDark ? "#60A5FA" : "#3B82F6"} />
+      ) : (
+        <Feather name="external-link" size={16} color={isDark ? "#60A5FA" : "#3B82F6"} />
+      )}
+    </Pressable>
+  );
+}
+
 export default function FondoDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colorScheme = useColorScheme();
@@ -918,33 +971,7 @@ export default function FondoDetailScreen() {
           <Feather name="external-link" size={16} color={isDark ? "#60A5FA" : "#3B82F6"} />
         </Pressable>
 
-        {fondo.reglamentoCMFUrl && (
-          <Pressable
-            onPress={() => {
-              if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              Linking.openURL(fondo.reglamentoCMFUrl!);
-            }}
-            style={({ pressed }) => [
-              styles.folletoButton,
-              {
-                backgroundColor: isDark ? Colors.navyLight : "#F1F5F9",
-                borderColor: isDark ? "rgba(96, 165, 250, 0.3)" : "rgba(59, 130, 246, 0.2)",
-                opacity: pressed ? 0.65 : 1,
-              },
-            ]}
-          >
-            <Ionicons name="book" size={20} color={isDark ? "#60A5FA" : "#3B82F6"} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.folletoTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
-                Reglamento Interno
-              </Text>
-              <Text style={[styles.folletoSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-                Ver PDF del reglamento en CMF
-              </Text>
-            </View>
-            <Feather name="external-link" size={16} color={isDark ? "#60A5FA" : "#3B82F6"} />
-          </Pressable>
-        )}
+        <ReglamentoButton foRun={fondo.foRun} isDark={isDark} colors={colors} />
 
         <Pressable
           onPress={() => {

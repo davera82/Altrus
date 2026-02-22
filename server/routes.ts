@@ -1,11 +1,51 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
+import * as https from "https";
 import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./cmf-parser";
 import { fetchCarteraForFund, getCachedCartera, setFundNameMap } from "./cmf-cartera-fetcher";
 import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
+
+const reglamentoCache = new Map<number, { url: string; ts: number }>();
+const REGLAMENTO_CACHE_TTL = 12 * 60 * 60 * 1000;
+
+function fetchReglamentoVigenteUrl(foRun: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    const cached = reglamentoCache.get(foRun);
+    if (cached && Date.now() - cached.ts < REGLAMENTO_CACHE_TTL) {
+      return resolve(cached.url);
+    }
+    const pageUrl = `https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56`;
+    const req = https.get(pageUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        Accept: "text/html",
+      },
+      timeout: 15000,
+    }, (response) => {
+      const chunks: Buffer[] = [];
+      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("end", () => {
+        const html = Buffer.concat(chunks).toString("utf-8");
+        const vigIdx = html.indexOf("Vigentes");
+        if (vigIdx < 0) return resolve(null);
+        const section = html.substring(vigIdx, vigIdx + 1500);
+        const linkMatch = section.match(/href="([^"]+ver_sgd[^"]+)"/);
+        if (linkMatch) {
+          const pdfUrl = "https://www.cmfchile.cl" + linkMatch[1].replace(/&amp;/g, "&");
+          reglamentoCache.set(foRun, { url: pdfUrl, ts: Date.now() });
+          resolve(pdfUrl);
+        } else {
+          resolve(null);
+        }
+      });
+    });
+    req.on("error", () => resolve(null));
+    req.on("timeout", () => { req.destroy(); resolve(null); });
+  });
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/fondos", async (_req, res) => {
@@ -105,6 +145,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err: any) {
       console.error("Error fetching cartera:", err);
       res.status(500).json({ error: "Error al obtener cartera", message: err.message });
+    }
+  });
+
+  app.get("/api/reglamento/:foRun", async (req, res) => {
+    try {
+      const foRun = parseInt(req.params.foRun, 10);
+      if (isNaN(foRun)) {
+        return res.status(400).json({ error: "Invalid foRun" });
+      }
+      const pdfUrl = await fetchReglamentoVigenteUrl(foRun);
+      if (pdfUrl) {
+        return res.json({ url: pdfUrl });
+      }
+      return res.json({ url: null });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al obtener reglamento", message: err.message });
     }
   });
 
