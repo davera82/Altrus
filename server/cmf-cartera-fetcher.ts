@@ -226,6 +226,50 @@ const TIPO_FULL_LABELS: Record<string, string> = {
   OPC: "Opción",
 };
 
+const KNOWN_CURRENCY_CODES = new Set(["US", "EU", "GB", "JP", "BR", "MX", "CN", "CH", "AU", "CA", "NO", "SE", "DK", "KR", "HK", "SG", "NZ", "TW", "IN", "ZA", "CL"]);
+
+const COUNTRY_TO_LIKELY_CURRENCY: Record<string, string> = {
+  LU: "US", IE: "US", KY: "US", BM: "US", VG: "US", PA: "US",
+  DE: "EU", FR: "EU", NL: "EU", ES: "EU", IT: "EU", AT: "EU", BE: "EU", FI: "EU", PT: "EU", GR: "EU",
+};
+
+function extractCurrencyFromName(name: string): string | null {
+  const upper = name.toUpperCase();
+  if (/\bUSD\b|\bU\.?S\.?\s*D|\-USD|CUSD|IUSD/.test(upper)) return "US";
+  if (/\bEUR\b|\bEURO\b|\-EUR|CEUR|IEUR/.test(upper)) return "EU";
+  if (/\bGBP\b|\bSTERLING\b|\-GBP/.test(upper)) return "GB";
+  if (/\bJPY\b|\bYEN\b|\-JPY/.test(upper)) return "JP";
+  if (/\bCHF\b|\-CHF/.test(upper)) return "CH";
+  return null;
+}
+
+function resolveCurrency(cells: string[], isIntl: boolean, denomination: string): string {
+  const col17 = cells[17] || "";
+  const col2 = cells[2] || "";
+  const name = cells[1] || "";
+  const nemo = cells[0] || "";
+
+  if (!isIntl) {
+    if (col2 === "CL" || !col17 || col17 === "CL") {
+      return denomination === "UF" ? "UF" : "CLP";
+    }
+    return CURRENCY_LABELS[col17] ? col17 : "CLP";
+  }
+
+  if (KNOWN_CURRENCY_CODES.has(col17)) {
+    return col17;
+  }
+
+  const fromName = extractCurrencyFromName(name) || extractCurrencyFromName(nemo);
+  if (fromName) return fromName;
+
+  if (COUNTRY_TO_LIKELY_CURRENCY[col17]) {
+    return COUNTRY_TO_LIKELY_CURRENCY[col17];
+  }
+
+  return col17 || col2 || "US";
+}
+
 function isInternationalPage(html: string): boolean {
   return html.includes("Extranjera") || html.includes("Internacional");
 }
@@ -251,14 +295,7 @@ function parseDetailHTML(html: string, forceInternational = false): { riesgo: Re
     const baseType = type.replace(/[AE]$/, "");
     if (type) tipoInst[baseType || type] = (tipoInst[baseType || type] || 0) + pct;
 
-    let currKey = cells[17] || "";
-    if (!currKey || currKey === "CL") {
-      if (cells[2] === "CL" || !isIntl) {
-        currKey = denomination === "UF" ? "UF" : "CLP";
-      } else {
-        currKey = cells[2] || "";
-      }
-    }
+    let currKey = resolveCurrency(cells, isIntl, denomination);
     if (currKey) moneda[currKey] = (moneda[currKey] || 0) + pct;
 
     const nemo = cells[0] || "";
