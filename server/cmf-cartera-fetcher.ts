@@ -183,12 +183,49 @@ const CURRENCY_LABELS: Record<string, string> = {
   UF: "UF",
   US: "USD (Dólar USA)",
   EU: "EUR (Euro)",
+  EUR: "EUR (Euro)",
+  USD: "USD (Dólar USA)",
+  GBP: "GBP (Libra)",
+  JPY: "JPY (Yen)",
+  CHF: "CHF (Franco Suizo)",
   GB: "GBP (Libra)",
   JP: "JPY (Yen)",
   BR: "BRL (Real)",
   MX: "MXN (Peso Mex.)",
   CN: "CNY (Yuan)",
   CL: "CLP (Peso Chileno)",
+  CH: "CHF (Franco Suizo)",
+  AU: "AUD (Dólar Aust.)",
+  CA: "CAD (Dólar Can.)",
+  NO: "NOK (Corona Nor.)",
+  SE: "SEK (Corona Sueca)",
+  DK: "DKK (Corona Dan.)",
+  KR: "KRW (Won)",
+  HK: "HKD (Dólar HK)",
+  SG: "SGD (Dólar Sing.)",
+  NZ: "NZD (Dólar NZ)",
+  TW: "TWD (Dólar Taiwán)",
+  IN: "INR (Rupia India)",
+  ZA: "ZAR (Rand)",
+};
+
+const COUNTRY_CODE_TO_CURRENCY: Record<string, string> = {
+  LU: "EUR",
+  IE: "EUR",
+  DE: "EUR",
+  FR: "EUR",
+  NL: "EUR",
+  ES: "EUR",
+  IT: "EUR",
+  AT: "EUR",
+  BE: "EUR",
+  FI: "EUR",
+  PT: "EUR",
+  GR: "EUR",
+  KY: "USD",
+  BM: "USD",
+  VG: "USD",
+  PA: "USD",
 };
 
 const TIPO_FULL_LABELS: Record<string, string> = {
@@ -235,6 +272,13 @@ function parseDetailHTML(html: string, forceInternational = false): { riesgo: Re
     let currKey = countryCurr;
     if (countryCurr === "CL") {
       currKey = denomination === "UF" ? "UF" : "CLP";
+    } else if (COUNTRY_CODE_TO_CURRENCY[countryCurr]) {
+      currKey = COUNTRY_CODE_TO_CURRENCY[countryCurr];
+    } else if (isIntl && !CURRENCY_LABELS[countryCurr]) {
+      const countryCode = cells[2] || "";
+      if (COUNTRY_CODE_TO_CURRENCY[countryCode]) {
+        currKey = COUNTRY_CODE_TO_CURRENCY[countryCode];
+      }
     }
     if (currKey) moneda[currKey] = (moneda[currKey] || 0) + pct;
 
