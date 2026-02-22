@@ -31,6 +31,9 @@ export interface CMFFondo {
   minAmount: number | null;
   tipoInversion: "Nacional" | "Internacional" | "Money Market" | "Otros";
   fechaStats?: string;
+  fechaInicio: string | null;
+  tipoFondo: string | null;
+  registroCMF: string | null;
 }
 
 export interface ComposicionCartera {
@@ -48,6 +51,10 @@ export interface FondoAgrupado {
   categoriaDetalle: string;
   moneda: string;
   tipoInversion: string;
+  fechaInicio: string | null;
+  tipoFondo: string | null;
+  antiguedadAnos: number | null;
+  reglamentoCMFUrl: string | null;
   series: CMFFondo[];
   bestRentMtd: number | null;
   bestRent3m: number | null;
@@ -148,6 +155,20 @@ function calcConsistencia(series: CMFFondo[]): { sharpe: number | null; returnsP
   return { sharpe, returnsPositive: positive, totalPeriods: total };
 }
 
+function calcAntiguedad(fechaInicio: string): number {
+  const start = new Date(fechaInicio);
+  const now = new Date();
+  const diffMs = now.getTime() - start.getTime();
+  return Math.round((diffMs / (365.25 * 24 * 60 * 60 * 1000)) * 10) / 10;
+}
+
+export function formatAntiguedad(anos: number | null): string {
+  if (anos === null) return "N/D";
+  if (anos < 1) return `${Math.round(anos * 12)} meses`;
+  if (anos < 2) return `${anos.toFixed(1)} año`;
+  return `${anos.toFixed(1)} años`;
+}
+
 export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
   const map = new Map<number, CMFFondo[]>();
   for (const f of fondos) {
@@ -179,6 +200,10 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       categoriaDetalle: first.categoriaDetalle,
       moneda: first.moneda || "CLP",
       tipoInversion: first.tipoInversion,
+      fechaInicio: first.fechaInicio,
+      tipoFondo: first.tipoFondo,
+      antiguedadAnos: first.fechaInicio ? calcAntiguedad(first.fechaInicio) : null,
+      reglamentoCMFUrl: `https://www.cmfchile.cl/institucional/inc/reglamento/reg_int_ffmm.php?run_ffmm=${foRun}`,
       series: series.sort((a, b) => a.serie.localeCompare(b.serie)),
       bestRentMtd: bestOf(series, "rentMtd"),
       bestRent3m: bestOf(series, "rent3m"),

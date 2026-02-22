@@ -54,6 +54,8 @@ interface AAFMFund {
   currency: string;
   net_worth: string | null;
   updated_at: string | null;
+  operations_start_date: string | null;
+  registration_number: string | null;
 }
 
 interface AAFMFundsList {
@@ -370,6 +372,9 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         minAmount: minAmount,
         tipoInversion: mapTipoInversion(categoriaDetalle),
         fechaStats: statsDate,
+        fechaInicio: fund.operations_start_date || null,
+        tipoFondo: fund.fund_type || null,
+        registroCMF: fund.registration_number || null,
       });
     }
   }

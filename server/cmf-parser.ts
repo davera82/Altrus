@@ -152,6 +152,9 @@ function parseExcel(filePath: string, tacMap: Map<string, number>): CMFFondo[] {
       rentYtd: null,
       minAmount: null,
       tipoInversion: "Otros" as const,
+      fechaInicio: null,
+      tipoFondo: null,
+      registroCMF: null,
     });
   }
 
