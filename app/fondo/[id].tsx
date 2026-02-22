@@ -19,7 +19,7 @@ import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
-import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getPerformanceLabel, getPerformanceColor, getSharpeLabel, getSharpeColor, type CMFFondo, type FondoAgrupado, type ComposicionCartera } from "@/lib/fondos-data";
+import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getPerformanceLabel, getPerformanceColor, getSharpeLabel, getSharpeColor, formatAntiguedad, type CMFFondo, type FondoAgrupado, type ComposicionCartera } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 import { getApiUrl } from "@/lib/query-client";
 
@@ -552,6 +552,42 @@ export default function FondoDetailScreen() {
               <Text style={[styles.benchmarkMetaValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>{fondo.moneda}</Text>
             </View>
           </View>
+        </View>
+
+        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="information-circle" size={18} color={Colors.emerald} />
+            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+              Datos del Fondo
+            </Text>
+          </View>
+          <InfoRow label="Antigüedad" value={formatAntiguedad(fondo.antiguedadAnos)} isDark={isDark} />
+          {fondo.tipoFondo && (
+            <InfoRow label="Tipo Legal" value={fondo.tipoFondo} isDark={isDark} />
+          )}
+          <InfoRow label="Tipo Inversión" value={fondo.tipoInversion} isDark={isDark} />
+          <InfoRow label="Moneda" value={fondo.moneda} isDark={isDark} />
+          <InfoRow label="Categoría" value={fondo.categoriaDetalle} isDark={isDark} />
+          <InfoRow label="N° Series" value={String(fondo.seriesCount)} isDark={isDark} />
+          {fondo.reglamentoCMFUrl && (
+            <Pressable
+              onPress={() => {
+                if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                Linking.openURL(fondo.reglamentoCMFUrl!);
+              }}
+              style={[styles.infoRow, { borderBottomColor: colors.separator }]}
+            >
+              <Text style={[styles.infoLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                Reglamento Interno
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Text style={[styles.infoValue, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}>
+                  Ver PDF
+                </Text>
+                <Ionicons name="open-outline" size={14} color={Colors.emerald} />
+              </View>
+            </Pressable>
+          )}
         </View>
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
