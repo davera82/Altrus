@@ -680,6 +680,27 @@ export default function FondoDetailScreen() {
                   <PieChart data={carteraData.riesgoBreakdown} title="Clasificacion de Riesgo" isDark={isDark} colors={["#10B981", "#22D3EE", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#94A3B8"]} />
                 </View>
               )}
+              {carteraData.plazoPromedioDias != null && (
+                <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
+                  <View style={styles.plazoPromedioRow}>
+                    <Ionicons name="calendar-outline" size={16} color={Colors.emerald} />
+                    <Text style={[styles.holdingsTitle, { color: colors.text, fontFamily: "Inter_600SemiBold", marginBottom: 0 }]}>
+                      Plazo Promedio Ponderado
+                    </Text>
+                  </View>
+                  <Text style={[styles.plazoValue, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>
+                    {carteraData.plazoPromedioDias} dias
+                    {carteraData.plazoPromedioDias >= 365 && (
+                      <Text style={[styles.plazoYears, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                        {" "}({(carteraData.plazoPromedioDias / 365).toFixed(1)} anos)
+                      </Text>
+                    )}
+                  </Text>
+                  <Text style={[styles.plazoDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                    Vencimiento promedio de los instrumentos de deuda en la cartera de inversiones, ponderado por su participacion porcentual
+                  </Text>
+                </View>
+              )}
               {carteraData.topHoldings && carteraData.topHoldings.length > 0 && (
                 <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
                   <Text style={[styles.holdingsTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
@@ -707,27 +728,6 @@ export default function FondoDetailScreen() {
                       </View>
                     </View>
                   ))}
-                </View>
-              )}
-              {carteraData.plazoPromedioDias != null && (
-                <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
-                  <View style={styles.plazoPromedioRow}>
-                    <Ionicons name="calendar-outline" size={16} color={Colors.emerald} />
-                    <Text style={[styles.holdingsTitle, { color: colors.text, fontFamily: "Inter_600SemiBold", marginBottom: 0 }]}>
-                      Plazo Promedio Ponderado
-                    </Text>
-                  </View>
-                  <Text style={[styles.plazoValue, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>
-                    {carteraData.plazoPromedioDias} dias
-                    {carteraData.plazoPromedioDias >= 365 && (
-                      <Text style={[styles.plazoYears, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-                        {" "}({(carteraData.plazoPromedioDias / 365).toFixed(1)} anos)
-                      </Text>
-                    )}
-                  </Text>
-                  <Text style={[styles.plazoDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-                    Promedio ponderado por participacion en cartera
-                  </Text>
                 </View>
               )}
               <Text style={[styles.compDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
