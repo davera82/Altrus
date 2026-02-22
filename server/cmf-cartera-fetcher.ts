@@ -152,7 +152,8 @@ const RISK_LABELS: Record<string, string> = {
 };
 
 const CURRENCY_LABELS: Record<string, string> = {
-  CL: "CLP (Peso Chileno)",
+  CLP: "Pesos (CLP)",
+  UF: "UF",
   US: "USD (Dólar USA)",
   EU: "EUR (Euro)",
   GB: "GBP (Libra)",
@@ -160,6 +161,7 @@ const CURRENCY_LABELS: Record<string, string> = {
   BR: "BRL (Real)",
   MX: "MXN (Peso Mex.)",
   CN: "CNY (Yuan)",
+  CL: "CLP (Peso Chileno)",
 };
 
 function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoInst: Record<string, number>; moneda: Record<string, number> } {
@@ -172,13 +174,19 @@ function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoIn
     if (cells.length < 21) continue;
     const risk = cells[6] || "";
     const type = cells[3] || "";
-    const curr = cells[17] || cells[2] || "";
+    const countryCurr = cells[17] || cells[2] || "";
+    const denomination = cells[9] || "";
     const pct = parsePct(cells[20]);
     if (pct <= 0) continue;
 
     if (risk) riesgo[risk] = (riesgo[risk] || 0) + pct;
     if (type) tipoInst[type] = (tipoInst[type] || 0) + pct;
-    if (curr) moneda[curr] = (moneda[curr] || 0) + pct;
+
+    let currKey = countryCurr;
+    if (countryCurr === "CL") {
+      currKey = denomination === "UF" ? "UF" : "CLP";
+    }
+    if (currKey) moneda[currKey] = (moneda[currKey] || 0) + pct;
   }
 
   return { riesgo, tipoInst, moneda };
@@ -316,6 +324,7 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
       const nacHtml = await fetchHTML(baseUrl, `tipo=N&mm=${mm}&aa=${aa}`);
       const nacDetail = parseDetailHTML(nacHtml);
       const allRiesgo = { ...nacDetail.riesgo };
+      const combinedMoneda: Record<string, number> = { ...nacDetail.moneda };
 
       if (monedaBreakdown.some(s => s.label === "Extranjero" && s.pct > 0)) {
         try {
@@ -324,22 +333,18 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
           for (const [k, v] of Object.entries(intDetail.riesgo)) {
             allRiesgo[k] = (allRiesgo[k] || 0) + v;
           }
-
-          if (Object.keys(nacDetail.moneda).length > 0 || Object.keys(intDetail.moneda).length > 0) {
-            const combinedMoneda: Record<string, number> = {};
-            for (const [k, v] of Object.entries(nacDetail.moneda)) {
-              combinedMoneda[k] = (combinedMoneda[k] || 0) + v;
-            }
-            for (const [k, v] of Object.entries(intDetail.moneda)) {
-              combinedMoneda[k] = (combinedMoneda[k] || 0) + v;
-            }
-            const detailMonedaSlices = mapToSlices(combinedMoneda, CURRENCY_LABELS);
-            if (detailMonedaSlices.length > monedaBreakdown.length) {
-              monedaBreakdown.length = 0;
-              monedaBreakdown.push(...detailMonedaSlices);
-            }
+          for (const [k, v] of Object.entries(intDetail.moneda)) {
+            combinedMoneda[k] = (combinedMoneda[k] || 0) + v;
           }
         } catch {}
+      }
+
+      if (Object.keys(combinedMoneda).length > 0) {
+        const detailMonedaSlices = mapToSlices(combinedMoneda, CURRENCY_LABELS);
+        if (detailMonedaSlices.length > 0) {
+          monedaBreakdown.length = 0;
+          monedaBreakdown.push(...detailMonedaSlices);
+        }
       }
 
       riesgoBreakdown = mapToSlices(allRiesgo, RISK_LABELS);
