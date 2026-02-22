@@ -66,6 +66,7 @@ export interface CarteraInversiones {
   tipoInstrumentoBreakdown: PieSlice[];
   riesgoBreakdown: PieSlice[];
   topHoldings: TopHolding[];
+  plazoPromedioDias: number | null;
 }
 
 let carteraCache: Map<number, CarteraInversiones> = new Map();
@@ -288,12 +289,31 @@ function isInternationalPage(html: string): boolean {
   return html.includes("Extranjera") || html.includes("Internacional");
 }
 
-function parseDetailHTML(html: string, forceInternational = false, parentFundCurrency?: string): { riesgo: Record<string, number>; tipoInst: Record<string, number>; moneda: Record<string, number>; holdings: TopHolding[] } {
+interface DetailParseResult {
+  riesgo: Record<string, number>;
+  tipoInst: Record<string, number>;
+  moneda: Record<string, number>;
+  holdings: TopHolding[];
+  maturityWeightedDays: number;
+  maturityTotalPct: number;
+}
+
+function parseMaturityDate(dateStr: string): Date | null {
+  const m = dateStr.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (!m) return null;
+  return new Date(parseInt(m[3]), parseInt(m[2]) - 1, parseInt(m[1]));
+}
+
+function parseDetailHTML(html: string, forceInternational = false, parentFundCurrency?: string, refDate?: Date): DetailParseResult {
   const riesgo: Record<string, number> = {};
   const tipoInst: Record<string, number> = {};
   const moneda: Record<string, number> = {};
   const holdingsMap: Map<string, TopHolding> = new Map();
   const isIntl = forceInternational || isInternationalPage(html);
+  const ref = refDate || new Date();
+
+  let maturityWeightedDays = 0;
+  let maturityTotalPct = 0;
 
   const rows = extractTableRows(html);
   for (const cells of rows) {
@@ -311,6 +331,13 @@ function parseDetailHTML(html: string, forceInternational = false, parentFundCur
 
     let currKey = resolveCurrency(cells, isIntl, denomination, parentFundCurrency);
     if (currKey) moneda[currKey] = (moneda[currKey] || 0) + pct;
+
+    const matDate = parseMaturityDate(cells[4] || "");
+    if (matDate) {
+      const days = Math.max(0, Math.round((matDate.getTime() - ref.getTime()) / 86400000));
+      maturityWeightedDays += days * pct;
+      maturityTotalPct += pct;
+    }
 
     const nemo = cells[0] || "";
     const col1 = cells[1] || "";
@@ -338,7 +365,7 @@ function parseDetailHTML(html: string, forceInternational = false, parentFundCur
 
   const holdings = Array.from(holdingsMap.values());
 
-  return { riesgo, tipoInst, moneda, holdings };
+  return { riesgo, tipoInst, moneda, holdings, maturityWeightedDays, maturityTotalPct };
 }
 
 function mapToSlices(data: Record<string, number>, labelMap: Record<string, string>): PieSlice[] {
@@ -353,7 +380,7 @@ function mapToSlices(data: Record<string, number>, labelMap: Record<string, stri
   }));
 }
 
-function parseCarteraResumen(html: string, foRun: number, periodo: string): Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown" | "topHoldings"> | null {
+function parseCarteraResumen(html: string, foRun: number, periodo: string): Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown" | "topHoldings" | "plazoPromedioDias"> | null {
   const rows = extractTableRows(html).filter(r => r.length >= 5);
   if (rows.length < 10) return null;
 
@@ -399,7 +426,7 @@ function parseCarteraResumen(html: string, foRun: number, periodo: string): Omit
   };
 }
 
-function buildInstrumentBreakdownFromResumen(resumen: Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown" | "topHoldings">): PieSlice[] {
+function buildInstrumentBreakdownFromResumen(resumen: Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown" | "topHoldings" | "plazoPromedioDias">): PieSlice[] {
   const items: { label: string; value: number }[] = [];
   if (resumen.acciones > 0) items.push({ label: "Acciones", value: resumen.acciones });
   if (resumen.cfi > 0) items.push({ label: "C.F.I.", value: resumen.cfi });
@@ -471,17 +498,24 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
 
     let riesgoBreakdown: PieSlice[] = [];
     let allHoldings: TopHolding[] = [];
+    let totalMaturityWeightedDays = 0;
+    let totalMaturityPct = 0;
+
+    const refDate = new Date(parseInt(aa), parseInt(mm) - 1, new Date(parseInt(aa), parseInt(mm), 0).getDate());
+
     try {
       const nacHtml = await fetchHTML(baseUrl, `tipo=N&mm=${mm}&aa=${aa}`);
-      const nacDetail = parseDetailHTML(nacHtml, false, parentCurrency);
+      const nacDetail = parseDetailHTML(nacHtml, false, parentCurrency, refDate);
       const allRiesgo = { ...nacDetail.riesgo };
       const combinedMoneda: Record<string, number> = { ...nacDetail.moneda };
       allHoldings = [...nacDetail.holdings];
+      totalMaturityWeightedDays += nacDetail.maturityWeightedDays;
+      totalMaturityPct += nacDetail.maturityTotalPct;
 
       if (monedaBreakdown.some(s => s.label === "Extranjero" && s.pct > 0)) {
         try {
           const intHtml = await fetchHTML(baseUrl, `tipo=E&mm=${mm}&aa=${aa}`);
-          const intDetail = parseDetailHTML(intHtml, true, parentCurrency);
+          const intDetail = parseDetailHTML(intHtml, true, parentCurrency, refDate);
           for (const [k, v] of Object.entries(intDetail.riesgo)) {
             allRiesgo[k] = (allRiesgo[k] || 0) + v;
           }
@@ -489,6 +523,8 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
             combinedMoneda[k] = (combinedMoneda[k] || 0) + v;
           }
           allHoldings.push(...intDetail.holdings);
+          totalMaturityWeightedDays += intDetail.maturityWeightedDays;
+          totalMaturityPct += intDetail.maturityTotalPct;
         } catch {}
       }
 
@@ -508,12 +544,17 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
       .slice(0, 10)
       .map(h => ({ ...h, pct: Math.round(h.pct * 100) / 100 }));
 
+    const plazoPromedioDias = totalMaturityPct >= 50
+      ? Math.round(totalMaturityWeightedDays / totalMaturityPct)
+      : null;
+
     const result: CarteraInversiones = {
       ...resumen,
       monedaBreakdown,
       tipoInstrumentoBreakdown,
       riesgoBreakdown,
       topHoldings,
+      plazoPromedioDias,
     };
 
     carteraCache.set(foRun, result);
