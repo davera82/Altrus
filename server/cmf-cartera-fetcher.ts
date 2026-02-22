@@ -7,9 +7,14 @@ const CACHE_FILE = path.join("/tmp", "cmf_cartera_cache.json");
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 
 let fundNameMap: Map<number, string> = new Map();
+let fundCurrencyMap: Map<number, string> = new Map();
 
 export function setFundNameMap(map: Map<number, string>) {
   fundNameMap = map;
+}
+
+export function setFundCurrencyMap(map: Map<number, string>) {
+  fundCurrencyMap = map;
 }
 
 function resolveHoldingName(nemo: string, rut: string, tipo: string): string {
@@ -247,7 +252,7 @@ function extractCurrencyFromName(name: string): string | null {
   return null;
 }
 
-function resolveCurrency(cells: string[], isIntl: boolean, denomination: string): string {
+function resolveCurrency(cells: string[], isIntl: boolean, denomination: string, parentFundCurrency?: string): string {
   const col17 = cells[17] || "";
   const col2 = cells[2] || "";
   const name = cells[1] || "";
@@ -267,6 +272,11 @@ function resolveCurrency(cells: string[], isIntl: boolean, denomination: string)
   const fromName = extractCurrencyFromName(name) || extractCurrencyFromName(nemo);
   if (fromName) return fromName;
 
+  if (parentFundCurrency) {
+    const currMap: Record<string, string> = { USD: "US", EUR: "EU", GBP: "GB", JPY: "JP", CHF: "CH", CLP: "CL" };
+    if (currMap[parentFundCurrency]) return currMap[parentFundCurrency];
+  }
+
   if (COUNTRY_TO_CURRENCY_FALLBACK[col17]) {
     return COUNTRY_TO_CURRENCY_FALLBACK[col17];
   }
@@ -278,7 +288,7 @@ function isInternationalPage(html: string): boolean {
   return html.includes("Extranjera") || html.includes("Internacional");
 }
 
-function parseDetailHTML(html: string, forceInternational = false): { riesgo: Record<string, number>; tipoInst: Record<string, number>; moneda: Record<string, number>; holdings: TopHolding[] } {
+function parseDetailHTML(html: string, forceInternational = false, parentFundCurrency?: string): { riesgo: Record<string, number>; tipoInst: Record<string, number>; moneda: Record<string, number>; holdings: TopHolding[] } {
   const riesgo: Record<string, number> = {};
   const tipoInst: Record<string, number> = {};
   const moneda: Record<string, number> = {};
@@ -299,7 +309,7 @@ function parseDetailHTML(html: string, forceInternational = false): { riesgo: Re
     const baseType = type.replace(/[AE]$/, "");
     if (type) tipoInst[baseType || type] = (tipoInst[baseType || type] || 0) + pct;
 
-    let currKey = resolveCurrency(cells, isIntl, denomination);
+    let currKey = resolveCurrency(cells, isIntl, denomination, parentFundCurrency);
     if (currKey) moneda[currKey] = (moneda[currKey] || 0) + pct;
 
     const nemo = cells[0] || "";
@@ -447,6 +457,7 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
   const cached = carteraCache.get(foRun);
   if (cached) return cached;
 
+  const parentCurrency = fundCurrencyMap.get(foRun);
   const { mm, aa, label } = getLatestPeriod();
   const baseUrl = `${CMF_CARTERA_URL}?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=6&`;
 
@@ -462,7 +473,7 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
     let allHoldings: TopHolding[] = [];
     try {
       const nacHtml = await fetchHTML(baseUrl, `tipo=N&mm=${mm}&aa=${aa}`);
-      const nacDetail = parseDetailHTML(nacHtml);
+      const nacDetail = parseDetailHTML(nacHtml, false, parentCurrency);
       const allRiesgo = { ...nacDetail.riesgo };
       const combinedMoneda: Record<string, number> = { ...nacDetail.moneda };
       allHoldings = [...nacDetail.holdings];
@@ -470,7 +481,7 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
       if (monedaBreakdown.some(s => s.label === "Extranjero" && s.pct > 0)) {
         try {
           const intHtml = await fetchHTML(baseUrl, `tipo=E&mm=${mm}&aa=${aa}`);
-          const intDetail = parseDetailHTML(intHtml, true);
+          const intDetail = parseDetailHTML(intHtml, true, parentCurrency);
           for (const [k, v] of Object.entries(intDetail.riesgo)) {
             allRiesgo[k] = (allRiesgo[k] || 0) + v;
           }

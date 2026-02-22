@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import * as https from "https";
 import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./cmf-parser";
-import { fetchCarteraForFund, getCachedCartera, setFundNameMap } from "./cmf-cartera-fetcher";
+import { fetchCarteraForFund, getCachedCartera, setFundNameMap, setFundCurrencyMap } from "./cmf-cartera-fetcher";
 import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
@@ -47,6 +47,51 @@ function fetchReglamentoVigenteUrl(foRun: number): Promise<string | null> {
   });
 }
 
+let fundMapsInitialized = false;
+let fundMapsPromise: Promise<void> | null = null;
+
+async function ensureFundMapsLoaded(): Promise<void> {
+  if (fundMapsInitialized) return;
+  if (!fundMapsPromise) {
+    fundMapsPromise = (async () => {
+      const data = await getAAFMData().catch(async () => {
+        console.warn("[API] AAFM fetch failed for maps, falling back to CMF");
+        return await getCMFData();
+      });
+      const nameMap = new Map<number, string>();
+      const currMap = new Map<number, string>();
+      for (const f of data) {
+        if (f.foRun && f.nombre && !nameMap.has(f.foRun)) {
+          nameMap.set(f.foRun, f.nombre);
+        }
+        if (f.foRun && f.moneda && !currMap.has(f.foRun)) {
+          currMap.set(f.foRun, f.moneda);
+        }
+      }
+      setFundNameMap(nameMap);
+      setFundCurrencyMap(currMap);
+      fundMapsInitialized = true;
+    })();
+  }
+  return fundMapsPromise;
+}
+
+function updateFundMaps(data: any[]): void {
+  const nameMap = new Map<number, string>();
+  const currMap = new Map<number, string>();
+  for (const f of data) {
+    if (f.foRun && f.nombre && !nameMap.has(f.foRun)) {
+      nameMap.set(f.foRun, f.nombre);
+    }
+    if (f.foRun && f.moneda && !currMap.has(f.foRun)) {
+      currMap.set(f.foRun, f.moneda);
+    }
+  }
+  setFundNameMap(nameMap);
+  setFundCurrencyMap(currMap);
+  fundMapsInitialized = true;
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/fondos", async (_req, res) => {
     try {
@@ -59,14 +104,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         data = await getCMFData();
         source = "CMF";
       }
-
-      const nameMap = new Map<number, string>();
-      for (const f of data) {
-        if (f.foRun && f.nombre && !nameMap.has(f.foRun)) {
-          nameMap.set(f.foRun, f.nombre);
-        }
-      }
-      setFundNameMap(nameMap);
+      updateFundMaps(data);
 
       const agfs = getAGFList(data);
       const categorias = getCategoriaList(data);
@@ -137,6 +175,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(cached);
       }
 
+      await ensureFundMapsLoaded();
       const cartera = await fetchCarteraForFund(foRun);
       if (cartera) {
         return res.json(cartera);
