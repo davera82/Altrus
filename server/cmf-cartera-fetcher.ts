@@ -6,6 +6,12 @@ const CMF_CARTERA_URL = "https://www.cmfchile.cl/institucional/mercados/entidad.
 const CACHE_FILE = path.join("/tmp", "cmf_cartera_cache.json");
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 
+export interface PieSlice {
+  label: string;
+  value: number;
+  pct: number;
+}
+
 export interface CarteraInversiones {
   foRun: number;
   periodo: string;
@@ -27,6 +33,9 @@ export interface CarteraInversiones {
   pctRentaVariable: number;
   pctRentaFija: number;
   pctOtros: number;
+  monedaBreakdown: PieSlice[];
+  tipoInstrumentoBreakdown: PieSlice[];
+  riesgoBreakdown: PieSlice[];
 }
 
 let carteraCache: Map<number, CarteraInversiones> = new Map();
@@ -84,7 +93,15 @@ function fetchHTML(url: string, postData?: string): Promise<string> {
   });
 }
 
-function parseCarteraHTML(html: string, foRun: number, periodo: string): CarteraInversiones | null {
+function parseNum(s: string): number {
+  return parseInt(s.replace(/\./g, "").replace(/,/g, ""), 10) || 0;
+}
+
+function parsePct(s: string): number {
+  return parseFloat(s.replace(",", ".")) || 0;
+}
+
+function extractTableRows(html: string): string[][] {
   const trMatches = html.match(/<tr[^>]*>([\s\S]*?)<\/tr>/gi) || [];
   const rows: string[][] = [];
   for (const tr of trMatches) {
@@ -92,76 +109,179 @@ function parseCarteraHTML(html: string, foRun: number, periodo: string): Cartera
     const cells = tdMatches.map((td) =>
       td.replace(/<[^>]+>/g, "").replace(/&[^;]+;/g, " ").replace(/\s+/g, " ").trim()
     );
-    if (cells.length >= 5) rows.push(cells);
+    if (cells.length >= 3) rows.push(cells);
+  }
+  return rows;
+}
+
+const INST_TYPE_LABELS: Record<string, string> = {
+  DPC: "Depósitos a Plazo",
+  PE: "Pagarés Empresas",
+  BE: "Bonos Empresas",
+  BB: "Bonos Bancarios",
+  LC: "Letras de Crédito",
+  BES: "Bonos Estado",
+  PES: "Pagarés Estado",
+  OIIF: "Otros Instrumentos",
+  ACC: "Acciones",
+  CFI: "C.F.I.",
+  CFM: "Cuotas Fondos Mutuos",
+  OPC: "Opciones",
+  ETF: "ETF",
+};
+
+const RISK_LABELS: Record<string, string> = {
+  "N-1": "N-1 (Máxima)",
+  "N-2": "N-2 (Alta)",
+  "N-3": "N-3 (Satisfactoria)",
+  "N-4": "N-4 (Adecuada)",
+  "N-5": "N-5 (Insuficiente)",
+  "AAA": "AAA",
+  "AA+": "AA+",
+  "AA": "AA",
+  "AA-": "AA-",
+  "A+": "A+",
+  "A": "A",
+  "A-": "A-",
+  "BBB+": "BBB+",
+  "BBB": "BBB",
+  "BBB-": "BBB-",
+  "BB": "BB",
+  "B": "B",
+  "NL": "No Clasificado",
+};
+
+const CURRENCY_LABELS: Record<string, string> = {
+  CL: "CLP (Peso Chileno)",
+  US: "USD (Dólar USA)",
+  EU: "EUR (Euro)",
+  GB: "GBP (Libra)",
+  JP: "JPY (Yen)",
+  BR: "BRL (Real)",
+  MX: "MXN (Peso Mex.)",
+  CN: "CNY (Yuan)",
+};
+
+function parseDetailHTML(html: string): { riesgo: Record<string, number>; tipoInst: Record<string, number>; moneda: Record<string, number> } {
+  const riesgo: Record<string, number> = {};
+  const tipoInst: Record<string, number> = {};
+  const moneda: Record<string, number> = {};
+
+  const rows = extractTableRows(html);
+  for (const cells of rows) {
+    if (cells.length < 21) continue;
+    const risk = cells[6] || "";
+    const type = cells[3] || "";
+    const curr = cells[17] || cells[2] || "";
+    const pct = parsePct(cells[20]);
+    if (pct <= 0) continue;
+
+    if (risk) riesgo[risk] = (riesgo[risk] || 0) + pct;
+    if (type) tipoInst[type] = (tipoInst[type] || 0) + pct;
+    if (curr) moneda[curr] = (moneda[curr] || 0) + pct;
   }
 
+  return { riesgo, tipoInst, moneda };
+}
+
+function mapToSlices(data: Record<string, number>, labelMap: Record<string, string>): PieSlice[] {
+  const entries = Object.entries(data)
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((sum, [, v]) => sum + v, 0);
+  return entries.map(([key, value]) => ({
+    label: labelMap[key] || key,
+    value: Math.round(value * 100) / 100,
+    pct: total > 0 ? Math.round((value / total) * 1000) / 10 : 0,
+  }));
+}
+
+function parseCarteraResumen(html: string, foRun: number, periodo: string): Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown"> | null {
+  const rows = extractTableRows(html).filter(r => r.length >= 5);
   if (rows.length < 10) return null;
-
-  const parseAmount = (nacional: string, extranjero: string): number => {
-    const n = parseInt(nacional.replace(/\./g, "").replace(/,/g, ""), 10) || 0;
-    const e = parseInt(extranjero.replace(/\./g, "").replace(/,/g, ""), 10) || 0;
-    return n + e;
-  };
-
-  const parsePct = (s: string): number => {
-    return parseFloat(s.replace(",", ".")) || 0;
-  };
 
   const getRow = (code: string): string[] | undefined => {
     return rows.find((r) => r[1] && r[1].includes(code));
   };
 
-  const acciones = parseAmount(getRow("4.31.01")?.[2] || "0", getRow("4.31.01")?.[3] || "0");
-  const cfi = parseAmount(getRow("4.31.02")?.[2] || "0", getRow("4.31.02")?.[3] || "0");
-  const cuotasFM = parseAmount(getRow("4.31.03")?.[2] || "0", getRow("4.31.03")?.[3] || "0");
-  const opcionesRow = getRow("4.31.04");
-  const opcionesVal = parseAmount(opcionesRow?.[2] || "0", opcionesRow?.[3] || "0");
-  const otrosCap = parseAmount(getRow("4.31.09")?.[2] || "0", getRow("4.31.09")?.[3] || "0");
-  const depositos = parseAmount(getRow("4.32.01")?.[2] || "0", getRow("4.32.01")?.[3] || "0");
-  const bonosBanc = parseAmount(getRow("4.32.02")?.[2] || "0", getRow("4.32.02")?.[3] || "0");
-  const letras = parseAmount(getRow("4.32.03")?.[2] || "0", getRow("4.32.03")?.[3] || "0");
-  const pagEmp = parseAmount(getRow("4.32.04")?.[2] || "0", getRow("4.32.04")?.[3] || "0");
-  const bonosEmp = parseAmount(getRow("4.32.05")?.[2] || "0", getRow("4.32.05")?.[3] || "0");
-  const pagEstado = parseAmount(getRow("4.32.06")?.[2] || "0", getRow("4.32.06")?.[3] || "0");
-  const bonosEstado = parseAmount(getRow("4.32.07")?.[2] || "0", getRow("4.32.07")?.[3] || "0");
-  const otrosDeuda = parseAmount(getRow("4.32.09")?.[2] || "0", getRow("4.32.09")?.[3] || "0");
-  const otrosInst = parseAmount(getRow("4.33.01")?.[2] || "0", getRow("4.33.01")?.[3] || "0");
+  const pa = (nac: string, ext: string) => parseNum(nac) + parseNum(ext);
+
+  const acciones = pa(getRow("4.31.01")?.[2] || "0", getRow("4.31.01")?.[3] || "0");
+  const cfi = pa(getRow("4.31.02")?.[2] || "0", getRow("4.31.02")?.[3] || "0");
+  const cuotasFM = pa(getRow("4.31.03")?.[2] || "0", getRow("4.31.03")?.[3] || "0");
+  const opcionesVal = pa(getRow("4.31.04")?.[2] || "0", getRow("4.31.04")?.[3] || "0");
+  const otrosCap = pa(getRow("4.31.09")?.[2] || "0", getRow("4.31.09")?.[3] || "0");
+  const depositos = pa(getRow("4.32.01")?.[2] || "0", getRow("4.32.01")?.[3] || "0");
+  const bonosBanc = pa(getRow("4.32.02")?.[2] || "0", getRow("4.32.02")?.[3] || "0");
+  const letras = pa(getRow("4.32.03")?.[2] || "0", getRow("4.32.03")?.[3] || "0");
+  const pagEmp = pa(getRow("4.32.04")?.[2] || "0", getRow("4.32.04")?.[3] || "0");
+  const bonosEmp = pa(getRow("4.32.05")?.[2] || "0", getRow("4.32.05")?.[3] || "0");
+  const pagEstado = pa(getRow("4.32.06")?.[2] || "0", getRow("4.32.06")?.[3] || "0");
+  const bonosEstado = pa(getRow("4.32.07")?.[2] || "0", getRow("4.32.07")?.[3] || "0");
+  const otrosDeuda = pa(getRow("4.32.09")?.[2] || "0", getRow("4.32.09")?.[3] || "0");
+  const otrosInst = pa(getRow("4.33.01")?.[2] || "0", getRow("4.33.01")?.[3] || "0");
 
   const totalRow = getRow("4.30.00");
-  const totalInvertido = totalRow ? parseAmount(totalRow[2], totalRow[3]) : 0;
-  const totalPct = totalRow ? parsePct(totalRow[4]) : 0;
+  const totalInvertido = totalRow ? pa(totalRow[2], totalRow[3]) : 0;
 
   const rentaVariable = acciones + cfi + cuotasFM + opcionesVal + otrosCap;
   const rentaFija = depositos + bonosBanc + letras + pagEmp + bonosEmp + pagEstado + bonosEstado + otrosDeuda;
   const otros = otrosInst;
   const total = rentaVariable + rentaFija + otros;
 
-  const pctRV = total > 0 ? Math.round((rentaVariable / total) * 1000) / 10 : 0;
-  const pctRF = total > 0 ? Math.round((rentaFija / total) * 1000) / 10 : 0;
-  const pctOtros = total > 0 ? Math.round((otros / total) * 1000) / 10 : 0;
-
   return {
     foRun,
     periodo,
-    acciones,
-    cfi,
-    cuotasFM,
-    opciones: opcionesVal,
-    otrosCapitalizacion: otrosCap,
-    depositosBancarios: depositos,
-    bonosBancarios: bonosBanc,
-    letrasCredito: letras,
-    pagaresEmpresas: pagEmp,
-    bonosEmpresas: bonosEmp,
-    pagaresEstado: pagEstado,
-    bonosEstado: bonosEstado,
-    otrosDeuda,
-    otrosInstrumentos: otrosInst,
-    totalInvertido,
-    pctRentaVariable: pctRV,
-    pctRentaFija: pctRF,
-    pctOtros,
+    acciones, cfi, cuotasFM, opciones: opcionesVal, otrosCapitalizacion: otrosCap,
+    depositosBancarios: depositos, bonosBancarios: bonosBanc, letrasCredito: letras,
+    pagaresEmpresas: pagEmp, bonosEmpresas: bonosEmp, pagaresEstado: pagEstado, bonosEstado: bonosEstado,
+    otrosDeuda, otrosInstrumentos: otrosInst, totalInvertido,
+    pctRentaVariable: total > 0 ? Math.round((rentaVariable / total) * 1000) / 10 : 0,
+    pctRentaFija: total > 0 ? Math.round((rentaFija / total) * 1000) / 10 : 0,
+    pctOtros: total > 0 ? Math.round((otros / total) * 1000) / 10 : 0,
   };
+}
+
+function buildInstrumentBreakdownFromResumen(resumen: Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown">): PieSlice[] {
+  const items: { label: string; value: number }[] = [];
+  if (resumen.acciones > 0) items.push({ label: "Acciones", value: resumen.acciones });
+  if (resumen.cfi > 0) items.push({ label: "C.F.I.", value: resumen.cfi });
+  if (resumen.cuotasFM > 0) items.push({ label: "Cuotas F. Mutuos", value: resumen.cuotasFM });
+  if (resumen.opciones > 0) items.push({ label: "Opciones", value: resumen.opciones });
+  if (resumen.otrosCapitalizacion > 0) items.push({ label: "Otros Capitalización", value: resumen.otrosCapitalizacion });
+  if (resumen.depositosBancarios > 0) items.push({ label: "Depósitos Bancarios", value: resumen.depositosBancarios });
+  if (resumen.bonosBancarios > 0) items.push({ label: "Bonos Bancarios", value: resumen.bonosBancarios });
+  if (resumen.letrasCredito > 0) items.push({ label: "Letras Crédito", value: resumen.letrasCredito });
+  if (resumen.pagaresEmpresas > 0) items.push({ label: "Pagarés Empresas", value: resumen.pagaresEmpresas });
+  if (resumen.bonosEmpresas > 0) items.push({ label: "Bonos Empresas", value: resumen.bonosEmpresas });
+  if (resumen.pagaresEstado > 0) items.push({ label: "Pagarés Estado", value: resumen.pagaresEstado });
+  if (resumen.bonosEstado > 0) items.push({ label: "Bonos Estado", value: resumen.bonosEstado });
+  if (resumen.otrosDeuda > 0) items.push({ label: "Otros Deuda", value: resumen.otrosDeuda });
+  if (resumen.otrosInstrumentos > 0) items.push({ label: "Otros Instrumentos", value: resumen.otrosInstrumentos });
+
+  const total = items.reduce((s, i) => s + i.value, 0);
+  return items
+    .sort((a, b) => b.value - a.value)
+    .map(i => ({
+      label: i.label,
+      value: i.value,
+      pct: total > 0 ? Math.round((i.value / total) * 1000) / 10 : 0,
+    }));
+}
+
+function buildCurrencyFromResumen(html: string): PieSlice[] {
+  const rows = extractTableRows(html).filter(r => r.length >= 5);
+  const totalRow = rows.find((r) => r[1] && r[1].includes("4.30.00"));
+  if (!totalRow) return [];
+  const nacional = parseNum(totalRow[2]);
+  const extranjero = parseNum(totalRow[3]);
+  const total = nacional + extranjero;
+  if (total <= 0) return [];
+
+  const slices: PieSlice[] = [];
+  if (nacional > 0) slices.push({ label: "Nacional (CLP)", value: nacional, pct: Math.round((nacional / total) * 1000) / 10 });
+  if (extranjero > 0) slices.push({ label: "Extranjero", value: extranjero, pct: Math.round((extranjero / total) * 1000) / 10 });
+  return slices;
 }
 
 function getLatestPeriod(): { mm: string; aa: string; label: string } {
@@ -181,16 +301,59 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
   if (cached) return cached;
 
   const { mm, aa, label } = getLatestPeriod();
+  const baseUrl = `${CMF_CARTERA_URL}?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=6&`;
 
   try {
-    const url = `${CMF_CARTERA_URL}?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=6&`;
-    const html = await fetchHTML(url, `tipo=R&mm=${mm}&aa=${aa}`);
-    const result = parseCarteraHTML(html, foRun, label);
+    const resumenHtml = await fetchHTML(baseUrl, `tipo=R&mm=${mm}&aa=${aa}`);
+    const resumen = parseCarteraResumen(resumenHtml, foRun, label);
+    if (!resumen) return null;
 
-    if (result) {
-      carteraCache.set(foRun, result);
-      saveCacheToFile();
-    }
+    const tipoInstrumentoBreakdown = buildInstrumentBreakdownFromResumen(resumen);
+    const monedaBreakdown = buildCurrencyFromResumen(resumenHtml);
+
+    let riesgoBreakdown: PieSlice[] = [];
+    try {
+      const nacHtml = await fetchHTML(baseUrl, `tipo=N&mm=${mm}&aa=${aa}`);
+      const nacDetail = parseDetailHTML(nacHtml);
+      const allRiesgo = { ...nacDetail.riesgo };
+
+      if (monedaBreakdown.some(s => s.label === "Extranjero" && s.pct > 0)) {
+        try {
+          const intHtml = await fetchHTML(baseUrl, `tipo=I&mm=${mm}&aa=${aa}`);
+          const intDetail = parseDetailHTML(intHtml);
+          for (const [k, v] of Object.entries(intDetail.riesgo)) {
+            allRiesgo[k] = (allRiesgo[k] || 0) + v;
+          }
+
+          if (Object.keys(nacDetail.moneda).length > 0 || Object.keys(intDetail.moneda).length > 0) {
+            const combinedMoneda: Record<string, number> = {};
+            for (const [k, v] of Object.entries(nacDetail.moneda)) {
+              combinedMoneda[k] = (combinedMoneda[k] || 0) + v;
+            }
+            for (const [k, v] of Object.entries(intDetail.moneda)) {
+              combinedMoneda[k] = (combinedMoneda[k] || 0) + v;
+            }
+            const detailMonedaSlices = mapToSlices(combinedMoneda, CURRENCY_LABELS);
+            if (detailMonedaSlices.length > monedaBreakdown.length) {
+              monedaBreakdown.length = 0;
+              monedaBreakdown.push(...detailMonedaSlices);
+            }
+          }
+        } catch {}
+      }
+
+      riesgoBreakdown = mapToSlices(allRiesgo, RISK_LABELS);
+    } catch {}
+
+    const result: CarteraInversiones = {
+      ...resumen,
+      monedaBreakdown,
+      tipoInstrumentoBreakdown,
+      riesgoBreakdown,
+    };
+
+    carteraCache.set(foRun, result);
+    saveCacheToFile();
     return result;
   } catch (err) {
     console.warn(`[CMF-Cartera] Failed to fetch for RUN ${foRun}:`, (err as Error).message);
