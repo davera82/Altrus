@@ -509,6 +509,19 @@ export default function ComparadorScreen() {
                     color: v && v !== "N/D" ? (isDark ? "#94A3B8" : "#64748B") : colors.textTertiary,
                   })}
                 />
+                {carteraResults.some(c => c?.plazoPromedioDias != null) && (
+                  <CompareRow
+                    label="Plazo Prom."
+                    values={carteraResults.map(c => c?.plazoPromedioDias != null ? c.plazoPromedioDias : null)}
+                    isDark={isDark}
+                    formatter={(v) => {
+                      if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+                      const days = Number(v);
+                      const text = days >= 365 ? `${days}d (${(days / 365).toFixed(1)}a)` : `${days}d`;
+                      return { text, color: Colors.emerald };
+                    }}
+                  />
+                )}
 
                 {(() => {
                   const allLabels: string[] = [];
@@ -596,31 +609,6 @@ export default function ComparadorScreen() {
                     </View>
                   );
                 })()}
-
-                {carteraResults.some(c => c?.plazoPromedioDias != null) && (
-                  <View style={[styles.carteraBreakdownSection, { borderTopColor: colors.separator }]}>
-                    <View style={styles.plazoHeader}>
-                      <Ionicons name="calendar-outline" size={14} color={Colors.emerald} />
-                      <Text style={[styles.carteraBreakdownTitle, { color: colors.text, fontFamily: "Inter_600SemiBold", marginBottom: 0 }]}>
-                        Plazo Promedio Ponderado
-                      </Text>
-                    </View>
-                    <Text style={[styles.plazoExplainer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-                      Vencimiento promedio de los instrumentos de deuda
-                    </Text>
-                    <CompareRow
-                      label="Dias"
-                      values={carteraResults.map(c => c?.plazoPromedioDias != null ? c.plazoPromedioDias : null)}
-                      isDark={isDark}
-                      formatter={(v) => {
-                        if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
-                        const days = Number(v);
-                        const text = days >= 365 ? `${days}d (${(days / 365).toFixed(1)}a)` : `${days}d`;
-                        return { text, color: Colors.emerald };
-                      }}
-                    />
-                  </View>
-                )}
 
                 <Text style={[styles.carteraSource, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
                   Fuente: CMF Chile
