@@ -291,6 +291,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
   let freshStatsCount = 0;
   let cachedStatsCount = 0;
   let cmfTacCount = 0;
+  let skippedNoReturns = 0;
 
   const fondos: CMFFondo[] = [];
 
@@ -363,6 +364,14 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         statsDate = cached.fechaStats;
       }
 
+      const hasAnyReturn = (r["mtd"] ?? null) !== null || (r["3m"] ?? null) !== null ||
+        (r["6m"] ?? null) !== null || (r["ytd"] ?? null) !== null ||
+        (r["1y"] ?? null) !== null || (r["3y"] ?? null) !== null || (r["5y"] ?? null) !== null;
+      if (!hasAnyReturn) {
+        skippedNoReturns++;
+        continue;
+      }
+
       fondos.push({
         id: cacheKey,
         foRun: fund.run,
@@ -406,6 +415,9 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
 
   saveStatsCache(updatedStats);
   console.log(`[AAFM] Stats: ${freshStatsCount} fresh, ${cachedStatsCount} from previous cache, ${cmfTacCount} TAC from CMF fallback`);
+  if (skippedNoReturns > 0) {
+    console.log(`[AAFM] Excluded ${skippedNoReturns} series with no return data (inactive)`);
+  }
 
   return fondos;
 }
