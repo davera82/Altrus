@@ -15,6 +15,7 @@ const REQUEST_DELAY = 100;
 
 let cachedData: CMFFondo[] | null = null;
 let lastFetchTime = 0;
+let scheduledRefreshTimer: NodeJS.Timeout | null = null;
 
 interface CachedStatsEntry {
   tac: number | null;
@@ -447,4 +448,49 @@ export async function getAAFMData(forceRefresh = false): Promise<CMFFondo[]> {
 
     throw err;
   }
+}
+
+function getChileTime(): Date {
+  const now = new Date();
+  const chileStr = now.toLocaleString("en-US", { timeZone: "America/Santiago" });
+  return new Date(chileStr);
+}
+
+function msUntilNextChileHour(targetHour: number): number {
+  const chile = getChileTime();
+  const target = new Date(chile);
+  target.setHours(targetHour, 0, 0, 0);
+  if (chile >= target) {
+    target.setDate(target.getDate() + 1);
+  }
+  const chileNowMs = chile.getTime();
+  const targetMs = target.getTime();
+  return targetMs - chileNowMs;
+}
+
+async function scheduledRefresh() {
+  console.log(`[AAFM-Scheduler] Triggered scheduled refresh at ${getChileTime().toLocaleString("es-CL")}`);
+  try {
+    cachedData = await fetchAllFundsData();
+    fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
+    lastFetchTime = Date.now();
+    console.log(`[AAFM-Scheduler] Refreshed ${cachedData.length} fund entries`);
+  } catch (err: any) {
+    console.error("[AAFM-Scheduler] Refresh failed:", err.message);
+  }
+}
+
+export function startScheduler() {
+  const msTo10am = msUntilNextChileHour(10);
+  const hoursTo10am = (msTo10am / 3600000).toFixed(1);
+  console.log(`[AAFM-Scheduler] Next scheduled refresh in ${hoursTo10am}h (10:00 AM Chile time)`);
+
+  if (scheduledRefreshTimer) clearTimeout(scheduledRefreshTimer);
+
+  scheduledRefreshTimer = setTimeout(() => {
+    scheduledRefresh();
+    setInterval(() => {
+      scheduledRefresh();
+    }, CACHE_TTL);
+  }, msTo10am);
 }

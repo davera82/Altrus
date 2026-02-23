@@ -1,6 +1,7 @@
 import express from "express";
 import type { Request, Response, NextFunction } from "express";
 import { registerRoutes, prefetchAllCarteras } from "./routes";
+import { startScheduler } from "./aafm-fetcher";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -245,6 +246,7 @@ function setupErrorHandler(app: express.Application) {
     },
     () => {
       log(`express server serving on port ${port}`);
+      startScheduler();
       setTimeout(() => {
         prefetchAllCarteras().catch(err => {
           console.error("[Startup] Background cartera prefetch error:", err.message);
