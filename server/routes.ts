@@ -7,6 +7,7 @@ import { fetchCarteraForFund, getCachedCartera, setFundNameMap, setFundCurrencyM
 import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
+import { handleChatStream } from "./chat-handler";
 
 const reglamentoCache = new Map<number, { url: string; ts: number }>();
 const REGLAMENTO_CACHE_TTL = 12 * 60 * 60 * 1000;
@@ -241,6 +242,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: "Error al obtener noticias", message: err.message });
     }
   });
+
+  app.post("/api/chat", handleChatStream);
 
   const httpServer = createServer(app);
   return httpServer;
