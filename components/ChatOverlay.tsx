@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
   Modal,
   Dimensions,
+  Animated,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,6 +47,50 @@ function stripMarkdown(text: string): string {
 let msgCounter = 0;
 function genId() {
   return `msg_${Date.now()}_${++msgCounter}`;
+}
+
+function TypingIndicator({ color }: { color: string }) {
+  const dot1 = useRef(new Animated.Value(0)).current;
+  const dot2 = useRef(new Animated.Value(0)).current;
+  const dot3 = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const animate = (dot: Animated.Value, delay: number) => {
+      return Animated.loop(
+        Animated.sequence([
+          Animated.delay(delay),
+          Animated.timing(dot, { toValue: 1, duration: 300, useNativeDriver: true }),
+          Animated.timing(dot, { toValue: 0, duration: 300, useNativeDriver: true }),
+          Animated.delay(600 - delay),
+        ])
+      );
+    };
+    const a1 = animate(dot1, 0);
+    const a2 = animate(dot2, 200);
+    const a3 = animate(dot3, 400);
+    a1.start();
+    a2.start();
+    a3.start();
+    return () => { a1.stop(); a2.stop(); a3.stop(); };
+  }, []);
+
+  const dotStyle = (anim: Animated.Value) => ({
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: color,
+    marginHorizontal: 2,
+    opacity: anim.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }),
+    transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }],
+  });
+
+  return (
+    <View style={styles.typingRow}>
+      <Animated.View style={dotStyle(dot1)} />
+      <Animated.View style={dotStyle(dot2)} />
+      <Animated.View style={dotStyle(dot3)} />
+    </View>
+  );
 }
 
 export function ChatFAB() {
@@ -97,7 +142,10 @@ function ChatModal({ onClose }: { onClose: () => void }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
   const flatListRef = useRef<FlatList>(null);
+  const displayedParasRef = useRef(0);
+  const streamDoneRef = useRef(false);
 
   const scrollToEnd = useCallback(() => {
     setTimeout(() => {
@@ -109,11 +157,14 @@ function ChatModal({ onClose }: { onClose: () => void }) {
     if (!text.trim() || isLoading) return;
 
     const userMsg: ChatMessage = { id: genId(), role: "user", content: text.trim() };
-    const assistantMsg: ChatMessage = { id: genId(), role: "assistant", content: "", isStreaming: true };
+    const assistantMsgId = genId();
 
-    setMessages(prev => [...prev, userMsg, assistantMsg]);
+    setMessages(prev => [...prev, userMsg]);
     setInput("");
     setIsLoading(true);
+    setIsTyping(true);
+    streamDoneRef.current = false;
+    displayedParasRef.current = 0;
     scrollToEnd();
 
     try {
@@ -139,6 +190,8 @@ function ChatModal({ onClose }: { onClose: () => void }) {
       const decoder = new TextDecoder();
       let buffer = "";
       let fullContent = "";
+      let addedAssistantMsg = false;
+      let lastParaUpdate = 0;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -155,22 +208,48 @@ function ChatModal({ onClose }: { onClose: () => void }) {
             if (event.content) {
               fullContent += event.content;
               const cleaned = stripMarkdown(fullContent);
-              setMessages(prev =>
-                prev.map(m =>
-                  m.id === assistantMsg.id
-                    ? { ...m, content: cleaned }
-                    : m
-                )
-              );
+              const paragraphs = cleaned.split(/\n\n+/).filter(p => p.trim());
+              const now = Date.now();
+              const newParaCount = paragraphs.length;
+
+              if (!addedAssistantMsg) {
+                setIsTyping(false);
+                addedAssistantMsg = true;
+                const firstPara = paragraphs[0] || "";
+                setMessages(prev => [...prev, {
+                  id: assistantMsgId,
+                  role: "assistant",
+                  content: firstPara,
+                  isStreaming: true,
+                }]);
+                displayedParasRef.current = 1;
+                lastParaUpdate = now;
+                scrollToEnd();
+              } else if (newParaCount > displayedParasRef.current && now - lastParaUpdate > 400) {
+                displayedParasRef.current = newParaCount;
+                lastParaUpdate = now;
+                const visibleContent = paragraphs.slice(0, newParaCount).join("\n\n");
+                setMessages(prev =>
+                  prev.map(m =>
+                    m.id === assistantMsgId
+                      ? { ...m, content: visibleContent }
+                      : m
+                  )
+                );
+                scrollToEnd();
+              } else if (newParaCount <= displayedParasRef.current) {
+                const visibleContent = paragraphs.slice(0, displayedParasRef.current).join("\n\n");
+                setMessages(prev =>
+                  prev.map(m =>
+                    m.id === assistantMsgId
+                      ? { ...m, content: visibleContent }
+                      : m
+                  )
+                );
+              }
             }
             if (event.done) {
-              setMessages(prev =>
-                prev.map(m =>
-                  m.id === assistantMsg.id
-                    ? { ...m, isStreaming: false }
-                    : m
-                )
-              );
+              streamDoneRef.current = true;
             }
             if (event.error) {
               throw new Error(event.error);
@@ -181,23 +260,74 @@ function ChatModal({ onClose }: { onClose: () => void }) {
         }
       }
 
-      setMessages(prev =>
-        prev.map(m =>
-          m.id === assistantMsg.id
-            ? { ...m, content: stripMarkdown(fullContent), isStreaming: false }
-            : m
-        )
-      );
+      const finalCleaned = stripMarkdown(fullContent);
+
+      if (!addedAssistantMsg) {
+        setIsTyping(false);
+        setMessages(prev => [...prev, {
+          id: assistantMsgId,
+          role: "assistant",
+          content: finalCleaned,
+          isStreaming: false,
+        }]);
+      } else {
+        const paragraphs = finalCleaned.split(/\n\n+/).filter(p => p.trim());
+        const totalParas = paragraphs.length;
+
+        if (displayedParasRef.current < totalParas) {
+          const revealRemaining = async () => {
+            for (let i = displayedParasRef.current; i < totalParas; i++) {
+              await new Promise(r => setTimeout(r, 350));
+              const visibleContent = paragraphs.slice(0, i + 1).join("\n\n");
+              setMessages(prev =>
+                prev.map(m =>
+                  m.id === assistantMsgId
+                    ? { ...m, content: visibleContent }
+                    : m
+                )
+              );
+              scrollToEnd();
+            }
+            setMessages(prev =>
+              prev.map(m =>
+                m.id === assistantMsgId
+                  ? { ...m, isStreaming: false }
+                  : m
+              )
+            );
+          };
+          await revealRemaining();
+        } else {
+          setMessages(prev =>
+            prev.map(m =>
+              m.id === assistantMsgId
+                ? { ...m, content: finalCleaned, isStreaming: false }
+                : m
+            )
+          );
+        }
+      }
     } catch (error: any) {
-      setMessages(prev =>
-        prev.map(m =>
-          m.id === assistantMsg.id
-            ? { ...m, content: "Lo siento, hubo un error al procesar tu consulta. Intenta de nuevo.", isStreaming: false }
-            : m
-        )
-      );
+      setIsTyping(false);
+      setMessages(prev => {
+        const hasAssistant = prev.some(m => m.id === assistantMsgId);
+        if (hasAssistant) {
+          return prev.map(m =>
+            m.id === assistantMsgId
+              ? { ...m, content: "Lo siento, hubo un error al procesar tu consulta. Intenta de nuevo.", isStreaming: false }
+              : m
+          );
+        }
+        return [...prev, {
+          id: assistantMsgId,
+          role: "assistant",
+          content: "Lo siento, hubo un error al procesar tu consulta. Intenta de nuevo.",
+          isStreaming: false,
+        }];
+      });
     } finally {
       setIsLoading(false);
+      setIsTyping(false);
       scrollToEnd();
     }
   }, [messages, isLoading, scrollToEnd]);
@@ -230,7 +360,6 @@ function ChatModal({ onClose }: { onClose: () => void }) {
             ]}
           >
             {item.content}
-            {item.isStreaming && !item.content && "..."}
           </Text>
           {item.isStreaming && item.content.length > 0 && (
             <View style={styles.streamingDot}>
@@ -241,6 +370,25 @@ function ChatModal({ onClose }: { onClose: () => void }) {
       </View>
     );
   }, [colors, isDark]);
+
+  const renderTypingBubble = useCallback(() => {
+    if (!isTyping) return null;
+    return (
+      <View style={[styles.messageBubbleRow, styles.assistantRow]}>
+        <View style={[styles.avatar, { backgroundColor: colors.tint }]}>
+          <Ionicons name="sparkles" size={14} color="#FFFFFF" />
+        </View>
+        <View
+          style={[
+            styles.messageBubble,
+            { backgroundColor: isDark ? Colors.navyLight : "#F1F5F9", borderBottomLeftRadius: 4, paddingVertical: 14 },
+          ]}
+        >
+          <TypingIndicator color={colors.tint} />
+        </View>
+      </View>
+    );
+  }, [isTyping, colors, isDark]);
 
   const renderEmptyState = useCallback(() => (
     <View style={styles.emptyState}>
@@ -258,6 +406,8 @@ function ChatModal({ onClose }: { onClose: () => void }) {
 
   const topPadding = isWeb ? 67 : 0;
 
+  const listFooter = renderTypingBubble();
+
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: colors.background }]}
@@ -274,7 +424,9 @@ function ChatModal({ onClose }: { onClose: () => void }) {
         </TouchableOpacity>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Clarity</Text>
-          <Text style={styles.headerSubtitle}>Información de Fondos Mutuos</Text>
+          <Text style={styles.headerSubtitle}>
+            {isTyping ? "escribiendo..." : "Información de Fondos Mutuos"}
+          </Text>
         </View>
         {messages.length > 0 && (
           <TouchableOpacity
@@ -287,7 +439,7 @@ function ChatModal({ onClose }: { onClose: () => void }) {
         )}
       </View>
 
-      {messages.length === 0 ? (
+      {messages.length === 0 && !isTyping ? (
         renderEmptyState()
       ) : (
         <FlatList
@@ -295,9 +447,10 @@ function ChatModal({ onClose }: { onClose: () => void }) {
           data={messages}
           keyExtractor={(item) => item.id}
           renderItem={renderMessage}
+          ListFooterComponent={listFooter}
           contentContainerStyle={[styles.messagesList, { paddingBottom: 16 }]}
           showsVerticalScrollIndicator={false}
-          scrollEnabled={!!messages.length}
+          scrollEnabled={!!messages.length || isTyping}
           onContentSizeChange={scrollToEnd}
         />
       )}
@@ -424,6 +577,13 @@ const styles = StyleSheet.create({
   },
   streamingDot: {
     marginTop: 4,
+  },
+  typingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    height: 20,
+    paddingHorizontal: 4,
   },
   inputContainer: {
     paddingHorizontal: 16,
