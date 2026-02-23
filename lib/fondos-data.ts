@@ -93,44 +93,64 @@ export interface CMFResponse {
 
 export function inferBenchmark(categoriaDetalle: string, moneda: string): string {
   const c = categoriaDetalle.toLowerCase();
-  if (c.includes("chile") || c.includes("nac")) {
-    if (c.includes("accionario")) return "S&P IPSA (CL)";
-    if (c.includes("deuda") || c.includes("rf")) return "Indice Bonos BCCh";
+
+  if (c.includes("money market") || c.includes("mercado monetario") || c.includes("< 90") || c.includes("corto plazo")) {
+    return moneda === "USD" ? "LIBOR USD O/N" : "Tasa Interbancaria CLP";
   }
-  if (c.includes("ee.uu") || c.includes("eeuu")) return "S&P 500 (USD)";
-  if (c.includes("europa") && c.includes("emergente")) return "MSCI EM Europe";
-  if (c.includes("europa") && c.includes("desarrollado")) return "STOXX Europe 600";
-  if (c.includes("asia") && c.includes("emergente")) return "MSCI EM Asia";
-  if (c.includes("asia") && c.includes("desarrollado")) return "MSCI AC Asia Pacific";
-  if (c.includes("emergente")) return "MSCI Emerging Markets";
-  if (c.includes("desarrollado") || c.includes("global")) return "MSCI World";
-  if (c.includes("america latina") || c.includes("latam")) return "MSCI EM Latin America";
-  if (c.includes("brasil")) return "Bovespa (IBOV)";
-  if (c.includes("sectorial")) return "MSCI World Sector";
-  if (c.includes("accionario")) return moneda === "USD" ? "MSCI World" : "S&P IPSA (CL)";
-  if (c.includes("balanceado") && c.includes("agresivo")) return "60/40 Global";
-  if (c.includes("balanceado") && c.includes("moderado")) return "40/60 Global";
-  if (c.includes("balanceado") && c.includes("conservador")) return "25/75 Global";
-  if (c.includes("balanceado")) return "50/50 Global";
+
+  if (c.includes("estructurado")) return "Estrategia Estructurada";
+  if (c.includes("inversionistas calificados")) {
+    if (c.includes("deuda")) return "Bloomberg Global Agg";
+    return "Benchmark Mixto";
+  }
+  if (c.includes("sin categoria")) return "Benchmark Mixto";
+
+  if (c.includes("accionario")) {
+    if (c.includes("nac") || c.includes("chile")) return "S&P IPSA (CL)";
+    if (c.includes("eeuu") || c.includes("ee.uu")) return "S&P 500 (USD)";
+    if (c.includes("europa") && c.includes("emergente")) return "MSCI EM Europe";
+    if (c.includes("europa") && c.includes("desarrollado")) return "STOXX Europe 600";
+    if (c.includes("asia") && c.includes("emergente")) return "MSCI EM Asia";
+    if (c.includes("america latina") || c.includes("latam")) return "MSCI EM Latin America";
+    if (c.includes("brasil")) return "Bovespa (IBOV)";
+    if (c.includes("emergente")) return "MSCI Emerging Markets";
+    if (c.includes("desarrollado") || c.includes("global")) return "MSCI World";
+    if (c.includes("sectorial")) return "MSCI World Sector";
+    return moneda === "USD" ? "MSCI World" : "S&P IPSA (CL)";
+  }
+
+  if (c.includes("balanceado")) {
+    if (c.includes("agresivo")) return "60/40 Global";
+    if (c.includes("moderado")) return "40/60 Global";
+    if (c.includes("conservador")) return "25/75 Global";
+    return "50/50 Global";
+  }
+
   if (c.includes("deuda") || c.includes("rf")) {
+    if (c.includes("< 365") && c.includes("uf")) return "Depósitos UF BCCh";
+    if (c.includes("< 365") && c.includes("pesos")) return "Depósitos CLP BCCh";
+    if (c.includes("> 365") && c.includes("uf") && c.includes("> 5")) return "Bonos UF Largo BCCh";
+    if (c.includes("> 365") && c.includes("uf")) return "Bonos UF Medio BCCh";
+    if (c.includes("> 365") && c.includes("pesos")) return "Bonos CLP BCCh";
+    if (c.includes("flex")) return "Indice Bonos BCCh";
+    if (c.includes("int") && c.includes("emergente")) return "JPM EMBI Global";
     if (c.includes("int")) return "Bloomberg Global Agg";
     return "Indice Bonos BCCh";
   }
-  if (c.includes("money market") || c.includes("mercado monetario") || c.includes("< 90") || c.includes("corto plazo")) return "Tasa Interbancaria CLP";
-  if (c.includes("estructurado")) return "Estrategia Estructurada";
+
   return "Benchmark Mixto";
 }
 
 export function inferComposicion(categoriaDetalle: string): ComposicionCartera {
   const c = categoriaDetalle.toLowerCase();
-  if (c.includes("accionario")) return { renta_variable: 90, renta_fija: 5, money_market: 5, otros: 0 };
   if (c.includes("money market") || c.includes("mercado monetario") || c.includes("< 90") || c.includes("corto plazo")) return { renta_variable: 0, renta_fija: 10, money_market: 85, otros: 5 };
+  if (c.includes("estructurado")) return { renta_variable: 30, renta_fija: 30, money_market: 10, otros: 30 };
+  if (c.includes("accionario")) return { renta_variable: 90, renta_fija: 5, money_market: 5, otros: 0 };
   if (c.includes("balanceado") && c.includes("agresivo")) return { renta_variable: 65, renta_fija: 25, money_market: 5, otros: 5 };
   if (c.includes("balanceado") && c.includes("moderado")) return { renta_variable: 45, renta_fija: 40, money_market: 10, otros: 5 };
   if (c.includes("balanceado") && c.includes("conservador")) return { renta_variable: 25, renta_fija: 55, money_market: 15, otros: 5 };
   if (c.includes("balanceado")) return { renta_variable: 50, renta_fija: 35, money_market: 10, otros: 5 };
   if (c.includes("deuda") || c.includes("rf")) return { renta_variable: 0, renta_fija: 85, money_market: 10, otros: 5 };
-  if (c.includes("estructurado")) return { renta_variable: 30, renta_fija: 30, money_market: 10, otros: 30 };
   return { renta_variable: 40, renta_fija: 30, money_market: 15, otros: 15 };
 }
 
