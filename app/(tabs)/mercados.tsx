@@ -269,13 +269,26 @@ export default function MercadosScreen() {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
 
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 0.3, duration: 800, useNativeDriver: false }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 800, useNativeDriver: false }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, []);
+
   const prevPricesRef = useRef<Map<string, number>>(new Map());
   const [flashState, setFlashState] = useState<{ map: Map<string, FlashDirection>; counter: number }>({ map: new Map(), counter: 0 });
 
   const { data: marketData, isLoading: marketLoading, refetch: refetchMarket } = useQuery<MarketData>({
     queryKey: ["/api/market"],
     staleTime: 0,
-    refetchInterval: 3000,
+    refetchInterval: 1000,
   });
 
   const { data: newsData, isLoading: newsLoading, refetch: refetchNews } = useQuery<NewsData>({
@@ -352,7 +365,7 @@ export default function MercadosScreen() {
             </View>
             <View style={styles.headerRight}>
               <View style={styles.liveBadge}>
-                <View style={styles.liveDot} />
+                <Animated.View style={[styles.liveDot, { opacity: pulseAnim }]} />
                 <Text style={styles.liveText}>LIVE</Text>
               </View>
               {lastUpdateTime ? (
