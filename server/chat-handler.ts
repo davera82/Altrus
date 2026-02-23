@@ -28,7 +28,7 @@ function buildCompactFundLine(f: FondoAgrupado): string {
   const pat = f.patrimonio != null ? Math.round(f.patrimonio / 1e6) : "-";
   const edad = f.antiguedadAnos ?? "-";
 
-  return `${f.nombre} | ${f.agf} | ${f.categoriaDetalle || f.categoria} | mon=${f.moneda} | series=${series} | rent:MTD=${n(f.bestRentMtd)}%,3M=${n(f.bestRent3m)}%,6M=${n(f.bestRent6m)}%,YTD=${n(f.bestRentYtd)}%,1A=${n(f.bestRent1a)}%,3A=${n(f.bestRent3a)}%,5A=${n(f.bestRent5a)}% | TAC=${tac}% | SRRI=${srri} | VOL=${vol}% | RAR=${n(f.bestRar)} | pat=$${pat}M | bm=${f.benchmark} | comp=RV${rv}/RF${rf}/MM${mm}/O${ot} | tipo=${f.tipoFondo || "-"} | edad=${edad}a`;
+  return `${f.nombre} | ${f.agf} | ${f.categoriaDetalle || f.categoria} | mon=${f.moneda} | inv=${f.tipoInversion} | series=${series} | rent:MTD=${n(f.bestRentMtd)}%,3M=${n(f.bestRent3m)}%,6M=${n(f.bestRent6m)}%,YTD=${n(f.bestRentYtd)}%,1A=${n(f.bestRent1a)}%,3A=${n(f.bestRent3a)}%,5A=${n(f.bestRent5a)}% | TAC=${tac}% | SRRI=${srri} | VOL=${vol}% | RAR=${n(f.bestRar)} | pat=$${pat}M | bm=${f.benchmark} | comp=RV${rv}/RF${rf}/MM${mm}/O${ot} | tipo=${f.tipoFondo || "-"} | edad=${edad}a`;
 }
 
 async function buildFundSummary(): Promise<string> {
@@ -68,7 +68,7 @@ AGFs: ${agfs.join(",")}
 CATEGORÍAS (nombre:cant,rent1Aprom,TACprom):
 ${catStats}
 
-TODOS LOS FONDOS (cada línea tiene: nombre | agf | categoría | mon=moneda | series=lista | rent:períodos | TAC=% | SRRI=1-7 | VOL=% | RAR | pat=$M | bm=benchmark | comp=RV/RF/MM/O% | tipo=legal | edad=años):
+TODOS LOS FONDOS (cada línea tiene: nombre | agf | categoría | mon=moneda | inv=tipoInversión(Nac/Intl) | series=lista | rent:períodos | TAC=% | SRRI=1-7 | VOL=% | RAR | pat=$M | bm=benchmark | comp=RV/RF/MM/O% | tipo=legal | edad=años):
 ${allFundsList}`;
 
   console.log(`[Chat] Summary: ${summary.length} chars, ${agrupados.length} funds`);
@@ -107,8 +107,8 @@ Conocimientos clave:
 - Edad: antigüedad del fondo en años
 
 Formato de los datos: cada fondo es una línea con campos separados por " | ":
-nombre | agf | categoría | mon=moneda | series=lista | rent:períodos=% | TAC=min-max% | SRRI=min-max(1-7) | VOL=min-max% | RAR | pat=$millones | bm=benchmark | comp=RV/RF/MM/O% | tipo=tipoLegal | edad=años
-IMPORTANTE: Usa TODOS estos campos para responder. Si el usuario pregunta por benchmark, composición, antigüedad, tipo legal, moneda, series, etc., BUSCA en los datos del fondo correspondiente.
+nombre | agf | categoría | mon=monedaDenominación | inv=tipoInversión(Nacional/Internacional/MoneyMarket) | series=lista | rent:períodos=% | TAC=min-max% | SRRI=min-max(1-7) | VOL=min-max% | RAR | pat=$millones | bm=benchmark | comp=RV/RF/MM/O% | tipo=tipoLegal | edad=años
+IMPORTANTE: Usa TODOS estos campos para responder. El campo "mon" es la moneda de denominación del fondo. El campo "inv" indica si invierte en activos nacionales (CLP) o internacionales (USD/EUR/etc). Si preguntan por exposición cambiaria: Nacional=principalmente CLP, Internacional=exposición a monedas extranjeras (USD, EUR, etc).
 
 Reglas importantes:
 - SIEMPRE incluye el disclaimer: "Esta información es solo con fines educativos e informativos. No constituye asesoría financiera. Consulta con un asesor certificado antes de invertir."
