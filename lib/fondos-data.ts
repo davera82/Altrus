@@ -155,33 +155,31 @@ function inferBenchmarkFromName(nombre: string, moneda: string): string {
     return moneda === "USD" ? "SOFR O/N" : "Tasa Interbancaria CLP";
   }
 
-  if (/renta\s*corto\s*plazo|ahorro.*corto|corto\s*plazo/.test(n)) {
+  if (/corto\s*plazo/.test(n)) {
     return moneda === "USD" ? "SOFR O/N" : "Tasa Interbancaria CLP";
   }
 
   if (/estructurado/.test(n)) return "Estrategia Estructurada";
 
-  if (/acciones?\s*(chile|nac)|chile.*mid\s*cap|chile.*small|chile.*large/.test(n)) return "S&P IPSA (CL)";
+  if (/acciones?\s*(chile|nac)|chile.*(mid|small|large)\s*cap|(mid|small)\s*cap.*chile/.test(n)) return "S&P IPSA (CL)";
   if (/acciones?\s*(eeuu|usa|us\b|norteamerica)/.test(n)) return "S&P 500 (USD)";
   if (/brasil|ibov/.test(n)) return "Bovespa (IBOV)";
   if (/europa|europe/.test(n)) return "STOXX Europe 600";
   if (/asia/.test(n)) return "MSCI EM Asia";
   if (/lat(in)?am|america\s*latina/.test(n)) return "MSCI EM Latin America";
   if (/emergen|emerging/.test(n)) return "MSCI Emerging Markets";
-  if (/small\s*cap.*lat/.test(n)) return "MSCI EM Latin America";
-  if (/equity|accion/.test(n)) return moneda === "USD" ? "MSCI World" : "S&P IPSA (CL)";
-  if (/top\s*picks|jugado/.test(n)) return moneda === "USD" ? "MSCI World" : "S&P IPSA (CL)";
   if (/real\s*estate/.test(n)) return "FTSE EPRA/NAREIT Global";
+  if (/equity|accion|top\s*picks|jugado/.test(n)) return moneda === "USD" ? "MSCI World" : "S&P IPSA (CL)";
 
   if (/deuda.*chilen|deuda\s*nac|renta.*mediano|mediano\s*plazo/.test(n)) return "Indice Bonos BCCh";
-  if (/deuda.*global|deuda.*dolar|mid\s*term\s*global/.test(n)) return "Bloomberg Global Agg";
+  if (/deuda.*(global|d[oó]lar)|mid\s*term\s*global/.test(n)) return "Bloomberg Global Agg";
   if (/deuda|renta\b|bonos?|ahorro/.test(n)) {
     return moneda === "USD" ? "Bloomberg Global Agg" : "Indice Bonos BCCh";
   }
 
-  if (/conservador/.test(n)) return "25/75 Global";
-  if (/moderado/.test(n)) return "40/60 Global";
-  if (/agresivo/.test(n)) return "60/40 Global";
+  if (/conservador|conservative/.test(n)) return "25/75 Global";
+  if (/moderado|moderate/.test(n)) return "40/60 Global";
+  if (/agresivo|aggressive/.test(n)) return "60/40 Global";
   if (/patrimonial|cartera|portafolio|wallet/.test(n)) return "50/50 Global";
 
   if (/litio|commodit|oro\b|gold|copper|cobre/.test(n)) return "Índice Sectorial";
