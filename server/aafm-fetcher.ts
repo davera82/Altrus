@@ -2,10 +2,13 @@ import * as https from "https";
 import * as fs from "fs";
 import * as path from "path";
 import type { CMFFondo } from "./cmf-parser";
+import { downloadFile as cmfDownload, parseTacExcel } from "./cmf-parser";
 
 const AAFM_API_BASE = "https://api.dashboardffmm.abaqus.cl/api";
 const CACHE_JSON = path.join("/tmp", "aafm_fondos_parsed.json");
 const STATS_CACHE_JSON = path.join("/tmp", "aafm_stats_cache.json");
+const CMF_TAC_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91847_document_2.xlsx";
+const CMF_TAC_CACHE = path.join("/tmp", "cmf_tac_fallback.xlsx");
 const CACHE_TTL = 6 * 60 * 60 * 1000;
 const BATCH_SIZE = 10;
 const REQUEST_DELAY = 100;
@@ -270,12 +273,26 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
     }
   }
 
+  const statsCoverage = allStats.size / Math.max(activeFunds.length, 1);
+  let cmfTacMap = new Map<string, number>();
+  if (statsCoverage < 0.5) {
+    console.log(`[AAFM] Stats coverage low (${allStats.size}/${activeFunds.length} = ${(statsCoverage * 100).toFixed(1)}%), fetching TAC from CMF as fallback...`);
+    try {
+      await cmfDownload(CMF_TAC_URL, CMF_TAC_CACHE);
+      cmfTacMap = parseTacExcel(CMF_TAC_CACHE);
+      console.log(`[AAFM] CMF TAC fallback: ${cmfTacMap.size} entries loaded`);
+    } catch (tacErr: any) {
+      console.warn("[AAFM] CMF TAC fallback failed:", tacErr.message);
+    }
+  }
+
   const previousStats = loadStatsCache();
   const updatedStats: StatsCache = { ...previousStats };
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
 
   let freshStatsCount = 0;
   let cachedStatsCount = 0;
+  let cmfTacCount = 0;
 
   const fondos: CMFFondo[] = [];
 
@@ -315,6 +332,14 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         rarVal = stats.rar ? parseFloat(stats.rar) : null;
         const pf = stats.performance ? parseFloat(stats.performance) : null;
         perfVal = pf && !isNaN(pf) ? pf : null;
+      }
+
+      if (tacVal === null && cmfTacMap.size > 0) {
+        const cmfTac = cmfTacMap.get(cacheKey);
+        if (cmfTac !== undefined) {
+          tacVal = Math.round(cmfTac * 100) / 100;
+          cmfTacCount++;
+        }
       }
 
       const hasAnyFreshStat = tacVal !== null || volVal !== null || srriVal !== null || rarVal !== null;
@@ -382,7 +407,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
   }
 
   saveStatsCache(updatedStats);
-  console.log(`[AAFM] Stats: ${freshStatsCount} fresh, ${cachedStatsCount} from previous cache`);
+  console.log(`[AAFM] Stats: ${freshStatsCount} fresh, ${cachedStatsCount} from previous cache, ${cmfTacCount} TAC from CMF fallback`);
 
   return fondos;
 }

@@ -46,7 +46,7 @@ const CACHE_TTL = 6 * 60 * 60 * 1000;
 let cachedData: CMFFondo[] | null = null;
 let lastFetchTime = 0;
 
-function downloadFile(url: string, dest: string): Promise<void> {
+export function downloadFile(url: string, dest: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const file = fs.createWriteStream(dest);
     https.get(url, { timeout: 30000 }, (response) => {
@@ -86,7 +86,7 @@ interface TacEntry {
   tac: number;
 }
 
-function parseTacExcel(filePath: string): Map<string, number> {
+export function parseTacExcel(filePath: string): Map<string, number> {
   const wb = XLSX.readFile(filePath);
   const ws = wb.Sheets["datos"] || wb.Sheets[wb.SheetNames[0]];
   if (!ws) return new Map();
