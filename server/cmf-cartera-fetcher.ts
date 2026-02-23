@@ -240,8 +240,27 @@ const COUNTRY_TO_CURRENCY_FALLBACK: Record<string, string> = {
   DE: "EU", FR: "EU", NL: "EU", ES: "EU", IT: "EU", AT: "EU", BE: "EU", FI: "EU", PT: "EU", GR: "EU",
 };
 
+const EXCHANGE_SUFFIX_CURRENCY: Record<string, string> = {
+  " DE": "EU", " GR": "EU", " FP": "EU", " NA": "EU", " IM": "EU", " SM": "EU",
+  " AV": "EU", " BB": "EU", " FH": "EU", " PL": "EU",
+  " LN": "GB", " LS": "GB",
+  " US": "US", " UN": "US", " UQ": "US", " UA": "US", " UW": "US",
+  " JT": "JP", " JP": "JP",
+  " HK": "HK",
+  " AU": "AU", " AT": "AU",
+  " CN": "CA",
+  " SS": "CN", " SZ": "CN",
+  " KS": "KR", " KQ": "KR",
+  " SP": "SG",
+  " SJ": "ZA",
+  " BS": "BR",
+  " MF": "MX",
+  " SW": "CH",
+  " NO": "NO", " SS": "SE", " DC": "DK",
+};
+
 function extractCurrencyFromName(name: string): string | null {
-  const upper = name.toUpperCase();
+  const upper = name.toUpperCase().trim();
   if (/\bUSD\b|\bU\.?S\.?\s*D|\-USD|CUSD|IUSD|\$\s/.test(upper)) return "US";
   if (/\bEUR\b|\bEURO\b|\-EUR|CEUR|IEUR/.test(upper)) return "EU";
   if (/\bGBP\b|\bSTERLING\b|\-GBP/.test(upper)) return "GB";
@@ -250,6 +269,9 @@ function extractCurrencyFromName(name: string): string | null {
   if (/\bBRL\b|\-BRL/.test(upper)) return "BR";
   if (/\bAUD\b|\-AUD/.test(upper)) return "AU";
   if (/\bCAD\b|\-CAD/.test(upper)) return "CA";
+  for (const [suffix, curr] of Object.entries(EXCHANGE_SUFFIX_CURRENCY)) {
+    if (upper.endsWith(suffix)) return curr;
+  }
   return null;
 }
 
@@ -260,6 +282,13 @@ function resolveCurrency(cells: string[], isIntl: boolean, denomination: string,
   const nemo = cells[0] || "";
 
   if (!isIntl) {
+    const fromNameNac = extractCurrencyFromName(name) || extractCurrencyFromName(nemo);
+    if (fromNameNac && fromNameNac !== "CL") return fromNameNac;
+
+    if (col17 && COUNTRY_TO_CURRENCY_FALLBACK[col17]) {
+      return COUNTRY_TO_CURRENCY_FALLBACK[col17];
+    }
+
     if (col2 === "CL" || !col17 || col17 === "CL") {
       return denomination === "UF" ? "UF" : "CLP";
     }
@@ -273,13 +302,17 @@ function resolveCurrency(cells: string[], isIntl: boolean, denomination: string,
   const fromName = extractCurrencyFromName(name) || extractCurrencyFromName(nemo);
   if (fromName) return fromName;
 
+  if (COUNTRY_TO_CURRENCY_FALLBACK[col17]) {
+    return COUNTRY_TO_CURRENCY_FALLBACK[col17];
+  }
+
+  if (col17 && col17.length === 2) {
+    return col17;
+  }
+
   if (parentFundCurrency) {
     const currMap: Record<string, string> = { USD: "US", EUR: "EU", GBP: "GB", JPY: "JP", CHF: "CH", CLP: "CL" };
     if (currMap[parentFundCurrency]) return currMap[parentFundCurrency];
-  }
-
-  if (COUNTRY_TO_CURRENCY_FALLBACK[col17]) {
-    return COUNTRY_TO_CURRENCY_FALLBACK[col17];
   }
 
   return col17 || col2 || "US";
@@ -539,7 +572,20 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
       riesgoBreakdown = mapToSlices(allRiesgo, RISK_LABELS);
     } catch {}
 
-    const topHoldings = allHoldings
+    const deduped = new Map<string, TopHolding>();
+    for (const h of allHoldings) {
+      const key = h.nombre.toUpperCase().replace(/\s+/g, " ").trim();
+      const existing = deduped.get(key);
+      if (existing) {
+        existing.pct += h.pct;
+        if (h.moneda && h.moneda !== "CLP" && h.moneda !== "CLP (Peso Chileno)") {
+          existing.moneda = h.moneda;
+        }
+      } else {
+        deduped.set(key, { ...h });
+      }
+    }
+    const topHoldings = Array.from(deduped.values())
       .sort((a, b) => b.pct - a.pct)
       .slice(0, 10)
       .map(h => ({ ...h, pct: Math.round(h.pct * 100) / 100 }));
