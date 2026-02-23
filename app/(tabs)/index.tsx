@@ -362,7 +362,7 @@ export default function DashboardScreen() {
   const { fondosAgrupados, agfs, monedas, fechaReporte, fechaStats, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
 
   const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
-  const monedaChips = useMemo(() => ["Todas", ...monedas], [monedas]);
+  const monedaChips = useMemo(() => ["Todas", ...monedas.filter((m) => m === "CLP" || m === "USD")], [monedas]);
 
   const topPerformers = useMemo(() => {
     let base = fondosAgrupados;
