@@ -225,7 +225,7 @@ function ChatModal({ onClose }: { onClose: () => void }) {
                 displayedParasRef.current = 1;
                 lastParaUpdate = now;
                 scrollToEnd();
-              } else if (newParaCount > displayedParasRef.current && now - lastParaUpdate > 400) {
+              } else if (newParaCount > displayedParasRef.current && now - lastParaUpdate > 1500) {
                 displayedParasRef.current = newParaCount;
                 lastParaUpdate = now;
                 const visibleContent = paragraphs.slice(0, newParaCount).join("\n\n");
@@ -277,7 +277,7 @@ function ChatModal({ onClose }: { onClose: () => void }) {
         if (displayedParasRef.current < totalParas) {
           const revealRemaining = async () => {
             for (let i = displayedParasRef.current; i < totalParas; i++) {
-              await new Promise(r => setTimeout(r, 350));
+              await new Promise(r => setTimeout(r, 1500));
               const visibleContent = paragraphs.slice(0, i + 1).join("\n\n");
               setMessages(prev =>
                 prev.map(m =>

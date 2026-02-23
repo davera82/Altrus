@@ -3,11 +3,11 @@ import { createServer, type Server } from "node:http";
 import * as https from "https";
 import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./cmf-parser";
-import { fetchCarteraForFund, getCachedCartera, setFundNameMap, setFundCurrencyMap } from "./cmf-cartera-fetcher";
+import { fetchCarteraForFund, getCachedCartera, fetchCarteraBatch, setFundNameMap, setFundCurrencyMap } from "./cmf-cartera-fetcher";
 import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
-import { handleChatStream } from "./chat-handler";
+import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
 
 const reglamentoCache = new Map<number, { url: string; ts: number }>();
 const REGLAMENTO_CACHE_TTL = 12 * 60 * 60 * 1000;
@@ -91,6 +91,27 @@ function updateFundMaps(data: any[]): void {
   setFundNameMap(nameMap);
   setFundCurrencyMap(currMap);
   fundMapsInitialized = true;
+}
+
+export async function prefetchAllCarteras(): Promise<void> {
+  try {
+    console.log("[Cartera-Prefetch] Starting background cartera fetch for all funds...");
+    const data = await getAAFMData().catch(async () => {
+      console.warn("[Cartera-Prefetch] AAFM failed, using CMF");
+      return await getCMFData();
+    });
+    const allFoRuns = [...new Set(data.map(f => f.foRun).filter(Boolean))];
+    console.log(`[Cartera-Prefetch] ${allFoRuns.length} unique foRuns to fetch`);
+
+    await ensureFundMapsLoaded();
+
+    const results = await fetchCarteraBatch(allFoRuns, 150);
+    console.log(`[Cartera-Prefetch] Done! ${results.size}/${allFoRuns.length} funds have cartera data`);
+
+    invalidateSummaryCache();
+  } catch (err: any) {
+    console.error("[Cartera-Prefetch] Error:", err.message);
+  }
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {

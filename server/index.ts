@@ -1,6 +1,6 @@
 import express from "express";
 import type { Request, Response, NextFunction } from "express";
-import { registerRoutes } from "./routes";
+import { registerRoutes, prefetchAllCarteras } from "./routes";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -245,6 +245,11 @@ function setupErrorHandler(app: express.Application) {
     },
     () => {
       log(`express server serving on port ${port}`);
+      setTimeout(() => {
+        prefetchAllCarteras().catch(err => {
+          console.error("[Startup] Background cartera prefetch error:", err.message);
+        });
+      }, 5000);
     },
   );
 })();

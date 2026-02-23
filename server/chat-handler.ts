@@ -13,6 +13,11 @@ const openai = new OpenAI({
 let cachedSummary: { text: string; ts: number; hash: string } | null = null;
 const SUMMARY_TTL = 6 * 60 * 60 * 1000;
 
+export function invalidateSummaryCache(): void {
+  cachedSummary = null;
+  console.log("[Chat] Summary cache invalidated");
+}
+
 function n(v: number | null | undefined, d = 2): string {
   return v != null ? v.toFixed(d) : "-";
 }
