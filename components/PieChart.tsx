@@ -14,6 +14,7 @@ interface PieChartProps {
   title?: string;
   isDark: boolean;
   colors?: string[];
+  compact?: boolean;
 }
 
 const CHART_COLORS = [
@@ -42,7 +43,8 @@ function arcPath(cx: number, cy: number, r: number, startAngle: number, endAngle
   return `M ${cx} ${cy} L ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
 }
 
-export default function PieChart({ data, size = 140, title, isDark, colors: customColors }: PieChartProps) {
+export default function PieChart({ data, size: sizeProp, title, isDark, colors: customColors, compact }: PieChartProps) {
+  const size = compact ? 80 : (sizeProp ?? 140);
   const palette = customColors || CHART_COLORS;
   const filteredData = data.filter(d => d.pct > 0);
 
@@ -66,6 +68,35 @@ export default function PieChart({ data, size = 140, title, isDark, colors: cust
 
   const textColor = isDark ? "#E2E8F0" : "#1E293B";
   const secondaryColor = isDark ? "#94A3B8" : "#64748B";
+
+  if (compact) {
+    return (
+      <View style={styles.compactContainer}>
+        <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          <G>
+            {slices.map((s, i) => (
+              <Path key={i} d={s.path} fill={s.color} strokeWidth={0.5} stroke={isDark ? "#0F172A" : "#FFFFFF"} />
+            ))}
+          </G>
+        </Svg>
+        <View style={styles.compactLegend}>
+          {slices.slice(0, 4).map((s, i) => (
+            <View key={i} style={styles.compactLegendItem}>
+              <View style={[styles.compactDot, { backgroundColor: s.color }]} />
+              <Text style={[styles.compactLabel, { color: secondaryColor, fontFamily: "Inter_400Regular" }]} numberOfLines={1}>
+                {s.label.length > 12 ? s.label.slice(0, 12) + ".." : s.label} {s.pct}%
+              </Text>
+            </View>
+          ))}
+          {slices.length > 4 && (
+            <Text style={[styles.compactLabel, { color: secondaryColor, fontFamily: "Inter_400Regular" }]}>
+              +{slices.length - 4} mas
+            </Text>
+          )}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -133,5 +164,26 @@ const styles = StyleSheet.create({
     fontSize: 11,
     minWidth: 36,
     textAlign: "right",
+  },
+  compactContainer: {
+    alignItems: "center",
+    marginTop: 6,
+    gap: 6,
+  },
+  compactLegend: {
+    gap: 2,
+  },
+  compactLegendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  compactDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  compactLabel: {
+    fontSize: 9,
   },
 });

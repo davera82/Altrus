@@ -11,8 +11,10 @@ import {
   FlatList,
   TextInput,
   TouchableOpacity,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQuery } from "@tanstack/react-query";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
@@ -20,6 +22,8 @@ import Colors from "@/constants/colors";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getSharpeColor, formatAntiguedad, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
+import { getApiUrl } from "@/lib/query-client";
+import PieChart from "@/components/PieChart";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
 
@@ -188,6 +192,41 @@ export default function ComparadorScreen() {
   };
 
   const hasActiveFilters = filterAgf !== "Todos" || filterCategoria !== "Todas" || filterMoneda !== "Todas";
+
+  const fetchCartera = async (foRun: number) => {
+    const baseUrl = getApiUrl();
+    const url = new URL(`/api/cartera/${foRun}`, baseUrl);
+    const res = await fetch(url.toString());
+    if (!res.ok) return null;
+    return res.json();
+  };
+
+  const cartera0 = useQuery({
+    queryKey: ["/api/cartera", selected[0]?.foRun],
+    queryFn: () => fetchCartera(selected[0]?.foRun),
+    enabled: !!selected[0],
+    staleTime: 1000 * 60 * 60,
+    refetchOnWindowFocus: false,
+  });
+
+  const cartera1 = useQuery({
+    queryKey: ["/api/cartera", selected[1]?.foRun],
+    queryFn: () => fetchCartera(selected[1]?.foRun),
+    enabled: !!selected[1],
+    staleTime: 1000 * 60 * 60,
+    refetchOnWindowFocus: false,
+  });
+
+  const cartera2 = useQuery({
+    queryKey: ["/api/cartera", selected[2]?.foRun],
+    queryFn: () => fetchCartera(selected[2]?.foRun),
+    enabled: !!selected[2],
+    staleTime: 1000 * 60 * 60,
+    refetchOnWindowFocus: false,
+  });
+
+  const carteraResults = [cartera0.data ?? null, cartera1.data ?? null, cartera2.data ?? null].slice(0, selected.length);
+  const carteraLoading = [cartera0, cartera1, cartera2].slice(0, selected.length).some(q => q.isLoading);
 
   const rentFormatter = (v: string | number | null) => {
     if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
@@ -392,6 +431,166 @@ export default function ComparadorScreen() {
             <CompareRow label="Mejor 1A" values={selected.map((f) => f.bestRent1a)} isDark={isDark} isHighlight formatter={rentFormatter} />
             <CompareRow label="Mejor 3A" values={selected.map((f) => f.bestRent3a)} isDark={isDark} formatter={rentFormatter} />
             <CompareRow label="Mejor 5A" values={selected.map((f) => f.bestRent5a)} isDark={isDark} formatter={rentFormatter} />
+          </View>
+        )}
+
+        {selected.length >= 2 && (
+          <View style={[styles.carteraCompareContainer, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+            <View style={styles.carteraSectionHeader}>
+              <Ionicons name="pie-chart" size={16} color={Colors.emerald} />
+              <Text style={[styles.carteraSectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+                Composicion de Cartera
+              </Text>
+            </View>
+
+            {carteraLoading ? (
+              <View style={styles.carteraLoadingRow}>
+                <ActivityIndicator size="small" color={Colors.emerald} />
+                <Text style={[styles.carteraLoadingText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                  Consultando CMF...
+                </Text>
+              </View>
+            ) : carteraResults.some(c => c !== null) ? (
+              <>
+                <CompareRow
+                  label="Renta Variable"
+                  values={carteraResults.map(c => c ? `${c.pctRentaVariable}%` : "N/D")}
+                  isDark={isDark}
+                  formatter={(v) => ({
+                    text: String(v ?? "N/D"),
+                    color: v && v !== "N/D" ? (isDark ? "#60A5FA" : "#3B82F6") : colors.textTertiary,
+                  })}
+                />
+                <CompareRow
+                  label="Renta Fija"
+                  values={carteraResults.map(c => c ? `${c.pctRentaFija}%` : "N/D")}
+                  isDark={isDark}
+                  formatter={(v) => ({
+                    text: String(v ?? "N/D"),
+                    color: v && v !== "N/D" ? (isDark ? "#34D399" : "#059669") : colors.textTertiary,
+                  })}
+                />
+                <CompareRow
+                  label="Otros"
+                  values={carteraResults.map(c => c ? `${c.pctOtros}%` : "N/D")}
+                  isDark={isDark}
+                  formatter={(v) => ({
+                    text: String(v ?? "N/D"),
+                    color: v && v !== "N/D" ? (isDark ? "#94A3B8" : "#64748B") : colors.textTertiary,
+                  })}
+                />
+
+                {carteraResults.some(c => c?.tipoInstrumentoBreakdown?.length > 0) && (
+                  <View style={[styles.carteraBreakdownSection, { borderTopColor: colors.separator }]}>
+                    <Text style={[styles.carteraBreakdownTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+                      Tipo de Instrumento
+                    </Text>
+                    <View style={styles.carteraBreakdownRow}>
+                      {selected.map((f, idx) => (
+                        <View key={f.foRun} style={styles.carteraBreakdownCol}>
+                          <Text style={[styles.carteraFundLabel, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>
+                            {f.nombre.length > 10 ? f.nombre.slice(0, 10) + "..." : f.nombre}
+                          </Text>
+                          {carteraResults[idx]?.tipoInstrumentoBreakdown?.length > 0 ? (
+                            <PieChart data={carteraResults[idx].tipoInstrumentoBreakdown} title="" isDark={isDark} compact />
+                          ) : (
+                            <Text style={[styles.carteraNA, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>N/D</Text>
+                          )}
+                        </View>
+                      ))}
+                      {selected.length < 3 && Array.from({ length: 3 - selected.length }).map((_, i) => (
+                        <View key={`empty-inst-${i}`} style={styles.carteraBreakdownCol} />
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                {carteraResults.some(c => c?.monedaBreakdown?.length > 0) && (
+                  <View style={[styles.carteraBreakdownSection, { borderTopColor: colors.separator }]}>
+                    <Text style={[styles.carteraBreakdownTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+                      Moneda
+                    </Text>
+                    <View style={styles.carteraBreakdownRow}>
+                      {selected.map((f, idx) => (
+                        <View key={f.foRun} style={styles.carteraBreakdownCol}>
+                          <Text style={[styles.carteraFundLabel, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>
+                            {f.nombre.length > 10 ? f.nombre.slice(0, 10) + "..." : f.nombre}
+                          </Text>
+                          {carteraResults[idx]?.monedaBreakdown?.length > 0 ? (
+                            <PieChart data={carteraResults[idx].monedaBreakdown} title="" isDark={isDark} colors={["#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6"]} compact />
+                          ) : (
+                            <Text style={[styles.carteraNA, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>N/D</Text>
+                          )}
+                        </View>
+                      ))}
+                      {selected.length < 3 && Array.from({ length: 3 - selected.length }).map((_, i) => (
+                        <View key={`empty-mon-${i}`} style={styles.carteraBreakdownCol} />
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                {carteraResults.some(c => c?.riesgoBreakdown?.length > 0) && (
+                  <View style={[styles.carteraBreakdownSection, { borderTopColor: colors.separator }]}>
+                    <Text style={[styles.carteraBreakdownTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+                      Clasificacion de Riesgo
+                    </Text>
+                    <View style={styles.carteraBreakdownRow}>
+                      {selected.map((f, idx) => (
+                        <View key={f.foRun} style={styles.carteraBreakdownCol}>
+                          <Text style={[styles.carteraFundLabel, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>
+                            {f.nombre.length > 10 ? f.nombre.slice(0, 10) + "..." : f.nombre}
+                          </Text>
+                          {carteraResults[idx]?.riesgoBreakdown?.length > 0 ? (
+                            <PieChart data={carteraResults[idx].riesgoBreakdown} title="" isDark={isDark} colors={["#10B981", "#22D3EE", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#94A3B8"]} compact />
+                          ) : (
+                            <Text style={[styles.carteraNA, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>N/D</Text>
+                          )}
+                        </View>
+                      ))}
+                      {selected.length < 3 && Array.from({ length: 3 - selected.length }).map((_, i) => (
+                        <View key={`empty-risk-${i}`} style={styles.carteraBreakdownCol} />
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                {carteraResults.some(c => c?.plazoPromedioDias != null) && (
+                  <View style={[styles.carteraBreakdownSection, { borderTopColor: colors.separator }]}>
+                    <View style={styles.plazoHeader}>
+                      <Ionicons name="calendar-outline" size={14} color={Colors.emerald} />
+                      <Text style={[styles.carteraBreakdownTitle, { color: colors.text, fontFamily: "Inter_600SemiBold", marginBottom: 0 }]}>
+                        Plazo Promedio Ponderado
+                      </Text>
+                    </View>
+                    <Text style={[styles.plazoExplainer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                      Vencimiento promedio de los instrumentos de deuda
+                    </Text>
+                    <CompareRow
+                      label="Dias"
+                      values={carteraResults.map(c => c?.plazoPromedioDias != null ? c.plazoPromedioDias : null)}
+                      isDark={isDark}
+                      formatter={(v) => {
+                        if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+                        const days = Number(v);
+                        const text = days >= 365 ? `${days}d (${(days / 365).toFixed(1)}a)` : `${days}d`;
+                        return { text, color: Colors.emerald };
+                      }}
+                    />
+                  </View>
+                )}
+
+                <Text style={[styles.carteraSource, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                  Fuente: CMF Chile
+                </Text>
+              </>
+            ) : (
+              <View style={styles.carteraLoadingRow}>
+                <Text style={[styles.carteraLoadingText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                  Sin datos de cartera disponibles
+                </Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -660,4 +859,71 @@ const styles = StyleSheet.create({
   modalItemName: { fontSize: 14 },
   modalItemAgf: { fontSize: 12, marginTop: 2 },
   modalItemRent: { fontSize: 15, marginLeft: 8 },
+  carteraCompareContainer: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  carteraSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  carteraSectionTitle: {
+    fontSize: 15,
+  },
+  carteraLoadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 20,
+  },
+  carteraLoadingText: {
+    fontSize: 12,
+  },
+  carteraBreakdownSection: {
+    borderTopWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  carteraBreakdownTitle: {
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  carteraBreakdownRow: {
+    flexDirection: "row",
+    gap: 4,
+  },
+  carteraBreakdownCol: {
+    flex: 1,
+    alignItems: "center",
+  },
+  carteraFundLabel: {
+    fontSize: 10,
+    marginBottom: 4,
+  },
+  carteraNA: {
+    fontSize: 11,
+    paddingVertical: 20,
+  },
+  plazoHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 4,
+  },
+  plazoExplainer: {
+    fontSize: 10,
+    marginBottom: 8,
+  },
+  carteraSource: {
+    fontSize: 10,
+    textAlign: "center",
+    paddingVertical: 10,
+  },
 });
