@@ -318,6 +318,7 @@ function ChatModal({ onClose }: { onClose: () => void }) {
             blurOnSubmit={false}
           />
           <TouchableOpacity
+            testID="chat-send-btn"
             style={[styles.sendButton, { backgroundColor: input.trim() && !isLoading ? colors.tint : isDark ? "#243452" : "#E2E8F0" }]}
             onPress={() => sendMessage(input)}
             disabled={!input.trim() || isLoading}
