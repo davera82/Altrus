@@ -133,7 +133,7 @@ export default function ComparadorScreen() {
   const [filterMoneda, setFilterMoneda] = useState("Todas");
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
-  const { fondosAgrupados, agfs, monedas, compareList, addToCompare, removeFromCompare } = useFondos();
+  const { fondosAgrupados, agfs, monedas, compareList, addToCompare, removeFromCompare, fechaReporte, fechaStats } = useFondos();
 
   const selected = compareList;
 
@@ -628,6 +628,25 @@ export default function ComparadorScreen() {
           </View>
         )}
 
+        {selected.length >= 2 && (
+          <View style={[styles.disclaimerDates, { backgroundColor: isDark ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.02)", borderColor: colors.separator }]}>
+            <Ionicons name="calendar-outline" size={13} color={colors.textTertiary} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.disclaimerDateText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                {`Rentabilidad y metricas de riesgo al ${fechaReporte || "N/D"}.${fechaStats ? ` Indicadores de riesgo al ${fechaStats}.` : ""}`}
+              </Text>
+              {carteraResults.some(c => c !== null) && (
+                <Text style={[styles.disclaimerDateText, { color: colors.textTertiary, fontFamily: "Inter_400Regular", marginTop: 2 }]}>
+                  {`Composicion de cartera al ${carteraResults.find(c => c !== null)?.periodo || "N/D"} (CMF Chile).`}
+                </Text>
+              )}
+              <Text style={[styles.disclaimerDateText, { color: colors.textTertiary, fontFamily: "Inter_400Regular", marginTop: 2 }]}>
+                Fuente: AAFM (rentabilidad/riesgo), CMF Chile (cartera). Rentabilidad pasada no garantiza resultados futuros.
+              </Text>
+            </View>
+          </View>
+        )}
+
         {selected.length < 2 && (
           <View style={styles.instructionArea}>
             <Ionicons name="git-compare" size={48} color={colors.textTertiary} />
@@ -957,15 +976,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginBottom: 6,
   },
-  plazoHeader: {
+  disclaimerDates: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
     flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 4,
+    gap: 8,
+    alignItems: "flex-start",
   },
-  plazoExplainer: {
+  disclaimerDateText: {
     fontSize: 10,
-    marginBottom: 8,
+    lineHeight: 14,
   },
   carteraSource: {
     fontSize: 10,
