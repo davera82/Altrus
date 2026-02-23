@@ -468,6 +468,7 @@ export default function FondoDetailScreen() {
           <InfoRow label="Tipo" value={selectedSerie.categoria} isDark={isDark} />
           <InfoRow label="Tipo Inversión" value={fondo.tipoInversion} isDark={isDark} />
           <InfoRow label="Moneda" value={fondo.moneda} isDark={isDark} />
+          <InfoRow label="Patrimonio" value={formatPatrimonio(selectedSerie.patrimonio, fondo.moneda)} isDark={isDark} />
           {fondo.tipoFondo && (
             <InfoRow label="Tipo Legal" value={fondo.tipoFondo} isDark={isDark} />
           )}
