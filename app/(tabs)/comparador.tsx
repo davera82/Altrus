@@ -342,9 +342,9 @@ export default function ComparadorScreen() {
                 <View key={f.foRun} style={styles.compareValue}>
                   <Text
                     style={[styles.tableHeaderText, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
-                    {f.nombre.length > 12 ? f.nombre.slice(0, 12) + "..." : f.nombre}
+                    {f.nombre}
                   </Text>
                 </View>
               ))}
@@ -794,7 +794,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "rgba(0,0,0,0.1)",
   },
-  tableHeaderText: { fontSize: 11, textAlign: "center" as const },
+  tableHeaderText: { fontSize: 11, textAlign: "center" as const, lineHeight: 15 },
   compareRow: { flexDirection: "row", paddingVertical: 12, paddingHorizontal: 12, borderBottomWidth: 1 },
   compareLabel: { width: 80, justifyContent: "center" },
   compareLabelText: { fontSize: 12 },
