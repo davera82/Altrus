@@ -91,19 +91,26 @@ export interface CMFResponse {
   fechaStats?: string;
 }
 
-export function inferBenchmark(categoriaDetalle: string, moneda: string): string {
+export function inferBenchmark(categoriaDetalle: string, moneda: string, nombreFondo?: string): string {
   const c = categoriaDetalle.toLowerCase();
 
   if (c.includes("money market") || c.includes("mercado monetario") || c.includes("< 90") || c.includes("corto plazo")) {
-    return moneda === "USD" ? "LIBOR USD O/N" : "Tasa Interbancaria CLP";
+    return moneda === "USD" ? "SOFR O/N" : "Tasa Interbancaria CLP";
   }
 
   if (c.includes("estructurado")) return "Estrategia Estructurada";
+
   if (c.includes("inversionistas calificados")) {
-    if (c.includes("deuda")) return "Bloomberg Global Agg";
+    if (c.includes("deuda")) {
+      if (moneda === "USD") return "Bloomberg Global Agg";
+      return "Indice Bonos BCCh";
+    }
     return "Benchmark Mixto";
   }
-  if (c.includes("sin categoria")) return "Benchmark Mixto";
+
+  if (c.includes("sin categoria") && nombreFondo) {
+    return inferBenchmarkFromName(nombreFondo, moneda);
+  }
 
   if (c.includes("accionario")) {
     if (c.includes("nac") || c.includes("chile")) return "S&P IPSA (CL)";
@@ -137,6 +144,47 @@ export function inferBenchmark(categoriaDetalle: string, moneda: string): string
     if (c.includes("int")) return "Bloomberg Global Agg";
     return "Indice Bonos BCCh";
   }
+
+  return "Benchmark Mixto";
+}
+
+function inferBenchmarkFromName(nombre: string, moneda: string): string {
+  const n = nombre.toLowerCase();
+
+  if (/liquidez|money\s*market|disponible/.test(n)) {
+    return moneda === "USD" ? "SOFR O/N" : "Tasa Interbancaria CLP";
+  }
+
+  if (/renta\s*corto\s*plazo|ahorro.*corto|corto\s*plazo/.test(n)) {
+    return moneda === "USD" ? "SOFR O/N" : "Tasa Interbancaria CLP";
+  }
+
+  if (/estructurado/.test(n)) return "Estrategia Estructurada";
+
+  if (/acciones?\s*(chile|nac)|chile.*mid\s*cap|chile.*small|chile.*large/.test(n)) return "S&P IPSA (CL)";
+  if (/acciones?\s*(eeuu|usa|us\b|norteamerica)/.test(n)) return "S&P 500 (USD)";
+  if (/brasil|ibov/.test(n)) return "Bovespa (IBOV)";
+  if (/europa|europe/.test(n)) return "STOXX Europe 600";
+  if (/asia/.test(n)) return "MSCI EM Asia";
+  if (/lat(in)?am|america\s*latina/.test(n)) return "MSCI EM Latin America";
+  if (/emergen|emerging/.test(n)) return "MSCI Emerging Markets";
+  if (/small\s*cap.*lat/.test(n)) return "MSCI EM Latin America";
+  if (/equity|accion/.test(n)) return moneda === "USD" ? "MSCI World" : "S&P IPSA (CL)";
+  if (/top\s*picks|jugado/.test(n)) return moneda === "USD" ? "MSCI World" : "S&P IPSA (CL)";
+  if (/real\s*estate/.test(n)) return "FTSE EPRA/NAREIT Global";
+
+  if (/deuda.*chilen|deuda\s*nac|renta.*mediano|mediano\s*plazo/.test(n)) return "Indice Bonos BCCh";
+  if (/deuda.*global|deuda.*dolar|mid\s*term\s*global/.test(n)) return "Bloomberg Global Agg";
+  if (/deuda|renta\b|bonos?|ahorro/.test(n)) {
+    return moneda === "USD" ? "Bloomberg Global Agg" : "Indice Bonos BCCh";
+  }
+
+  if (/conservador/.test(n)) return "25/75 Global";
+  if (/moderado/.test(n)) return "40/60 Global";
+  if (/agresivo/.test(n)) return "60/40 Global";
+  if (/patrimonial|cartera|portafolio|wallet/.test(n)) return "50/50 Global";
+
+  if (/litio|commodit|oro\b|gold|copper|cobre/.test(n)) return "Índice Sectorial";
 
   return "Benchmark Mixto";
 }
@@ -241,7 +289,7 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       bestSrri: srris.length > 0 ? Math.max(...srris) : null,
       patrimonio: first.patrimonio,
       bestPerformanceRating: perfRatings.length > 0 ? Math.max(...perfRatings) : null,
-      benchmark: inferBenchmark(first.categoriaDetalle, first.moneda),
+      benchmark: inferBenchmark(first.categoriaDetalle, first.moneda, first.nombre),
       composicion: inferComposicion(first.categoriaDetalle),
       consistencia: calcConsistencia(series),
     });
