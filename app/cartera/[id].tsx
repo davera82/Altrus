@@ -21,60 +21,59 @@ import Colors from "@/constants/colors";
 import { apiRequest } from "@/lib/query-client";
 import { useFondos } from "@/lib/fondos-context";
 import PieChart from "@/components/PieChart";
-import { formatRent } from "@/lib/fondos-data";
 import { generatePortfolioReportHTML } from "@/lib/portfolio-report";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
-interface EnrichedHolding {
-  id: string;
-  portfolioId: string;
-  foRun: number;
-  serie: string;
-  purchaseDate: string;
-  amountInvested: string;
-  notes: string | null;
-  nombre: string;
-  agf: string;
-  categoria: string;
-  moneda: string;
-  rentMtd: number | null;
-  rent3m: number | null;
-  rent6m: number | null;
-  rentYtd: number | null;
-  rentNominal1a: number | null;
-  rentNominal3a: number | null;
-  rentNominal5a: number | null;
-  tac: number | null;
-  srri: number | null;
-  volatilidad: number | null;
-  indRarPond: number | null;
-}
-
 interface PortfolioDetail {
   portfolio: { id: string; name: string; description: string | null; createdAt: string };
-  holdings: EnrichedHolding[];
+  holdings: any[];
   metrics: {
     totalInvested: number;
+    totalInvestedCLP: number;
     holdingsCount: number;
-    consolidatedReturn1a: number | null;
+    sinceInceptionReturn: number | null;
+    portfolioAgeDays: number;
+    oldestPurchaseDate: string | null;
     consolidatedVol: number | null;
+    consolidatedRar: number | null;
+    weightedTac: number | null;
     tacRange: { min: number; max: number } | null;
     srriRange: { min: number; max: number } | null;
     allocation: { rentaVariable: number; rentaFija: number; otros: number };
     currencyDistribution: { currency: string; amount: number; pct: number }[];
+    categoryDistribution: { label: string; value: number; pct: number }[];
+    agfDistribution: { label: string; value: number; pct: number }[];
+    instrumentDistribution: { label: string; value: number; pct: number }[];
+    riskDistribution: { label: string; value: number; pct: number }[];
+    consolidatedTopHoldings: { nombre: string; pct: number }[];
     weightedReturns: Record<string, number | null>;
+    weightedReturnsCLP: Record<string, number | null> | null;
+    applicableReturnPeriods: { key: string; label: string }[];
+    dolarObservado: number | null;
+    hasMixedCurrencies: boolean;
   };
 }
 
 function fmtCurrency(val: number): string {
-  return val.toLocaleString("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
+  if (val >= 1_000_000_000) return `$${(val / 1_000_000_000).toFixed(1)}B`;
+  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
+  if (val >= 1_000) return `$${(val / 1_000).toFixed(0)}K`;
+  return `$${val.toFixed(0)}`;
 }
 
 function fmtPct(val: number | null): string {
   if (val == null) return "—";
   const sign = val > 0 ? "+" : "";
   return `${sign}${val.toFixed(2)}%`;
+}
+
+function ageDaysLabel(days: number): string {
+  if (days < 30) return `${days} días`;
+  if (days < 365) return `${Math.floor(days / 30)} meses`;
+  const y = Math.floor(days / 365);
+  const m = Math.floor((days % 365) / 30);
+  return m > 0 ? `${y}a ${m}m` : `${y} año${y > 1 ? "s" : ""}`;
 }
 
 export default function PortfolioDetailScreen() {
@@ -95,8 +94,9 @@ export default function PortfolioDetailScreen() {
   const [purchaseDate, setPurchaseDate] = useState("");
   const [amount, setAmount] = useState("");
   const [addStep, setAddStep] = useState<"search" | "details">("search");
+  const [showCLP, setShowCLP] = useState(false);
 
-  const { data, isLoading, refetch } = useQuery<PortfolioDetail>({
+  const { data, isLoading } = useQuery<PortfolioDetail>({
     queryKey: ["/api/portfolios", id],
     staleTime: 1000 * 15,
     enabled: !!id,
@@ -160,8 +160,7 @@ export default function PortfolioDetailScreen() {
 
   const handleAddFund = useCallback(() => {
     if (!selectedFoRun || !selectedSerie || !purchaseDate || !amount) return;
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-    if (!dateRegex.test(purchaseDate)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate)) {
       Alert.alert("Formato de fecha", "Use el formato AAAA-MM-DD");
       return;
     }
@@ -183,7 +182,7 @@ export default function PortfolioDetailScreen() {
       } else {
         Alert.alert("PDF Generado", `Archivo guardado en: ${uri}`);
       }
-    } catch (err: any) {
+    } catch {
       Alert.alert("Error", "No se pudo generar el informe PDF.");
     }
   }, [data]);
@@ -198,6 +197,7 @@ export default function PortfolioDetailScreen() {
   }
 
   const { portfolio, holdings, metrics } = data;
+  const activeReturns = showCLP && metrics.weightedReturnsCLP ? metrics.weightedReturnsCLP : metrics.weightedReturns;
 
   const allocationSlices = [
     { label: "Renta Variable", value: metrics.allocation.rentaVariable * 100, pct: Math.round(metrics.allocation.rentaVariable * 100) },
@@ -209,15 +209,35 @@ export default function PortfolioDetailScreen() {
     label: c.currency, value: c.amount, pct: c.pct,
   }));
 
-  const returnPeriods = [
-    { key: "rentMtd", label: "MTD" },
-    { key: "rent3m", label: "3M" },
-    { key: "rent6m", label: "6M" },
-    { key: "rentYtd", label: "YTD" },
-    { key: "rentNominal1a", label: "1 Año" },
-    { key: "rentNominal3a", label: "3 Años" },
-    { key: "rentNominal5a", label: "5 Años" },
-  ];
+  const SectionCard = ({ icon, title, children, right }: { icon: string; title: string; children: React.ReactNode; right?: React.ReactNode }) => (
+    <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+      <View style={styles.sectionHeader}>
+        <Feather name={icon as any} size={18} color={Colors.emerald} />
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
+        {right}
+      </View>
+      {children}
+    </View>
+  );
+
+  const InfoRow = ({ label, value, valueColor }: { label: string; value: string; valueColor?: string }) => (
+    <View style={[styles.infoRow, { borderBottomColor: colors.separator }]}>
+      <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <Text style={[styles.infoValue, { color: valueColor || colors.text }]}>{value}</Text>
+    </View>
+  );
+
+  const HBar = ({ label, pct, color }: { label: string; pct: number; color: string }) => (
+    <View style={styles.hbarRow}>
+      <Text style={[styles.hbarLabel, { color: colors.textSecondary }]} numberOfLines={1}>{label}</Text>
+      <View style={[styles.hbarTrack, { backgroundColor: isDark ? "#1E3050" : "#E2E8F0" }]}>
+        <View style={[styles.hbarFill, { width: `${Math.min(pct, 100)}%`, backgroundColor: color }]} />
+      </View>
+      <Text style={[styles.hbarPct, { color: colors.text }]}>{pct.toFixed(1)}%</Text>
+    </View>
+  );
+
+  const ALLOC_COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4", "#84CC16"];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -230,9 +250,10 @@ export default function PortfolioDetailScreen() {
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>
             <Text style={styles.headerTitle} numberOfLines={1}>{portfolio.name}</Text>
-            {portfolio.description ? (
-              <Text style={styles.headerSub} numberOfLines={1}>{portfolio.description}</Text>
-            ) : null}
+            <Text style={styles.headerSub}>
+              {ageDaysLabel(metrics.portfolioAgeDays)} · {metrics.holdingsCount} fondo{metrics.holdingsCount !== 1 ? "s" : ""}
+              {metrics.dolarObservado ? ` · USD ${metrics.dolarObservado.toFixed(0)}` : ""}
+            </Text>
           </View>
           <TouchableOpacity onPress={handleExportPDF} style={styles.pdfBtn}>
             <Ionicons name="document-text-outline" size={20} color="#FFFFFF" />
@@ -241,31 +262,44 @@ export default function PortfolioDetailScreen() {
       </View>
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: isWeb ? 34 : insets.bottom + 20 }]}>
-        <View style={[styles.metricsRow]}>
+        <View style={styles.metricsRow}>
           <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Total Invertido</Text>
+            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Invertido</Text>
             <Text style={[styles.metricValue, { color: colors.text }]}>{fmtCurrency(metrics.totalInvested)}</Text>
           </View>
           <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Rent. 1 Año</Text>
-            <Text style={[styles.metricValue, { color: metrics.consolidatedReturn1a != null ? (metrics.consolidatedReturn1a >= 0 ? colors.positive : colors.negative) : colors.text }]}>
-              {fmtPct(metrics.consolidatedReturn1a)}
+            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Desde Inicio</Text>
+            <Text style={[styles.metricValue, { color: metrics.sinceInceptionReturn != null ? (metrics.sinceInceptionReturn >= 0 ? colors.positive : colors.negative) : colors.text }]}>
+              {fmtPct(metrics.sinceInceptionReturn)}
             </Text>
           </View>
           <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Fondos</Text>
-            <Text style={[styles.metricValue, { color: colors.text }]}>{metrics.holdingsCount}</Text>
+            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>TAC Pond.</Text>
+            <Text style={[styles.metricValue, { color: colors.warning }]}>
+              {metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"}
+            </Text>
           </View>
         </View>
 
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-          <View style={styles.sectionHeader}>
-            <Feather name="bar-chart-2" size={18} color={Colors.emerald} />
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Rentabilidad Consolidada</Text>
-          </View>
+        <SectionCard
+          icon="bar-chart-2"
+          title="Rentabilidad Consolidada"
+          right={
+            metrics.hasMixedCurrencies ? (
+              <TouchableOpacity
+                onPress={() => setShowCLP(!showCLP)}
+                style={[styles.currToggle, { backgroundColor: showCLP ? Colors.emerald : colors.chipBg }]}
+              >
+                <Text style={[styles.currToggleText, { color: showCLP ? "#FFF" : colors.chipText }]}>
+                  {showCLP ? "En CLP" : "Original"}
+                </Text>
+              </TouchableOpacity>
+            ) : undefined
+          }
+        >
           <View style={styles.returnsGrid}>
-            {returnPeriods.map((p) => {
-              const val = metrics.weightedReturns[p.key];
+            {metrics.applicableReturnPeriods.map((p) => {
+              const val = activeReturns[p.key];
               return (
                 <View key={p.key} style={[styles.returnCell, { borderColor: colors.separator }]}>
                   <Text style={[styles.returnLabel, { color: colors.textSecondary }]}>{p.label}</Text>
@@ -276,14 +310,16 @@ export default function PortfolioDetailScreen() {
               );
             })}
           </View>
-        </View>
+        </SectionCard>
 
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-          <View style={styles.sectionHeader}>
-            <Feather name="shield" size={18} color={Colors.emerald} />
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Indicadores de Riesgo</Text>
-          </View>
+        <SectionCard icon="shield" title="Indicadores de Riesgo">
           <View style={styles.riskGrid}>
+            <View style={styles.riskItem}>
+              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>TAC Pond.</Text>
+              <Text style={[styles.riskValue, { color: colors.warning }]}>
+                {metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"}
+              </Text>
+            </View>
             <View style={styles.riskItem}>
               <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>Volatilidad</Text>
               <Text style={[styles.riskValue, { color: colors.text }]}>
@@ -291,66 +327,181 @@ export default function PortfolioDetailScreen() {
               </Text>
             </View>
             <View style={styles.riskItem}>
-              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>TAC</Text>
+              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>RAR Pond.</Text>
               <Text style={[styles.riskValue, { color: colors.text }]}>
-                {metrics.tacRange ? `${metrics.tacRange.min.toFixed(2)}% – ${metrics.tacRange.max.toFixed(2)}%` : "—"}
+                {metrics.consolidatedRar != null ? metrics.consolidatedRar.toFixed(2) : "—"}
               </Text>
             </View>
+          </View>
+          <View style={[styles.riskGrid, { marginTop: 12 }]}>
             <View style={styles.riskItem}>
               <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>SRRI</Text>
               <Text style={[styles.riskValue, { color: colors.text }]}>
-                {metrics.srriRange ? `${metrics.srriRange.min}/7 – ${metrics.srriRange.max}/7` : "—"}
+                {metrics.srriRange ? (metrics.srriRange.min === metrics.srriRange.max ? `${metrics.srriRange.min}/7` : `${metrics.srriRange.min}–${metrics.srriRange.max}/7`) : "—"}
+              </Text>
+            </View>
+            <View style={styles.riskItem}>
+              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>TAC Rango</Text>
+              <Text style={[styles.riskValue, { color: colors.text }]}>
+                {metrics.tacRange ? `${metrics.tacRange.min.toFixed(2)}–${metrics.tacRange.max.toFixed(2)}%` : "—"}
+              </Text>
+            </View>
+            <View style={styles.riskItem}>
+              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>Antigüedad</Text>
+              <Text style={[styles.riskValue, { color: colors.text }]}>
+                {ageDaysLabel(metrics.portfolioAgeDays)}
               </Text>
             </View>
           </View>
-        </View>
+        </SectionCard>
 
-        {(allocationSlices.length > 0 || currencySlices.length > 0) && (
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            <View style={styles.sectionHeader}>
-              <Feather name="pie-chart" size={18} color={Colors.emerald} />
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Distribución</Text>
-            </View>
-            <View style={styles.chartsRow}>
-              {allocationSlices.length > 0 && (
-                <View style={styles.chartWrap}>
-                  <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>Tipo Activo</Text>
-                  <PieChart data={allocationSlices} size={100} isDark={isDark} compact />
-                </View>
-              )}
-              {currencySlices.length > 0 && (
-                <View style={styles.chartWrap}>
-                  <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>Moneda</Text>
-                  <PieChart data={currencySlices} size={100} isDark={isDark} compact colors={["#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6"]} />
-                </View>
-              )}
-            </View>
+        <SectionCard icon="pie-chart" title="Composición del Portafolio">
+          <View style={styles.chartsRow}>
+            {allocationSlices.length > 0 && (
+              <View style={styles.chartWrap}>
+                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>Tipo Activo</Text>
+                <PieChart data={allocationSlices} size={110} isDark={isDark} compact colors={["#3B82F6", "#10B981", "#F59E0B"]} />
+              </View>
+            )}
+            {currencySlices.length > 0 && (
+              <View style={styles.chartWrap}>
+                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>Moneda</Text>
+                <PieChart data={currencySlices} size={110} isDark={isDark} compact colors={["#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6"]} />
+              </View>
+            )}
           </View>
+
+          {metrics.categoryDistribution.length > 1 && (
+            <View style={{ marginTop: 16 }}>
+              <Text style={[styles.chartLabel, { color: colors.textSecondary, marginBottom: 8 }]}>Por Categoría</Text>
+              <PieChart data={metrics.categoryDistribution} size={130} isDark={isDark} colors={ALLOC_COLORS} />
+            </View>
+          )}
+
+          {metrics.agfDistribution.length > 1 && (
+            <View style={{ marginTop: 16 }}>
+              <Text style={[styles.chartLabel, { color: colors.textSecondary, marginBottom: 8 }]}>Por Administradora (AGF)</Text>
+              {metrics.agfDistribution.map((a, i) => (
+                <HBar key={a.label} label={a.label} pct={a.pct} color={ALLOC_COLORS[i % ALLOC_COLORS.length]} />
+              ))}
+            </View>
+          )}
+        </SectionCard>
+
+        {metrics.instrumentDistribution.length > 0 && (
+          <SectionCard icon="layers" title="Tipo de Instrumento">
+            <PieChart data={metrics.instrumentDistribution} size={130} isDark={isDark} colors={ALLOC_COLORS} />
+            <View style={{ marginTop: 12 }}>
+              {metrics.instrumentDistribution.map((inst, i) => (
+                <HBar key={inst.label} label={inst.label} pct={inst.pct} color={ALLOC_COLORS[i % ALLOC_COLORS.length]} />
+              ))}
+            </View>
+          </SectionCard>
         )}
 
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-          <View style={styles.sectionHeader}>
-            <Feather name="list" size={18} color={Colors.emerald} />
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Fondos ({holdings.length})</Text>
+        {metrics.riskDistribution.length > 0 && (
+          <SectionCard icon="alert-triangle" title="Clasificación de Riesgo">
+            <PieChart
+              data={metrics.riskDistribution}
+              size={130}
+              isDark={isDark}
+              colors={["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#EF4444", "#94A3B8"]}
+            />
+          </SectionCard>
+        )}
+
+        {metrics.consolidatedTopHoldings.length > 0 && (
+          <SectionCard icon="target" title="Principales Instrumentos">
+            {metrics.consolidatedTopHoldings.map((th, i) => (
+              <View key={th.nombre} style={[styles.topHoldingRow, { borderBottomColor: colors.separator }]}>
+                <View style={[styles.rankBadge, { backgroundColor: i < 3 ? Colors.emerald : (isDark ? "#243452" : "#E2E8F0") }]}>
+                  <Text style={[styles.rankText, { color: i < 3 ? "#FFF" : colors.textSecondary }]}>{i + 1}</Text>
+                </View>
+                <Text style={[styles.topHoldingName, { color: colors.text }]} numberOfLines={1}>{th.nombre}</Text>
+                <Text style={[styles.topHoldingPct, { color: colors.textSecondary }]}>{th.pct.toFixed(1)}%</Text>
+              </View>
+            ))}
+          </SectionCard>
+        )}
+
+        <SectionCard icon="grid" title="Rentabilidad por Fondo">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View>
+              <View style={[styles.tableHeaderRow, { borderBottomColor: colors.separator }]}>
+                <Text style={[styles.tableHeaderCell, styles.tableFundCol, { color: colors.textTertiary }]}>Fondo</Text>
+                <Text style={[styles.tableHeaderCell, styles.tableSerieCol, { color: colors.textTertiary }]}>Serie</Text>
+                <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>Moneda</Text>
+                {metrics.applicableReturnPeriods.map((p) => (
+                  <Text key={p.key} style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>{p.label}</Text>
+                ))}
+                <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>TAC</Text>
+                <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>SRRI</Text>
+                <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>Vol</Text>
+              </View>
+              {holdings.map((h: any) => (
+                <View key={h.id} style={[styles.tableRow, { borderBottomColor: colors.separator }]}>
+                  <Text style={[styles.tableCell, styles.tableFundCol, { color: colors.text }]} numberOfLines={1}>{h.nombre}</Text>
+                  <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textSecondary }]}>{h.serie}</Text>
+                  <Text style={[styles.tableCell, styles.tableCol, { color: colors.textSecondary }]}>{h.moneda}</Text>
+                  {metrics.applicableReturnPeriods.map((p) => {
+                    const val = h[p.key];
+                    return (
+                      <Text key={p.key} style={[styles.tableCell, styles.tableCol, { color: val != null ? (val >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
+                        {fmtPct(val)}
+                      </Text>
+                    );
+                  })}
+                  <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning }]}>{h.tac != null ? `${h.tac.toFixed(2)}%` : "—"}</Text>
+                  <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.srri != null ? `${h.srri}/7` : "—"}</Text>
+                  <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.volatilidad != null ? `${h.volatilidad.toFixed(1)}%` : "—"}</Text>
+                </View>
+              ))}
+              <View style={[styles.tableRow, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderBottomColor: colors.separator }]}>
+                <Text style={[styles.tableCell, styles.tableFundCol, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>Consolidado</Text>
+                <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textTertiary }]}>—</Text>
+                <Text style={[styles.tableCell, styles.tableCol, { color: colors.textTertiary }]}>—</Text>
+                {metrics.applicableReturnPeriods.map((p) => {
+                  const val = activeReturns[p.key];
+                  return (
+                    <Text key={p.key} style={[styles.tableCell, styles.tableCol, { color: val != null ? (val >= 0 ? colors.positive : colors.negative) : colors.textTertiary, fontFamily: "Inter_700Bold" }]}>
+                      {fmtPct(val)}
+                    </Text>
+                  );
+                })}
+                <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning, fontFamily: "Inter_700Bold" }]}>
+                  {metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"}
+                </Text>
+                <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>—</Text>
+                <Text style={[styles.tableCell, styles.tableCol, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+                  {metrics.consolidatedVol != null ? `${metrics.consolidatedVol.toFixed(1)}%` : "—"}
+                </Text>
+              </View>
+            </View>
+          </ScrollView>
+        </SectionCard>
+
+        <SectionCard
+          icon="list"
+          title={`Fondos (${holdings.length})`}
+          right={
             <TouchableOpacity onPress={() => setShowAddFund(true)} style={styles.addBtn}>
               <Ionicons name="add-circle" size={24} color={Colors.emerald} />
             </TouchableOpacity>
-          </View>
-
+          }
+        >
           {holdings.length === 0 ? (
             <View style={styles.emptyHoldings}>
               <Ionicons name="folder-open-outline" size={36} color={colors.textTertiary} />
               <Text style={[styles.emptyHText, { color: colors.textSecondary }]}>Sin fondos aún</Text>
-              <Text style={[styles.emptyHSub, { color: colors.textTertiary }]}>Agregue fondos a esta cartera</Text>
             </View>
           ) : (
-            holdings.map((h) => (
+            holdings.map((h: any) => (
               <View key={h.id} style={[styles.holdingCard, { borderColor: colors.separator }]}>
                 <View style={styles.holdingHeader}>
                   <View style={styles.holdingInfo}>
                     <Text style={[styles.holdingName, { color: colors.text }]} numberOfLines={1}>{h.nombre}</Text>
                     <Text style={[styles.holdingMeta, { color: colors.textSecondary }]}>
-                      {h.agf} · Serie {h.serie} · {new Date(h.purchaseDate).toLocaleDateString("es-CL")}
+                      {h.agf} · Serie {h.serie} · {h.moneda} · {new Date(h.purchaseDate).toLocaleDateString("es-CL")}
                     </Text>
                   </View>
                   <TouchableOpacity onPress={() => handleRemoveHolding(h.id, h.nombre)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
@@ -363,9 +514,11 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.holdingStatVal, { color: colors.text }]}>{fmtCurrency(parseFloat(h.amountInvested))}</Text>
                   </View>
                   <View style={styles.holdingStat}>
-                    <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>1 Año</Text>
-                    <Text style={[styles.holdingStatVal, { color: h.rentNominal1a != null ? (h.rentNominal1a >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
-                      {fmtPct(h.rentNominal1a)}
+                    <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>
+                      {h.applicableReturn ? `Rent. ${h.applicableReturn.label}` : "Rent."}
+                    </Text>
+                    <Text style={[styles.holdingStatVal, { color: h.applicableReturn?.value != null ? (h.applicableReturn.value >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
+                      {h.applicableReturn ? fmtPct(h.applicableReturn.value) : "—"}
                     </Text>
                   </View>
                   <View style={styles.holdingStat}>
@@ -380,13 +533,31 @@ export default function PortfolioDetailScreen() {
               </View>
             ))
           )}
-        </View>
+        </SectionCard>
 
-        <TouchableOpacity
-          style={styles.exportBtn}
-          onPress={handleExportPDF}
-          activeOpacity={0.8}
-        >
+        <SectionCard icon="file-text" title="Resumen de la Cartera">
+          <InfoRow label="Nombre" value={portfolio.name} />
+          <InfoRow label="Creada" value={new Date(portfolio.createdAt).toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
+          <InfoRow label="Antigüedad" value={ageDaysLabel(metrics.portfolioAgeDays)} />
+          <InfoRow label="Fondos" value={String(metrics.holdingsCount)} />
+          <InfoRow label="Total Invertido" value={fmtCurrency(metrics.totalInvested)} />
+          {metrics.hasMixedCurrencies && metrics.dolarObservado && (
+            <InfoRow label="Total en CLP" value={fmtCurrency(metrics.totalInvestedCLP)} />
+          )}
+          <InfoRow label="TAC Ponderado" value={metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"} valueColor={colors.warning} />
+          <InfoRow label="Volatilidad Pond." value={metrics.consolidatedVol != null ? `${metrics.consolidatedVol.toFixed(2)}%` : "—"} />
+          <InfoRow label="RAR Ponderado" value={metrics.consolidatedRar != null ? `${metrics.consolidatedRar.toFixed(2)}` : "—"} />
+          <InfoRow
+            label="Rent. Desde Inicio"
+            value={fmtPct(metrics.sinceInceptionReturn)}
+            valueColor={metrics.sinceInceptionReturn != null ? (metrics.sinceInceptionReturn >= 0 ? colors.positive : colors.negative) : undefined}
+          />
+          {metrics.dolarObservado && (
+            <InfoRow label="Dólar Observado" value={`$${metrics.dolarObservado.toFixed(2)}`} />
+          )}
+        </SectionCard>
+
+        <TouchableOpacity style={styles.exportBtn} onPress={handleExportPDF} activeOpacity={0.8}>
           <Ionicons name="download-outline" size={20} color="#FFF" />
           <Text style={styles.exportBtnText}>Generar Informe PDF</Text>
         </TouchableOpacity>
@@ -449,10 +620,7 @@ export default function PortfolioDetailScreen() {
                   {selectedFund?.series.map((s) => (
                     <TouchableOpacity
                       key={s.serie}
-                      style={[
-                        styles.serieChip,
-                        { backgroundColor: selectedSerie === s.serie ? Colors.emerald : colors.chipBg },
-                      ]}
+                      style={[styles.serieChip, { backgroundColor: selectedSerie === s.serie ? Colors.emerald : colors.chipBg }]}
                       onPress={() => setSelectedSerie(s.serie)}
                     >
                       <Text style={[styles.serieChipText, { color: selectedSerie === s.serie ? "#FFF" : colors.chipText }]}>
@@ -490,10 +658,7 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Atrás</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[
-                      styles.modalBtn,
-                      { backgroundColor: Colors.emerald, opacity: selectedSerie && purchaseDate && amount ? 1 : 0.5 },
-                    ]}
+                    style={[styles.modalBtn, { backgroundColor: Colors.emerald, opacity: selectedSerie && purchaseDate && amount ? 1 : 0.5 }]}
                     onPress={handleAddFund}
                     disabled={!selectedSerie || !purchaseDate || !amount || addHoldingMutation.isPending}
                   >
@@ -524,18 +689,14 @@ const styles = StyleSheet.create({
   pdfBtn: { padding: 8, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" },
   scroll: { padding: 16, gap: 16 },
   metricsRow: { flexDirection: "row", gap: 10 },
-  metricCard: {
-    flex: 1, borderRadius: 14, borderWidth: 1, padding: 14, alignItems: "center",
-  },
+  metricCard: { flex: 1, borderRadius: 14, borderWidth: 1, padding: 14, alignItems: "center" },
   metricLabel: { fontSize: 11, fontFamily: "Inter_400Regular" },
-  metricValue: { fontSize: 18, fontFamily: "Inter_700Bold", marginTop: 4 },
+  metricValue: { fontSize: 17, fontFamily: "Inter_700Bold", marginTop: 4 },
   section: { borderRadius: 16, borderWidth: 1, padding: 16, overflow: "hidden" },
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 },
   sectionTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold", flex: 1 },
   returnsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  returnCell: {
-    width: "30%" as any, borderWidth: 1, borderRadius: 10, padding: 10, alignItems: "center",
-  },
+  returnCell: { width: "30%" as any, borderWidth: 1, borderRadius: 10, padding: 10, alignItems: "center" },
   returnLabel: { fontSize: 11, fontFamily: "Inter_500Medium" },
   returnValue: { fontSize: 14, fontFamily: "Inter_700Bold", marginTop: 4 },
   riskGrid: { flexDirection: "row", gap: 12 },
@@ -545,6 +706,25 @@ const styles = StyleSheet.create({
   chartsRow: { flexDirection: "row", gap: 16, justifyContent: "space-around" },
   chartWrap: { alignItems: "center" },
   chartLabel: { fontSize: 12, fontFamily: "Inter_500Medium", marginBottom: 8 },
+  currToggle: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
+  currToggleText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  hbarRow: { flexDirection: "row", alignItems: "center", marginBottom: 6, gap: 6 },
+  hbarLabel: { width: 90, fontSize: 11, fontFamily: "Inter_400Regular" },
+  hbarTrack: { flex: 1, height: 10, borderRadius: 5, overflow: "hidden" },
+  hbarFill: { height: "100%" as any, borderRadius: 5 },
+  hbarPct: { width: 40, textAlign: "right" as any, fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  topHoldingRow: { flexDirection: "row", alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, gap: 10 },
+  rankBadge: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  rankText: { fontSize: 11, fontFamily: "Inter_700Bold" },
+  topHoldingName: { flex: 1, fontSize: 13, fontFamily: "Inter_500Medium" },
+  topHoldingPct: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  tableHeaderRow: { flexDirection: "row", borderBottomWidth: 2, paddingBottom: 8 },
+  tableHeaderCell: { fontSize: 10, fontFamily: "Inter_600SemiBold", textTransform: "uppercase" as any },
+  tableRow: { flexDirection: "row", borderBottomWidth: 1, paddingVertical: 8 },
+  tableCell: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  tableFundCol: { width: 140, paddingRight: 8 },
+  tableSerieCol: { width: 50, paddingRight: 4 },
+  tableCol: { width: 65, textAlign: "right" as any, paddingRight: 6 },
   addBtn: { padding: 4 },
   holdingCard: { borderTopWidth: 1, paddingVertical: 12 },
   holdingHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -557,26 +737,19 @@ const styles = StyleSheet.create({
   holdingStatVal: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginTop: 2 },
   emptyHoldings: { alignItems: "center", paddingVertical: 24 },
   emptyHText: { fontSize: 15, fontFamily: "Inter_500Medium", marginTop: 8 },
-  emptyHSub: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 4 },
+  infoRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1 },
+  infoLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  infoValue: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   exportBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
     backgroundColor: Colors.emerald, borderRadius: 14, paddingVertical: 16, marginTop: 4,
   },
   exportBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" },
-  modalOverlay: {
-    flex: 1, backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "flex-end",
-  },
-  modalContent: {
-    borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    padding: 20, borderWidth: 1, borderBottomWidth: 0,
-  },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
+  modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, borderWidth: 1, borderBottomWidth: 0 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  searchInput: {
-    borderWidth: 1, borderRadius: 12, padding: 14,
-    fontSize: 15, fontFamily: "Inter_400Regular", marginBottom: 12,
-  },
+  searchInput: { borderWidth: 1, borderRadius: 12, padding: 14, fontSize: 15, fontFamily: "Inter_400Regular", marginBottom: 12 },
   fundItem: { borderBottomWidth: 1, paddingVertical: 12 },
   fundItemName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   fundItemMeta: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
@@ -587,10 +760,7 @@ const styles = StyleSheet.create({
   seriesChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   serieChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
   serieChipText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  input: {
-    borderWidth: 1, borderRadius: 12, padding: 14,
-    fontSize: 15, fontFamily: "Inter_400Regular",
-  },
+  input: { borderWidth: 1, borderRadius: 12, padding: 14, fontSize: 15, fontFamily: "Inter_400Regular" },
   addActions: { flexDirection: "row", gap: 12, marginTop: 20 },
   modalBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: "center" },
   modalBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },

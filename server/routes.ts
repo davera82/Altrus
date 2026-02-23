@@ -115,6 +115,31 @@ export async function prefetchAllCarteras(): Promise<void> {
   }
 }
 
+function selectApplicableReturn(fund: any, purchaseDate: string): { period: string; label: string; value: number | null } | null {
+  const purchaseMs = new Date(purchaseDate).getTime();
+  const ageDays = Math.floor((Date.now() - purchaseMs) / (1000 * 60 * 60 * 24));
+
+  if (ageDays >= 1825 && fund.rentNominal5a != null) return { period: "5a", label: "5 Años", value: fund.rentNominal5a };
+  if (ageDays >= 1095 && fund.rentNominal3a != null) return { period: "3a", label: "3 Años", value: fund.rentNominal3a };
+  if (ageDays >= 365 && fund.rentNominal1a != null) return { period: "1a", label: "1 Año", value: fund.rentNominal1a };
+  if (ageDays >= 180 && fund.rent6m != null) return { period: "6m", label: "6 Meses", value: fund.rent6m };
+  if (ageDays >= 90 && fund.rent3m != null) return { period: "3m", label: "3 Meses", value: fund.rent3m };
+  if (fund.rentMtd != null) return { period: "mtd", label: "MTD", value: fund.rentMtd };
+  return null;
+}
+
+function getApplicableReturnPeriods(ageDays: number): { key: string; label: string }[] {
+  const periods: { key: string; label: string }[] = [];
+  periods.push({ key: "rentMtd", label: "MTD" });
+  if (ageDays >= 90) periods.push({ key: "rent3m", label: "3M" });
+  if (ageDays >= 180) periods.push({ key: "rent6m", label: "6M" });
+  periods.push({ key: "rentYtd", label: "YTD" });
+  if (ageDays >= 365) periods.push({ key: "rentNominal1a", label: "1 Año" });
+  if (ageDays >= 1095) periods.push({ key: "rentNominal3a", label: "3 Años" });
+  if (ageDays >= 1825) periods.push({ key: "rentNominal5a", label: "5 Años" });
+  return periods;
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/fondos", async (_req, res) => {
     try {
@@ -304,11 +329,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         fundMap.set(`${f.foRun}-${f.serie}`, f);
       }
 
+      let dolarObservado: number | null = null;
+      try {
+        const mkt = await getMarketData();
+        for (const sec of mkt.sections) {
+          for (const q of sec.quotes) {
+            if (q.symbol === "DOLAR_OBS") { dolarObservado = q.price; break; }
+          }
+          if (dolarObservado) break;
+        }
+      } catch {}
+
       const enrichedHoldings = [];
       let totalInvested = 0;
-      let weightedReturn1a = 0;
-      let weightedVol = 0;
-      let volCount = 0;
+      let weightedTacSum = 0, weightedTacTotal = 0;
+      let weightedVolSum = 0, weightedVolTotal = 0;
+      let weightedRarSum = 0, weightedRarTotal = 0;
       const allocationRV: number[] = [];
       const allocationRF: number[] = [];
       const allocationOtros: number[] = [];
@@ -316,6 +352,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const tacValues: number[] = [];
       const srriValues: number[] = [];
       const amounts: number[] = [];
+      const categoryAmounts = new Map<string, number>();
+      const agfAmounts = new Map<string, number>();
+      const allInstrumentSlices = new Map<string, number>();
+      const allRiskSlices = new Map<string, number>();
+      const allTopHoldings: { nombre: string; tipo: string; riesgo: string; moneda: string; pct: number; fundWeight: number }[] = [];
+
+      const returnFields = ["rentMtd", "rent3m", "rent6m", "rentYtd", "rentNominal1a", "rentNominal3a", "rentNominal5a"] as const;
+
+      const oldestPurchaseDate = holdings.length > 0
+        ? holdings.reduce((oldest, h) => h.purchaseDate < oldest ? h.purchaseDate : oldest, holdings[0].purchaseDate)
+        : null;
+
+      const portfolioAgeDays = oldestPurchaseDate
+        ? Math.floor((Date.now() - new Date(oldestPurchaseDate).getTime()) / (1000 * 60 * 60 * 24))
+        : 0;
 
       for (const h of holdings) {
         const fundKey = `${h.foRun}-${h.serie}`;
@@ -325,17 +376,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
         amounts.push(amt);
 
         if (fund) {
-          if (fund.rentNominal1a != null) weightedReturn1a += fund.rentNominal1a * amt;
-          if (fund.volatilidad != null) { weightedVol += fund.volatilidad * amt; volCount += amt; }
-          if (fund.tac != null) tacValues.push(fund.tac);
+          if (fund.tac != null) { weightedTacSum += fund.tac * amt; weightedTacTotal += amt; tacValues.push(fund.tac); }
+          if (fund.volatilidad != null) { weightedVolSum += fund.volatilidad * amt; weightedVolTotal += amt; }
+          if (fund.indRarPond != null) { weightedRarSum += fund.indRarPond * amt; weightedRarTotal += amt; }
           if (fund.srri != null) srriValues.push(fund.srri);
           currencyAmounts.set(fund.moneda, (currencyAmounts.get(fund.moneda) || 0) + amt);
+          categoryAmounts.set(fund.categoria, (categoryAmounts.get(fund.categoria) || 0) + amt);
+          agfAmounts.set(fund.agf, (agfAmounts.get(fund.agf) || 0) + amt);
 
           const cartera = getCachedCartera(h.foRun);
           if (cartera) {
-            allocationRV.push((cartera.rentaVariable || 0) * amt);
-            allocationRF.push((cartera.rentaFija || 0) * amt);
-            allocationOtros.push((cartera.otros || 0) * amt);
+            allocationRV.push((cartera.pctRentaVariable || 0) / 100 * amt);
+            allocationRF.push((cartera.pctRentaFija || 0) / 100 * amt);
+            allocationOtros.push((cartera.pctOtros || 0) / 100 * amt);
+
+            for (const s of (cartera.tipoInstrumentoBreakdown || [])) {
+              allInstrumentSlices.set(s.label, (allInstrumentSlices.get(s.label) || 0) + (s.pct / 100) * amt);
+            }
+            for (const s of (cartera.riesgoBreakdown || [])) {
+              allRiskSlices.set(s.label, (allRiskSlices.get(s.label) || 0) + (s.pct / 100) * amt);
+            }
+            for (const th of (cartera.topHoldings || [])) {
+              allTopHoldings.push({ ...th, fundWeight: amt });
+            }
+          }
+
+          const applicableReturn = selectApplicableReturn(fund, h.purchaseDate);
+
+          let amountInCLP = amt;
+          if (fund.moneda === "USD" && dolarObservado) {
+            amountInCLP = amt * dolarObservado;
           }
 
           enrichedHoldings.push({
@@ -344,6 +414,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             agf: fund.agf,
             categoria: fund.categoria,
             moneda: fund.moneda,
+            tipoInversion: fund.tipoInversion,
             rentMtd: fund.rentMtd,
             rent3m: fund.rent3m,
             rent6m: fund.rent6m,
@@ -355,28 +426,76 @@ export async function registerRoutes(app: Express): Promise<Server> {
             srri: fund.srri,
             volatilidad: fund.volatilidad,
             indRarPond: fund.indRarPond,
+            patrimonio: fund.patrimonio,
+            applicableReturn,
+            amountInCLP,
           });
         } else {
-          enrichedHoldings.push({ ...h, nombre: `Fondo ${h.foRun}`, agf: "N/D", categoria: "N/D", moneda: "CLP" });
+          enrichedHoldings.push({
+            ...h,
+            nombre: `Fondo ${h.foRun}`, agf: "N/D", categoria: "N/D", moneda: "CLP",
+            tipoInversion: "N/D",
+            rentMtd: null, rent3m: null, rent6m: null, rentYtd: null,
+            rentNominal1a: null, rentNominal3a: null, rentNominal5a: null,
+            tac: null, srri: null, volatilidad: null, indRarPond: null,
+            patrimonio: null, applicableReturn: null, amountInCLP: amt,
+          });
         }
       }
 
-      const consolidatedReturn1a = totalInvested > 0 ? weightedReturn1a / totalInvested : null;
-      const consolidatedVol = volCount > 0 ? weightedVol / volCount : null;
+      const weightedTac = weightedTacTotal > 0 ? Math.round((weightedTacSum / weightedTacTotal) * 100) / 100 : null;
+      const consolidatedVol = weightedVolTotal > 0 ? Math.round((weightedVolSum / weightedVolTotal) * 100) / 100 : null;
+      const consolidatedRar = weightedRarTotal > 0 ? Math.round((weightedRarSum / weightedRarTotal) * 100) / 100 : null;
       const allocationTotal = totalInvested || 1;
       const allocation = {
         rentaVariable: allocationRV.reduce((s, v) => s + v, 0) / allocationTotal,
         rentaFija: allocationRF.reduce((s, v) => s + v, 0) / allocationTotal,
         otros: allocationOtros.reduce((s, v) => s + v, 0) / allocationTotal,
       };
+
       const currencyDistribution = Array.from(currencyAmounts.entries()).map(([currency, amount]) => ({
         currency,
         amount,
         pct: totalInvested > 0 ? Math.round((amount / totalInvested) * 1000) / 10 : 0,
       })).sort((a, b) => b.amount - a.amount);
 
+      const categoryDistribution = Array.from(categoryAmounts.entries()).map(([cat, amount]) => ({
+        label: cat, value: amount,
+        pct: totalInvested > 0 ? Math.round((amount / totalInvested) * 1000) / 10 : 0,
+      })).sort((a, b) => b.value - a.value);
+
+      const agfDistribution = Array.from(agfAmounts.entries()).map(([agf, amount]) => ({
+        label: agf, value: amount,
+        pct: totalInvested > 0 ? Math.round((amount / totalInvested) * 1000) / 10 : 0,
+      })).sort((a, b) => b.value - a.value);
+
+      const instrumentDistribution = Array.from(allInstrumentSlices.entries()).map(([label, wAmt]) => ({
+        label, value: wAmt,
+        pct: totalInvested > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
+      })).sort((a, b) => b.value - a.value);
+
+      const riskDistribution = Array.from(allRiskSlices.entries()).map(([label, wAmt]) => ({
+        label, value: wAmt,
+        pct: totalInvested > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
+      })).sort((a, b) => b.value - a.value);
+
+      const holdingsByName = new Map<string, { nombre: string; pct: number }>();
+      for (const th of allTopHoldings) {
+        const key = th.nombre;
+        const weightedPct = th.pct * (th.fundWeight / allocationTotal);
+        if (holdingsByName.has(key)) {
+          holdingsByName.get(key)!.pct += weightedPct;
+        } else {
+          holdingsByName.set(key, { nombre: th.nombre, pct: weightedPct });
+        }
+      }
+      const consolidatedTopHoldings = Array.from(holdingsByName.values())
+        .sort((a, b) => b.pct - a.pct)
+        .slice(0, 15)
+        .map(h => ({ ...h, pct: Math.round(h.pct * 10) / 10 }));
+
       const weightedReturns: Record<string, number | null> = {};
-      for (const period of ["rentMtd", "rent3m", "rent6m", "rentYtd", "rentNominal1a", "rentNominal3a", "rentNominal5a"] as const) {
+      for (const period of returnFields) {
         let wSum = 0, wTotal = 0;
         for (let i = 0; i < enrichedHoldings.length; i++) {
           const val = (enrichedHoldings[i] as any)[period];
@@ -385,19 +504,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
         weightedReturns[period] = wTotal > 0 ? Math.round((wSum / wTotal) * 100) / 100 : null;
       }
 
+      let sinceInceptionReturn: number | null = null;
+      if (portfolioAgeDays > 0) {
+        if (portfolioAgeDays <= 30 && weightedReturns.rentMtd != null) sinceInceptionReturn = weightedReturns.rentMtd;
+        else if (portfolioAgeDays <= 90 && weightedReturns.rent3m != null) sinceInceptionReturn = weightedReturns.rent3m;
+        else if (portfolioAgeDays <= 180 && weightedReturns.rent6m != null) sinceInceptionReturn = weightedReturns.rent6m;
+        else if (portfolioAgeDays <= 365 && weightedReturns.rentNominal1a != null) sinceInceptionReturn = weightedReturns.rentNominal1a;
+        else if (portfolioAgeDays <= 1095 && weightedReturns.rentNominal3a != null) sinceInceptionReturn = weightedReturns.rentNominal3a;
+        else if (weightedReturns.rentNominal5a != null) sinceInceptionReturn = weightedReturns.rentNominal5a;
+      }
+
+      const applicableReturnPeriods = getApplicableReturnPeriods(portfolioAgeDays);
+
+      let totalInvestedCLP = 0;
+      for (const eh of enrichedHoldings) {
+        totalInvestedCLP += (eh as any).amountInCLP || 0;
+      }
+
+      const weightedReturnsCLP: Record<string, number | null> = {};
+      if (dolarObservado && currencyAmounts.has("USD")) {
+        for (const period of returnFields) {
+          let wSum = 0, wTotal = 0;
+          for (let i = 0; i < enrichedHoldings.length; i++) {
+            const val = (enrichedHoldings[i] as any)[period];
+            const clpAmt = (enrichedHoldings[i] as any).amountInCLP || amounts[i];
+            if (val != null) { wSum += val * clpAmt; wTotal += clpAmt; }
+          }
+          weightedReturnsCLP[period] = wTotal > 0 ? Math.round((wSum / wTotal) * 100) / 100 : null;
+        }
+      }
+
       res.json({
         portfolio,
         holdings: enrichedHoldings,
         metrics: {
           totalInvested,
+          totalInvestedCLP,
           holdingsCount: enrichedHoldings.length,
-          consolidatedReturn1a: consolidatedReturn1a != null ? Math.round(consolidatedReturn1a * 100) / 100 : null,
-          consolidatedVol: consolidatedVol != null ? Math.round(consolidatedVol * 100) / 100 : null,
+          sinceInceptionReturn,
+          portfolioAgeDays,
+          oldestPurchaseDate,
+          consolidatedVol,
+          consolidatedRar,
+          weightedTac,
           tacRange: tacValues.length > 0 ? { min: Math.min(...tacValues), max: Math.max(...tacValues) } : null,
           srriRange: srriValues.length > 0 ? { min: Math.min(...srriValues), max: Math.max(...srriValues) } : null,
           allocation,
           currencyDistribution,
+          categoryDistribution,
+          agfDistribution,
+          instrumentDistribution,
+          riskDistribution,
+          consolidatedTopHoldings,
           weightedReturns,
+          weightedReturnsCLP: Object.keys(weightedReturnsCLP).length > 0 ? weightedReturnsCLP : null,
+          applicableReturnPeriods,
+          dolarObservado,
+          hasMixedCurrencies: currencyAmounts.size > 1,
         },
       });
     } catch (err: any) {
