@@ -381,6 +381,30 @@ export default function ComparadorScreen() {
                 return { text: formatPatrimonio(Number(v)), color: isDark ? "#60A5FA" : "#3B82F6" };
               }}
             />
+            <CompareRow
+              label="TAC (min)"
+              values={selected.map((f) => {
+                const tacs = f.series.map((s) => s.tac).filter((t): t is number => t !== null);
+                return tacs.length > 0 ? Math.min(...tacs) : null;
+              })}
+              isDark={isDark}
+              formatter={(v) => {
+                if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+                return { text: formatTac(Number(v)), color: isDark ? "#FBBF24" : "#D97706" };
+              }}
+            />
+            <CompareRow
+              label="TAC (max)"
+              values={selected.map((f) => {
+                const tacs = f.series.map((s) => s.tac).filter((t): t is number => t !== null);
+                return tacs.length > 0 ? Math.max(...tacs) : null;
+              })}
+              isDark={isDark}
+              formatter={(v) => {
+                if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+                return { text: formatTac(Number(v)), color: isDark ? "#FBBF24" : "#D97706" };
+              }}
+            />
 
             <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "rgba(16,185,129,0.05)" }]}>
               <Ionicons name="shield-checkmark-outline" size={14} color={Colors.emerald} />
@@ -415,18 +439,6 @@ export default function ComparadorScreen() {
               })}
               isDark={isDark}
               formatter={rarFormatter}
-            />
-            <CompareRow
-              label="TAC (min)"
-              values={selected.map((f) => {
-                const tacs = f.series.map((s) => s.tac).filter((t): t is number => t !== null);
-                return tacs.length > 0 ? Math.min(...tacs) : null;
-              })}
-              isDark={isDark}
-              formatter={(v) => {
-                if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
-                return { text: formatTac(Number(v)), color: isDark ? "#FBBF24" : "#D97706" };
-              }}
             />
             <CompareRow
               label="Sharpe"
