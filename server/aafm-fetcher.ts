@@ -273,17 +273,14 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
     }
   }
 
-  const statsCoverage = allStats.size / Math.max(activeFunds.length, 1);
   let cmfTacMap = new Map<string, number>();
-  if (statsCoverage < 0.5) {
-    console.log(`[AAFM] Stats coverage low (${allStats.size}/${activeFunds.length} = ${(statsCoverage * 100).toFixed(1)}%), fetching TAC from CMF as fallback...`);
-    try {
-      await cmfDownload(CMF_TAC_URL, CMF_TAC_CACHE);
-      cmfTacMap = parseTacExcel(CMF_TAC_CACHE);
-      console.log(`[AAFM] CMF TAC fallback: ${cmfTacMap.size} entries loaded`);
-    } catch (tacErr: any) {
-      console.warn("[AAFM] CMF TAC fallback failed:", tacErr.message);
-    }
+  console.log(`[AAFM] Stats from AAFM: ${allStats.size}/${activeFunds.length} funds. Fetching CMF TAC to complement...`);
+  try {
+    await cmfDownload(CMF_TAC_URL, CMF_TAC_CACHE);
+    cmfTacMap = parseTacExcel(CMF_TAC_CACHE);
+    console.log(`[AAFM] CMF TAC complement: ${cmfTacMap.size} entries loaded`);
+  } catch (tacErr: any) {
+    console.warn("[AAFM] CMF TAC complement failed:", tacErr.message);
   }
 
   const previousStats = loadStatsCache();
