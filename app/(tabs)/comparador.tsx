@@ -361,7 +361,7 @@ export default function ComparadorScreen() {
             {selected.some((f) => f.tipoFondo) && (
               <CompareRow label="Tipo Legal" values={selected.map((f) => f.tipoFondo || "N/D")} isDark={isDark} />
             )}
-            <CompareRow label="Series" values={selected.map((f) => f.series.map((s) => s.serie).join(", "))} isDark={isDark} />
+            <CompareRow label="Series" values={selected.map((f) => `${f.seriesCount}`)} isDark={isDark} />
             <CompareRow
               label="SRRI"
               values={selected.map((f) => f.bestSrri)}
