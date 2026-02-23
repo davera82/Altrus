@@ -295,12 +295,12 @@ function resolveCurrency(cells: string[], isIntl: boolean, denomination: string,
     return CURRENCY_LABELS[col17] ? col17 : "CLP";
   }
 
-  if (KNOWN_CURRENCY_CODES.has(col17)) {
-    return col17;
-  }
-
   const fromName = extractCurrencyFromName(name) || extractCurrencyFromName(nemo);
   if (fromName) return fromName;
+
+  if (KNOWN_CURRENCY_CODES.has(col17) && col17 !== "CL") {
+    return col17;
+  }
 
   if (COUNTRY_TO_CURRENCY_FALLBACK[col17]) {
     return COUNTRY_TO_CURRENCY_FALLBACK[col17];
