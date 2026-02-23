@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import type { Request, Response } from "express";
 import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData } from "./cmf-parser";
+import { agruparFondos, type FondoAgrupado } from "../lib/fondos-data";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -10,6 +11,25 @@ const openai = new OpenAI({
 
 let cachedSummary: { text: string; ts: number } | null = null;
 const SUMMARY_TTL = 30 * 60 * 1000;
+
+function n(v: number | null | undefined, d = 2): string {
+  return v != null ? v.toFixed(d) : "-";
+}
+
+function buildCompactFundLine(f: FondoAgrupado): string {
+  const series = f.series.map(s => s.serie).join(",");
+  const tac = f.tacRange ? `${n(f.tacRange.min)}-${n(f.tacRange.max)}` : "-";
+  const srri = f.srriRange ? `${f.srriRange.min}-${f.srriRange.max}` : "-";
+  const vol = f.volatilityRange ? `${n(f.volatilityRange.min,1)}-${n(f.volatilityRange.max,1)}` : "-";
+  const rv = Math.round(f.composicion.renta_variable);
+  const rf = Math.round(f.composicion.renta_fija);
+  const mm = Math.round(f.composicion.money_market);
+  const ot = Math.round(f.composicion.otros);
+  const pat = f.patrimonio != null ? Math.round(f.patrimonio / 1e6) : "-";
+  const edad = f.antiguedadAnos ?? "-";
+
+  return `${f.nombre} | ${f.agf} | ${f.categoriaDetalle || f.categoria} | mon=${f.moneda} | series=${series} | rent:MTD=${n(f.bestRentMtd)}%,3M=${n(f.bestRent3m)}%,6M=${n(f.bestRent6m)}%,YTD=${n(f.bestRentYtd)}%,1A=${n(f.bestRent1a)}%,3A=${n(f.bestRent3a)}%,5A=${n(f.bestRent5a)}% | TAC=${tac}% | SRRI=${srri} | VOL=${vol}% | RAR=${n(f.bestRar)} | pat=$${pat}M | bm=${f.benchmark} | comp=RV${rv}/RF${rf}/MM${mm}/O${ot} | tipo=${f.tipoFondo || "-"} | edad=${edad}a`;
+}
 
 async function buildFundSummary(): Promise<string> {
   if (cachedSummary && Date.now() - cachedSummary.ts < SUMMARY_TTL) {
@@ -23,83 +43,35 @@ async function buildFundSummary(): Promise<string> {
     data = await getCMFData();
   }
 
-  const byFoRun = new Map<number, typeof data[0][]>();
-  for (const f of data) {
-    const arr = byFoRun.get(f.foRun) || [];
-    arr.push(f);
-    byFoRun.set(f.foRun, arr);
-  }
-
-  const topByReturn = [...byFoRun.entries()]
-    .map(([foRun, series]) => {
-      const best = series.reduce((a, b) =>
-        (a.rentNominal1a ?? -Infinity) > (b.rentNominal1a ?? -Infinity) ? a : b
-      );
-      return { foRun, nombre: best.nombre, agf: best.agf, cat: best.categoria, catDet: best.categoriaDetalle, moneda: best.moneda, series: series.length, rent1a: best.rentNominal1a, rent3a: best.rentNominal3a, rent5a: best.rentNominal5a, rentYtd: best.rentYtd, rentMtd: best.rentMtd, rent3m: best.rent3m, rent6m: best.rent6m, tac: best.tac, srri: best.srri, vol: best.volatilidad, rar: best.indRarPond, patrimonio: best.patrimonio, tipoFondo: best.tipoFondo };
-    })
-    .sort((a, b) => (b.rent1a ?? -Infinity) - (a.rent1a ?? -Infinity));
+  const agrupados = agruparFondos(data);
+  const sorted = [...agrupados].sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));
 
   const agfs = [...new Set(data.map(f => f.agf))].sort();
   const cats = [...new Set(data.map(f => f.categoria))].sort();
-
-  const top20 = topByReturn.slice(0, 20).map(f =>
-    `- ${f.nombre} (${f.agf}, ${f.catDet || f.cat}, ${f.moneda}): 1A=${f.rent1a != null ? f.rent1a.toFixed(2) + '%' : 'N/D'}, YTD=${f.rentYtd != null ? f.rentYtd.toFixed(2) + '%' : 'N/D'}, TAC=${f.tac != null ? f.tac.toFixed(2) + '%' : 'N/D'}, SRRI=${f.srri ?? 'N/D'}/7, Vol=${f.vol != null ? f.vol.toFixed(2) + '%' : 'N/D'}, RAR=${f.rar != null ? f.rar.toFixed(2) : 'N/D'}, Patrimonio=${f.patrimonio != null ? '$' + Math.round(f.patrimonio / 1e6) + 'M' : 'N/D'}`
-  ).join('\n');
-
-  const worst10 = topByReturn.filter(f => f.rent1a != null).slice(-10).reverse().map(f =>
-    `- ${f.nombre} (${f.agf}, ${f.cat}): 1A=${f.rent1a!.toFixed(2)}%, TAC=${f.tac != null ? f.tac.toFixed(2) + '%' : 'N/D'}`
-  ).join('\n');
-
-  const lowTac = [...topByReturn].filter(f => f.tac != null).sort((a, b) => a.tac! - b.tac!).slice(0, 10).map(f =>
-    `- ${f.nombre} (${f.agf}): TAC=${f.tac!.toFixed(2)}%, 1A=${f.rent1a != null ? f.rent1a.toFixed(2) + '%' : 'N/D'}`
-  ).join('\n');
-
-  const highRar = [...topByReturn].filter(f => f.rar != null).sort((a, b) => b.rar! - a.rar!).slice(0, 10).map(f =>
-    `- ${f.nombre} (${f.agf}): RAR=${f.rar!.toFixed(2)}, 1A=${f.rent1a != null ? f.rent1a.toFixed(2) + '%' : 'N/D'}, SRRI=${f.srri ?? 'N/D'}/7`
-  ).join('\n');
+  const monedas = [...new Set(data.map(f => f.moneda))].sort();
 
   const catStats = cats.map(cat => {
-    const funds = topByReturn.filter(f => f.cat === cat);
-    const rents = funds.map(f => f.rent1a).filter((r): r is number => r != null);
-    const avg = rents.length > 0 ? rents.reduce((a, b) => a + b, 0) / rents.length : null;
-    return `- ${cat}: ${funds.length} fondos, rent 1A promedio=${avg != null ? avg.toFixed(2) + '%' : 'N/D'}`;
-  }).join('\n');
+    const funds = sorted.filter(f => f.categoria === cat);
+    const rents = funds.map(f => f.bestRent1a).filter((r): r is number => r != null);
+    const tacs = funds.map(f => f.tacRange?.min).filter((t): t is number => t != null);
+    const avg1a = rents.length > 0 ? rents.reduce((a, b) => a + b, 0) / rents.length : null;
+    const avgTac = tacs.length > 0 ? tacs.reduce((a, b) => a + b, 0) / tacs.length : null;
+    return `${cat}:${funds.length}fondos,1Aprom=${n(avg1a)}%,TACprom=${n(avgTac)}%`;
+  }).join("\n");
 
-  const allFundsList = topByReturn.map(f => {
-    const metrics = [
-      `1A=${f.rent1a != null ? f.rent1a.toFixed(2) + '%' : '-'}`,
-      `YTD=${f.rentYtd != null ? f.rentYtd.toFixed(2) + '%' : '-'}`,
-      `3M=${f.rent3m != null ? f.rent3m.toFixed(2) + '%' : '-'}`,
-      `TAC=${f.tac != null ? f.tac.toFixed(2) + '%' : '-'}`,
-      `SRRI=${f.srri ?? '-'}`,
-      `Vol=${f.vol != null ? f.vol.toFixed(1) + '%' : '-'}`,
-      `RAR=${f.rar != null ? f.rar.toFixed(2) : '-'}`,
-    ].join(', ');
-    return `${f.nombre}|${f.agf}|${f.catDet || f.cat}|${f.moneda}|${metrics}`;
-  }).join('\n');
+  const allFundsList = sorted.map(buildCompactFundLine).join("\n");
 
-  const summary = `DATOS DE FONDOS MUTUOS CHILE (${byFoRun.size} fondos agrupados, ${data.length} series, ${agfs.length} AGFs)
+  const summary = `FONDOS MUTUOS CHILE (${agrupados.length} fondos, ${data.length} series, ${agfs.length} AGFs)
+MONEDAS DISPONIBLES: ${monedas.join(",")}
+AGFs: ${agfs.join(",")}
 
-AGFs: ${agfs.join(', ')}
-
-CATEGORÍAS:
+CATEGORÍAS (nombre:cant,rent1Aprom,TACprom):
 ${catStats}
 
-TOP 20 FONDOS POR RENTABILIDAD 1 AÑO:
-${top20}
-
-10 PEORES FONDOS POR RENTABILIDAD 1 AÑO:
-${worst10}
-
-10 FONDOS CON MENOR TAC (costos):
-${lowTac}
-
-10 MEJORES FONDOS POR RAR (retorno ajustado por riesgo):
-${highRar}
-
-LISTA COMPLETA DE FONDOS (nombre|agf|categoría|moneda|métricas):
+TODOS LOS FONDOS (cada línea tiene: nombre | agf | categoría | mon=moneda | series=lista | rent:períodos | TAC=% | SRRI=1-7 | VOL=% | RAR | pat=$M | bm=benchmark | comp=RV/RF/MM/O% | tipo=legal | edad=años):
 ${allFundsList}`;
 
+  console.log(`[Chat] Summary: ${summary.length} chars, ${agrupados.length} funds`);
   cachedSummary = { text: summary, ts: Date.now() };
   return summary;
 }
@@ -123,17 +95,30 @@ Conocimientos clave:
 - TAC = Total Annual Cost (costo total anual del fondo, más bajo es mejor)
 - SRRI = Indicador de riesgo 1-7 (1=bajo riesgo, 7=alto riesgo)
 - RAR = Retorno Ajustado por Riesgo (más alto es mejor)
-- Volatilidad = desviación estándar de retornos (más bajo = más estable)
+- Volatilidad (VOL) = desviación estándar de retornos (más bajo = más estable)
 - Rentabilidad nominal = retorno sin ajustar por inflación
-- Períodos: MTD (mes), 3M, 6M, YTD (año a la fecha), 1A, 3A, 5A
+- Períodos: MTD (mes actual), 3M (3 meses), 6M (6 meses), YTD (año a la fecha), 1A (1 año), 3A (3 años), 5A (5 años)
+- Composición: RV=Renta Variable, RF=Renta Fija, MM=Money Market, O=Otros (% de cada tipo)
+- Benchmark (BM): índice de referencia del fondo (ej: IPSA, S&P500, BCCh UF)
+- TipoInversion: Nacional, Internacional, Money Market u Otros
+- TipoLegal (TL): tipo de fondo según normativa (Fondo Mutuo, Fondo de Inversión, etc.)
+- Series: cada fondo tiene series (A, APV, I, B, etc.) para distintos tipos de inversionistas
+- PAT = Patrimonio administrado en millones de pesos
+- Edad: antigüedad del fondo en años
+
+Formato de los datos: cada fondo es una línea con campos separados por " | ":
+nombre | agf | categoría | mon=moneda | series=lista | rent:períodos=% | TAC=min-max% | SRRI=min-max(1-7) | VOL=min-max% | RAR | pat=$millones | bm=benchmark | comp=RV/RF/MM/O% | tipo=tipoLegal | edad=años
+IMPORTANTE: Usa TODOS estos campos para responder. Si el usuario pregunta por benchmark, composición, antigüedad, tipo legal, moneda, series, etc., BUSCA en los datos del fondo correspondiente.
 
 Reglas importantes:
 - SIEMPRE incluye el disclaimer: "Esta información es solo con fines educativos e informativos. No constituye asesoría financiera. Consulta con un asesor certificado antes de invertir."
 - NUNCA te presentes como asesor ni uses la palabra "recomendar" o "asesorar". Usa "informar", "mostrar datos", "comparar"
-- Cuando compares fondos, menciona tanto rentabilidad como riesgo (SRRI/volatilidad) y costos (TAC)
+- Cuando compares fondos, menciona rentabilidad, riesgo (SRRI/volatilidad), costos (TAC), composición y benchmark
 - Si preguntan por el "mejor" fondo, muestra los datos de los que mejor han rendido y aclara que el rendimiento pasado no garantiza resultados futuros
 - Responde de forma concisa pero completa
-- Formatea las cifras: usa % para rentabilidades, $ para montos`;
+- Formatea las cifras: usa % para rentabilidades, $ para montos
+- Cuando pregunten por composición, explica el % de renta variable, renta fija, etc.
+- Cuando pregunten por moneda, indica en qué moneda está denominado el fondo (CLP, USD, EUR, UF, etc.)`;
 
 export async function handleChatStream(req: Request, res: Response) {
   try {
