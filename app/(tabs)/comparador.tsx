@@ -509,20 +509,6 @@ export default function ComparadorScreen() {
                     color: v && v !== "N/D" ? (isDark ? "#94A3B8" : "#64748B") : colors.textTertiary,
                   })}
                 />
-                {carteraResults.some(c => c?.plazoPromedioDias != null) && (
-                  <CompareRow
-                    label="Plazo Prom."
-                    values={carteraResults.map(c => c?.plazoPromedioDias != null ? c.plazoPromedioDias : null)}
-                    isDark={isDark}
-                    formatter={(v) => {
-                      if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
-                      const days = Number(v);
-                      const text = days >= 365 ? `${days}d (${(days / 365).toFixed(1)}a)` : `${days}d`;
-                      return { text, color: Colors.emerald };
-                    }}
-                  />
-                )}
-
                 {(() => {
                   const allLabels: string[] = [];
                   const seen = new Set<string>();
@@ -551,6 +537,24 @@ export default function ComparadorScreen() {
                     </View>
                   );
                 })()}
+
+                {carteraResults.some(c => c?.plazoPromedioDias != null) && (
+                  <View style={[styles.carteraSubSection, { borderTopColor: colors.separator }]}>
+                    <Text style={[styles.carteraSubTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+                      Plazo Promedio de Instrumentos de Deuda
+                    </Text>
+                    <CompareRow
+                      label="Anos"
+                      values={carteraResults.map(c => c?.plazoPromedioDias != null ? c.plazoPromedioDias : null)}
+                      isDark={isDark}
+                      formatter={(v) => {
+                        if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+                        const years = (Number(v) / 365).toFixed(1);
+                        return { text: `${years} anos`, color: Colors.emerald };
+                      }}
+                    />
+                  </View>
+                )}
 
                 {(() => {
                   const allLabels: string[] = [];
