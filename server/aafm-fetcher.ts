@@ -456,20 +456,14 @@ function getChileTime(): Date {
   return new Date(chileStr);
 }
 
-function msUntilNextChileHour(targetHour: number): number {
-  const chile = getChileTime();
-  const target = new Date(chile);
-  target.setHours(targetHour, 0, 0, 0);
-  if (chile >= target) {
-    target.setDate(target.getDate() + 1);
-  }
-  const chileNowMs = chile.getTime();
-  const targetMs = target.getTime();
-  return targetMs - chileNowMs;
-}
+const MORNING_START = 9;
+const MORNING_END = 11;
+const MORNING_INTERVAL = 15 * 60 * 1000;
+const NORMAL_INTERVAL = CACHE_TTL;
 
 async function scheduledRefresh() {
-  console.log(`[AAFM-Scheduler] Triggered scheduled refresh at ${getChileTime().toLocaleString("es-CL")}`);
+  const chile = getChileTime();
+  console.log(`[AAFM-Scheduler] Triggered refresh at ${chile.toLocaleString("es-CL")}`);
   try {
     cachedData = await fetchAllFundsData();
     fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
@@ -478,19 +472,55 @@ async function scheduledRefresh() {
   } catch (err: any) {
     console.error("[AAFM-Scheduler] Refresh failed:", err.message);
   }
+  scheduleNext();
+}
+
+function scheduleNext() {
+  if (scheduledRefreshTimer) clearTimeout(scheduledRefreshTimer);
+
+  const chile = getChileTime();
+  const h = chile.getHours();
+  const m = chile.getMinutes();
+
+  let delayMs: number;
+  let label: string;
+
+  if (h >= MORNING_START && h < MORNING_END) {
+    delayMs = MORNING_INTERVAL;
+    label = "15min (horario matinal 9-11)";
+  } else if (h < MORNING_START) {
+    const target = new Date(chile);
+    target.setHours(MORNING_START, 0, 0, 0);
+    delayMs = target.getTime() - chile.getTime();
+    label = `${(delayMs / 60000).toFixed(0)}min (hasta las 9:00)`;
+  } else {
+    const nextMorning = new Date(chile);
+    nextMorning.setDate(nextMorning.getDate() + 1);
+    nextMorning.setHours(MORNING_START, 0, 0, 0);
+    const msToNextMorning = nextMorning.getTime() - chile.getTime();
+
+    if (NORMAL_INTERVAL < msToNextMorning) {
+      delayMs = NORMAL_INTERVAL;
+      label = "6h (horario normal)";
+    } else {
+      delayMs = msToNextMorning;
+      label = `${(delayMs / 3600000).toFixed(1)}h (hasta mañana 9:00)`;
+    }
+  }
+
+  console.log(`[AAFM-Scheduler] Next refresh in ${label} (Chile: ${h}:${String(m).padStart(2, "0")})`);
+  scheduledRefreshTimer = setTimeout(scheduledRefresh, delayMs);
 }
 
 export function startScheduler() {
-  const msTo10am = msUntilNextChileHour(10);
-  const hoursTo10am = (msTo10am / 3600000).toFixed(1);
-  console.log(`[AAFM-Scheduler] Next scheduled refresh in ${hoursTo10am}h (10:00 AM Chile time)`);
+  const chile = getChileTime();
+  const h = chile.getHours();
+  console.log(`[AAFM-Scheduler] Started. Chile time: ${chile.toLocaleString("es-CL")}`);
 
-  if (scheduledRefreshTimer) clearTimeout(scheduledRefreshTimer);
-
-  scheduledRefreshTimer = setTimeout(() => {
+  if (h >= MORNING_START && h < MORNING_END) {
+    console.log(`[AAFM-Scheduler] Within morning window (9-11), refreshing now...`);
     scheduledRefresh();
-    setInterval(() => {
-      scheduledRefresh();
-    }, CACHE_TTL);
-  }, msTo10am);
+  } else {
+    scheduleNext();
+  }
 }
