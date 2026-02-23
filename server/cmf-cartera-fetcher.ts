@@ -642,3 +642,8 @@ export function getCachedCartera(foRun: number): CarteraInversiones | null {
   loadCacheFromFile();
   return carteraCache.get(foRun) || null;
 }
+
+export function getAllCachedCarteras(): Map<number, CarteraInversiones> {
+  loadCacheFromFile();
+  return carteraCache;
+}

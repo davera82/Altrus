@@ -3,20 +3,52 @@ import type { Request, Response } from "express";
 import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData } from "./cmf-parser";
 import { agruparFondos, type FondoAgrupado } from "../lib/fondos-data";
+import { getAllCachedCarteras, type CarteraInversiones } from "./cmf-cartera-fetcher";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
-let cachedSummary: { text: string; ts: number } | null = null;
-const SUMMARY_TTL = 30 * 60 * 1000;
+let cachedSummary: { text: string; ts: number; hash: string } | null = null;
+const SUMMARY_TTL = 6 * 60 * 60 * 1000;
 
 function n(v: number | null | undefined, d = 2): string {
   return v != null ? v.toFixed(d) : "-";
 }
 
-function buildCompactFundLine(f: FondoAgrupado): string {
+function buildCarteraLine(c: CarteraInversiones): string {
+  const parts: string[] = [];
+
+  if (c.monedaBreakdown.length > 0) {
+    const monSlices = c.monedaBreakdown
+      .filter(s => s.pct > 0)
+      .map(s => `${s.label}:${Math.round(s.pct)}%`)
+      .join(",");
+    if (monSlices) parts.push(`monComp=${monSlices}`);
+  }
+
+  if (c.topHoldings.length > 0) {
+    const top5 = c.topHoldings.slice(0, 5).map(h => {
+      const mon = h.moneda && h.moneda !== "-" ? `[${h.moneda}]` : "";
+      return `${h.nombre}${mon}:${n(h.pct, 1)}%`;
+    }).join(",");
+    parts.push(`top=${top5}`);
+  }
+
+  if (c.plazoPromedioDias != null) {
+    parts.push(`plazoDias=${Math.round(c.plazoPromedioDias)}`);
+  }
+
+  const rv = Math.round(c.pctRentaVariable);
+  const rf = Math.round(c.pctRentaFija);
+  const ot = Math.round(c.pctOtros);
+  parts.push(`cartera=RV${rv}/RF${rf}/O${ot}`);
+
+  return parts.join(" | ");
+}
+
+function buildCompactFundLine(f: FondoAgrupado, cartera: CarteraInversiones | undefined): string {
   const series = f.series.map(s => s.serie).join(",");
   const tac = f.tacRange ? `${n(f.tacRange.min)}-${n(f.tacRange.max)}` : "-";
   const srri = f.srriRange ? `${f.srriRange.min}-${f.srriRange.max}` : "-";
@@ -28,14 +60,16 @@ function buildCompactFundLine(f: FondoAgrupado): string {
   const pat = f.patrimonio != null ? Math.round(f.patrimonio / 1e6) : "-";
   const edad = f.antiguedadAnos ?? "-";
 
-  return `${f.nombre} | ${f.agf} | ${f.categoriaDetalle || f.categoria} | mon=${f.moneda} | inv=${f.tipoInversion} | series=${series} | rent:MTD=${n(f.bestRentMtd)}%,3M=${n(f.bestRent3m)}%,6M=${n(f.bestRent6m)}%,YTD=${n(f.bestRentYtd)}%,1A=${n(f.bestRent1a)}%,3A=${n(f.bestRent3a)}%,5A=${n(f.bestRent5a)}% | TAC=${tac}% | SRRI=${srri} | VOL=${vol}% | RAR=${n(f.bestRar)} | pat=$${pat}M | bm=${f.benchmark} | comp=RV${rv}/RF${rf}/MM${mm}/O${ot} | tipo=${f.tipoFondo || "-"} | edad=${edad}a`;
+  let line = `${f.nombre} | ${f.agf} | ${f.categoriaDetalle || f.categoria} | mon=${f.moneda} | inv=${f.tipoInversion} | series=${series} | rent:MTD=${n(f.bestRentMtd)}%,3M=${n(f.bestRent3m)}%,6M=${n(f.bestRent6m)}%,YTD=${n(f.bestRentYtd)}%,1A=${n(f.bestRent1a)}%,3A=${n(f.bestRent3a)}%,5A=${n(f.bestRent5a)}% | TAC=${tac}% | SRRI=${srri} | VOL=${vol}% | RAR=${n(f.bestRar)} | pat=$${pat}M | bm=${f.benchmark} | comp=RV${rv}/RF${rf}/MM${mm}/O${ot} | tipo=${f.tipoFondo || "-"} | edad=${edad}a`;
+
+  if (cartera) {
+    line += ` | ${buildCarteraLine(cartera)}`;
+  }
+
+  return line;
 }
 
 async function buildFundSummary(): Promise<string> {
-  if (cachedSummary && Date.now() - cachedSummary.ts < SUMMARY_TTL) {
-    return cachedSummary.text;
-  }
-
   let data;
   try {
     data = await getAAFMData();
@@ -45,6 +79,15 @@ async function buildFundSummary(): Promise<string> {
 
   const agrupados = agruparFondos(data);
   const sorted = [...agrupados].sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));
+
+  const carteras = getAllCachedCarteras();
+  const carteraCount = carteras.size;
+
+  const dataHash = `${data.length}-${agrupados.length}-${carteraCount}`;
+
+  if (cachedSummary && Date.now() - cachedSummary.ts < SUMMARY_TTL && cachedSummary.hash === dataHash) {
+    return cachedSummary.text;
+  }
 
   const agfs = [...new Set(data.map(f => f.agf))].sort();
   const cats = [...new Set(data.map(f => f.categoria))].sort();
@@ -59,20 +102,23 @@ async function buildFundSummary(): Promise<string> {
     return `${cat}:${funds.length}fondos,1Aprom=${n(avg1a)}%,TACprom=${n(avgTac)}%`;
   }).join("\n");
 
-  const allFundsList = sorted.map(buildCompactFundLine).join("\n");
+  const allFundsList = sorted.map(f => {
+    const c = carteras.get(f.foRun);
+    return buildCompactFundLine(f, c);
+  }).join("\n");
 
-  const summary = `FONDOS MUTUOS CHILE (${agrupados.length} fondos, ${data.length} series, ${agfs.length} AGFs)
+  const summary = `FONDOS MUTUOS CHILE (${agrupados.length} fondos, ${data.length} series, ${agfs.length} AGFs, ${carteraCount} con cartera CMF)
 MONEDAS DISPONIBLES: ${monedas.join(",")}
 AGFs: ${agfs.join(",")}
 
 CATEGORÍAS (nombre:cant,rent1Aprom,TACprom):
 ${catStats}
 
-TODOS LOS FONDOS (cada línea tiene: nombre | agf | categoría | mon=moneda | inv=tipoInversión(Nac/Intl) | series=lista | rent:períodos | TAC=% | SRRI=1-7 | VOL=% | RAR | pat=$M | bm=benchmark | comp=RV/RF/MM/O% | tipo=legal | edad=años):
+TODOS LOS FONDOS (cada línea: nombre | agf | categoría | mon=monedaDenom | inv=tipoInversión | series | rent:períodos | TAC | SRRI | VOL | RAR | pat | bm=benchmark | comp=RV/RF/MM/O% | tipo | edad | [si hay cartera CMF: monComp=desglose% | top=5mayores | plazoDias | cartera=RV/RF/O%]):
 ${allFundsList}`;
 
-  console.log(`[Chat] Summary: ${summary.length} chars, ${agrupados.length} funds`);
-  cachedSummary = { text: summary, ts: Date.now() };
+  console.log(`[Chat] Summary: ${summary.length} chars, ${agrupados.length} funds, ${carteraCount} carteras`);
+  cachedSummary = { text: summary, ts: Date.now(), hash: dataHash };
   return summary;
 }
 
@@ -98,17 +144,21 @@ Conocimientos clave:
 - Volatilidad (VOL) = desviación estándar de retornos (más bajo = más estable)
 - Rentabilidad nominal = retorno sin ajustar por inflación
 - Períodos: MTD (mes actual), 3M (3 meses), 6M (6 meses), YTD (año a la fecha), 1A (1 año), 3A (3 años), 5A (5 años)
-- Composición: RV=Renta Variable, RF=Renta Fija, MM=Money Market, O=Otros (% de cada tipo)
+- Composición estimada: RV=Renta Variable, RF=Renta Fija, MM=Money Market, O=Otros (% de cada tipo)
 - Benchmark (BM): índice de referencia del fondo (ej: IPSA, S&P500, BCCh UF)
-- TipoInversion: Nacional, Internacional, Money Market u Otros
-- TipoLegal (TL): tipo de fondo según normativa (Fondo Mutuo, Fondo de Inversión, etc.)
+- TipoInversion (inv): Nacional (activos en CLP), Internacional (activos en USD/EUR/etc), Money Market
+- TipoLegal (TL): tipo de fondo según normativa
 - Series: cada fondo tiene series (A, APV, I, B, etc.) para distintos tipos de inversionistas
 - PAT = Patrimonio administrado en millones de pesos
 - Edad: antigüedad del fondo en años
+- monComp = Composición por MONEDA de la cartera real (ej: CLP:60%,USD:30%,EUR:10%)
+- top = Top 5 activos subyacentes de la cartera real (nombre[moneda]:ponderación%)
+- cartera = Composición real CMF de la cartera (RV/RF/O%)
+- plazoDias = Plazo promedio ponderado de vencimiento (para fondos de deuda)
 
 Formato de los datos: cada fondo es una línea con campos separados por " | ":
-nombre | agf | categoría | mon=monedaDenominación | inv=tipoInversión(Nacional/Internacional/MoneyMarket) | series=lista | rent:períodos=% | TAC=min-max% | SRRI=min-max(1-7) | VOL=min-max% | RAR | pat=$millones | bm=benchmark | comp=RV/RF/MM/O% | tipo=tipoLegal | edad=años
-IMPORTANTE: Usa TODOS estos campos para responder. El campo "mon" es la moneda de denominación del fondo. El campo "inv" indica si invierte en activos nacionales (CLP) o internacionales (USD/EUR/etc). Si preguntan por exposición cambiaria: Nacional=principalmente CLP, Internacional=exposición a monedas extranjeras (USD, EUR, etc).
+nombre | agf | categoría | mon=monedaDenom | inv=tipoInversión | series | rent:períodos | TAC | SRRI | VOL | RAR | pat | bm | comp=estimado | tipo | edad | [monComp=monedas% | top=activos | plazoDias | cartera=real]
+IMPORTANTE: Los campos monComp, top, plazoDias y cartera solo aparecen para fondos que tienen datos de cartera CMF. Si preguntan por composición de moneda o activos subyacentes y el fondo no tiene estos campos, indica que no hay cartera CMF disponible para ese fondo.
 
 Reglas importantes:
 - SIEMPRE incluye el disclaimer: "Esta información es solo con fines educativos e informativos. No constituye asesoría financiera. Consulta con un asesor certificado antes de invertir."
@@ -117,8 +167,8 @@ Reglas importantes:
 - Si preguntan por el "mejor" fondo, muestra los datos de los que mejor han rendido y aclara que el rendimiento pasado no garantiza resultados futuros
 - Responde de forma concisa pero completa
 - Formatea las cifras: usa % para rentabilidades, $ para montos
-- Cuando pregunten por composición, explica el % de renta variable, renta fija, etc.
-- Cuando pregunten por moneda, indica en qué moneda está denominado el fondo (CLP, USD, EUR, UF, etc.)`;
+- Cuando pregunten por composición de moneda, usa monComp si está disponible
+- Cuando pregunten por activos subyacentes/holdings, usa top si está disponible`;
 
 export async function handleChatStream(req: Request, res: Response) {
   try {
@@ -137,6 +187,9 @@ export async function handleChatStream(req: Request, res: Response) {
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
+
+    const userMsgCount = messages.filter((m: any) => m.role === "user").length;
+    console.log(`[Chat] Msg #${userMsgCount}, system: ${systemMessage.content.length} chars (cached by OpenAI prefix caching)`);
 
     const stream = await openai.chat.completions.create({
       model: "gpt-5.2",
