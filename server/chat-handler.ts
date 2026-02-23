@@ -112,6 +112,28 @@ async function buildFundSummary(): Promise<string> {
     return buildCompactFundLine(f, c);
   }).join("\n");
 
+  const monCompByAgf = new Map<string, { nombre: string; monComp: string }[]>();
+  for (const f of sorted) {
+    const c = carteras.get(f.foRun);
+    if (c && c.monedaBreakdown && c.monedaBreakdown.length > 0) {
+      const slices = c.monedaBreakdown
+        .filter(s => s.pct > 0)
+        .map(s => `${s.label}:${Math.round(s.pct)}%`)
+        .join(",");
+      if (slices) {
+        if (!monCompByAgf.has(f.agf)) monCompByAgf.set(f.agf, []);
+        monCompByAgf.get(f.agf)!.push({ nombre: f.nombre, monComp: slices });
+      }
+    }
+  }
+
+  const monCompSection = [...monCompByAgf.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([agf, funds]) => {
+      const lines = funds.map(f => `  ${f.nombre}: ${f.monComp}`).join("\n");
+      return `[${agf}]\n${lines}`;
+    }).join("\n");
+
   const summary = `FONDOS MUTUOS CHILE (${agrupados.length} fondos, ${data.length} series, ${agfs.length} AGFs, ${carteraCount} con cartera CMF)
 MONEDAS DISPONIBLES: ${monedas.join(",")}
 AGFs: ${agfs.join(",")}
@@ -119,7 +141,11 @@ AGFs: ${agfs.join(",")}
 CATEGORÍAS (nombre:cant,rent1Aprom,TACprom):
 ${catStats}
 
-TODOS LOS FONDOS (cada línea: nombre | agf | categoría | mon=monedaDenom | inv=tipoInversión | series | rent:períodos | TAC | SRRI | VOL | RAR | pat | bm=benchmark | comp=RV/RF/MM/O% | tipo | edad | [si hay cartera CMF: monComp=desglose% | top=5mayores | plazoDias | cartera=RV/RF/O%]):
+COMPOSICIÓN POR MONEDA DE CADA FONDO (monComp) - DATOS REALES CMF:
+(Usa esta sección para responder preguntas sobre qué % de cada moneda tiene un fondo en su cartera)
+${monCompSection}
+
+TODOS LOS FONDOS (cada línea: nombre | agf | categoría | mon | inv | series | rent | TAC | SRRI | VOL | RAR | pat | bm | comp | tipo | edad | monComp | top | plazoDias | cartera):
 ${allFundsList}`;
 
   console.log(`[Chat] Summary: ${summary.length} chars, ${agrupados.length} funds, ${carteraCount} carteras`);
@@ -162,8 +188,8 @@ Conocimientos clave:
 - plazoDias = Plazo promedio ponderado de vencimiento (para fondos de deuda)
 
 Formato de los datos: cada fondo es una línea con campos separados por " | ":
-nombre | agf | categoría | mon=monedaDenom | inv=tipoInversión | series | rent:períodos | TAC | SRRI | VOL | RAR | pat | bm | comp=estimado | tipo | edad | [monComp=monedas% | top=activos | plazoDias | cartera=real]
-IMPORTANTE: Los campos monComp, top, plazoDias y cartera solo aparecen para fondos que tienen datos de cartera CMF. Si preguntan por composición de moneda o activos subyacentes y el fondo no tiene estos campos, indica que no hay cartera CMF disponible para ese fondo.
+nombre | agf | categoría | mon=monedaDenom | inv=tipoInversión | series | rent:períodos | TAC | SRRI | VOL | RAR | pat | bm | comp=estimado | tipo | edad | monComp=monedas% | top=activos | plazoDias | cartera=real
+IMPORTANTE SOBRE DATOS DE CARTERA: Prácticamente TODOS los fondos (99.8%) tienen datos de cartera CMF incluyendo monComp (composición por moneda), top (activos subyacentes) y cartera (RV/RF/O%). SIEMPRE busca el campo monComp= en la línea del fondo antes de decir que no tienes la información. Los datos ESTÁN en el listado de fondos abajo. Busca con cuidado el fondo por nombre y AGF, y extrae el campo monComp=. NUNCA digas que no tienes información de moneda/cartera sin antes verificar que realmente no aparece monComp= en la línea del fondo.
 
 Reglas importantes:
 - SIEMPRE incluye el disclaimer: "Esta información es solo con fines educativos e informativos. No constituye asesoría financiera. Consulta con un asesor certificado antes de invertir."
