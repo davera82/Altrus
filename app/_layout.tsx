@@ -7,6 +7,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
 import { FondosProvider } from "@/lib/fondos-context";
+import { ChatFAB } from "@/components/ChatOverlay";
 import {
   useFonts,
   Inter_400Regular,
@@ -52,9 +53,10 @@ export default function RootLayout() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <FondosProvider>
-          <GestureHandlerRootView>
+          <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
               <RootLayoutNav />
+              <ChatFAB />
             </KeyboardProvider>
           </GestureHandlerRootView>
         </FondosProvider>

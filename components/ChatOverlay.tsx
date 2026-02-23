@@ -10,6 +10,8 @@ import {
   useColorScheme,
   StyleSheet,
   ActivityIndicator,
+  Modal,
+  Dimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,19 +26,68 @@ interface ChatMessage {
   isStreaming?: boolean;
 }
 
-const SUGGESTIONS = [
-  "¿Cuáles son los fondos con mejor rentabilidad este año?",
-  "¿Qué fondo tiene el menor costo (TAC)?",
-  "Compara fondos de deuda vs accionarios",
-  "¿Qué fondo recomiendas para perfil conservador?",
-];
+function stripMarkdown(text: string): string {
+  let result = text;
+  result = result.replace(/^#{1,6}\s+/gm, "");
+  result = result.replace(/\*\*\*(.+?)\*\*\*/g, "$1");
+  result = result.replace(/\*\*(.+?)\*\*/g, "$1");
+  result = result.replace(/\*(.+?)\*/g, "$1");
+  result = result.replace(/___(.+?)___/g, "$1");
+  result = result.replace(/__(.+?)__/g, "$1");
+  result = result.replace(/_(.+?)_/g, "$1");
+  result = result.replace(/^[\s]*[-*+]\s+/gm, "  ");
+  result = result.replace(/`{3}[\s\S]*?`{3}/g, (match) => match.replace(/`{3}\w*\n?/g, "").trim());
+  result = result.replace(/`([^`]+)`/g, "$1");
+  result = result.replace(/^\s*---+\s*$/gm, "");
+  result = result.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  return result;
+}
 
 let msgCounter = 0;
 function genId() {
   return `msg_${Date.now()}_${++msgCounter}`;
 }
 
-export default function ChatScreen() {
+export function ChatFAB() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const insets = useSafeAreaInsets();
+  const isWeb = Platform.OS === "web";
+  const [visible, setVisible] = useState(false);
+
+  const bottomOffset = isWeb ? 84 + 34 : 90 + insets.bottom;
+
+  return (
+    <>
+      <TouchableOpacity
+        style={[
+          styles.fab,
+          {
+            backgroundColor: Colors.emerald,
+            bottom: bottomOffset,
+            right: 16,
+          },
+        ]}
+        onPress={() => setVisible(true)}
+        activeOpacity={0.8}
+        testID="chat-fab"
+      >
+        <Ionicons name="chatbubble-ellipses" size={26} color="#FFFFFF" />
+      </TouchableOpacity>
+
+      <Modal
+        visible={visible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setVisible(false)}
+      >
+        <ChatModal onClose={() => setVisible(false)} />
+      </Modal>
+    </>
+  );
+}
+
+function ChatModal({ onClose }: { onClose: () => void }) {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
@@ -103,10 +154,11 @@ export default function ChatScreen() {
             const event = JSON.parse(line.slice(6));
             if (event.content) {
               fullContent += event.content;
+              const cleaned = stripMarkdown(fullContent);
               setMessages(prev =>
                 prev.map(m =>
                   m.id === assistantMsg.id
-                    ? { ...m, content: fullContent }
+                    ? { ...m, content: cleaned }
                     : m
                 )
               );
@@ -132,7 +184,7 @@ export default function ChatScreen() {
       setMessages(prev =>
         prev.map(m =>
           m.id === assistantMsg.id
-            ? { ...m, isStreaming: false }
+            ? { ...m, content: stripMarkdown(fullContent), isStreaming: false }
             : m
         )
       );
@@ -199,41 +251,34 @@ export default function ChatScreen() {
         Hola, soy Clarity
       </Text>
       <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-        Tu asesor de fondos mutuos chilenos. Pregúntame lo que quieras sobre rentabilidad, riesgo, costos o comparaciones.
+        Consulta información sobre fondos mutuos chilenos: rentabilidad, riesgo, costos y comparaciones.
       </Text>
-      <View style={styles.suggestionsContainer}>
-        {SUGGESTIONS.map((s, i) => (
-          <TouchableOpacity
-            key={i}
-            style={[styles.suggestion, { backgroundColor: isDark ? Colors.navyLight : "#FFFFFF", borderColor: colors.cardBorder }]}
-            onPress={() => sendMessage(s)}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="arrow-forward-circle-outline" size={16} color={colors.tint} style={{ marginRight: 8 }} />
-            <Text style={[styles.suggestionText, { color: colors.text }]} numberOfLines={2}>
-              {s}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
     </View>
-  ), [colors, isDark, sendMessage]);
+  ), [colors, isDark]);
 
   const topPadding = isWeb ? 67 : 0;
-  const bottomPadding = isWeb ? 34 : 0;
 
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
     >
       <View style={[styles.header, { backgroundColor: isDark ? Colors.navy : Colors.deepBlue, paddingTop: insets.top + (isWeb ? topPadding : 12) }]}>
-        <Text style={styles.headerTitle}>Clarity Chat</Text>
-        <Text style={styles.headerSubtitle}>Asesor de Fondos Mutuos</Text>
+        <TouchableOpacity
+          onPress={onClose}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          style={styles.closeButton}
+        >
+          <Ionicons name="chevron-down" size={24} color="#FFFFFF" />
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Clarity</Text>
+          <Text style={styles.headerSubtitle}>Información de Fondos Mutuos</Text>
+        </View>
         {messages.length > 0 && (
           <TouchableOpacity
-            style={styles.clearButton}
+            style={styles.clearBtn}
             onPress={() => setMessages([])}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
@@ -257,11 +302,11 @@ export default function ChatScreen() {
         />
       )}
 
-      <View style={[styles.inputContainer, { backgroundColor: colors.background, borderTopColor: colors.separator, paddingBottom: Math.max(insets.bottom, isWeb ? bottomPadding : 8) }]}>
+      <View style={[styles.inputContainer, { backgroundColor: colors.background, borderTopColor: colors.separator, paddingBottom: Math.max(insets.bottom, isWeb ? 34 : 8) }]}>
         <View style={[styles.inputRow, { backgroundColor: isDark ? Colors.navyLight : "#F1F5F9", borderColor: colors.cardBorder }]}>
           <TextInput
             style={[styles.input, { color: colors.text }]}
-            placeholder="Pregunta sobre fondos mutuos..."
+            placeholder="Escribe tu consulta..."
             placeholderTextColor={colors.textTertiary}
             value={input}
             onChangeText={setInput}
@@ -291,28 +336,55 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
+  fab: {
+    position: "absolute",
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    zIndex: 1000,
+  },
   container: {
     flex: 1,
   },
   header: {
-    paddingHorizontal: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
     paddingBottom: 14,
   },
+  closeButton: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerCenter: {
+    flex: 1,
+    marginLeft: 8,
+  },
   headerTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontFamily: "Inter_700Bold",
     color: "#FFFFFF",
   },
   headerSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: "Inter_400Regular",
     color: "#94A3B8",
-    marginTop: 2,
+    marginTop: 1,
   },
-  clearButton: {
-    position: "absolute",
-    right: 20,
-    bottom: 14,
+  clearBtn: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
   },
   messagesList: {
     paddingHorizontal: 16,
@@ -406,24 +478,5 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     textAlign: "center",
     lineHeight: 22,
-    marginBottom: 28,
-  },
-  suggestionsContainer: {
-    width: "100%",
-    gap: 10,
-  },
-  suggestion: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  suggestionText: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 20,
   },
 });
