@@ -359,6 +359,10 @@ export default function ComparadorScreen() {
 
         {selected.length >= 2 && (
           <View style={[styles.tableContainer, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+            <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "rgba(16,185,129,0.05)" }]}>
+              <Ionicons name="information-circle-outline" size={14} color={Colors.emerald} />
+              <Text style={[styles.sectionDividerText, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>Caracteristicas del Fondo</Text>
+            </View>
             <CompareRow label="AGF" values={selected.map((f) => f.agf)} isDark={isDark} />
             <CompareRow label="Moneda" values={selected.map((f) => f.moneda)} isDark={isDark} />
             <CompareRow label="Categoria" values={selected.map((f) => f.categoriaDetalle)} isDark={isDark} />
@@ -367,6 +371,21 @@ export default function ComparadorScreen() {
               <CompareRow label="Tipo Legal" values={selected.map((f) => f.tipoFondo || "N/D")} isDark={isDark} />
             )}
             <CompareRow label="Series" values={selected.map((f) => `${f.seriesCount}`)} isDark={isDark} />
+            <CompareRow label="Benchmark" values={selected.map((f) => f.benchmark)} isDark={isDark} />
+            <CompareRow
+              label="Patrimonio"
+              values={selected.map((f) => f.patrimonio)}
+              isDark={isDark}
+              formatter={(v) => {
+                if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
+                return { text: formatPatrimonio(Number(v)), color: isDark ? "#60A5FA" : "#3B82F6" };
+              }}
+            />
+
+            <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "rgba(16,185,129,0.05)" }]}>
+              <Ionicons name="shield-checkmark-outline" size={14} color={Colors.emerald} />
+              <Text style={[styles.sectionDividerText, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>Metricas de Riesgo</Text>
+            </View>
             <CompareRow
               label="SRRI"
               values={selected.map((f) => f.bestSrri)}
@@ -410,16 +429,6 @@ export default function ComparadorScreen() {
               }}
             />
             <CompareRow
-              label="Patrimonio"
-              values={selected.map((f) => f.patrimonio)}
-              isDark={isDark}
-              formatter={(v) => {
-                if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
-                return { text: formatPatrimonio(Number(v)), color: isDark ? "#60A5FA" : "#3B82F6" };
-              }}
-            />
-            <CompareRow label="Benchmark" values={selected.map((f) => f.benchmark)} isDark={isDark} />
-            <CompareRow
               label="Sharpe"
               values={selected.map((f) => f.consistencia.sharpe)}
               isDark={isDark}
@@ -428,6 +437,11 @@ export default function ComparadorScreen() {
                 return { text: Number(v).toFixed(2), color: getSharpeColor(Number(v), isDark) };
               }}
             />
+
+            <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "rgba(16,185,129,0.05)" }]}>
+              <Ionicons name="trending-up-outline" size={14} color={Colors.emerald} />
+              <Text style={[styles.sectionDividerText, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>Rentabilidad</Text>
+            </View>
             <CompareRow label="MTD" values={selected.map((f) => f.bestRentMtd)} isDark={isDark} formatter={rentFormatter} />
             <CompareRow label="3 Meses" values={selected.map((f) => f.bestRent3m)} isDark={isDark} formatter={rentFormatter} />
             <CompareRow label="6 Meses" values={selected.map((f) => f.bestRent6m)} isDark={isDark} formatter={rentFormatter} />
@@ -799,6 +813,18 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   tableContainer: { marginHorizontal: 16, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, borderWidth: 1, borderTopWidth: 0, overflow: "hidden" },
+  sectionDivider: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  sectionDividerText: {
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
   tableHeader: {
     flexDirection: "row",
     paddingVertical: 12,
