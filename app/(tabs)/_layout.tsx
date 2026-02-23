@@ -26,6 +26,10 @@ function NativeTabLayout() {
         <Icon sf={{ default: "chart.line.uptrend.xyaxis", selected: "chart.line.uptrend.xyaxis" }} md="show_chart" />
         <Label>Mercados</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="carteras">
+        <Icon sf={{ default: "briefcase", selected: "briefcase.fill" }} md="business_center" />
+        <Label>Carteras</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="educacion">
         <Icon sf={{ default: "book", selected: "book.fill" }} md="school" />
         <Label>Aprende</Label>
@@ -109,6 +113,15 @@ function ClassicTabLayout() {
           title: "Mercados",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="trending-up" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="carteras"
+        options={{
+          title: "Carteras",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="briefcase" size={size} color={color} />
           ),
         }}
       />

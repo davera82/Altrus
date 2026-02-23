@@ -8,6 +8,7 @@ import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
+import { storage } from "./storage";
 
 const reglamentoCache = new Map<number, { url: string; ts: number }>();
 const REGLAMENTO_CACHE_TTL = 12 * 60 * 60 * 1000;
@@ -261,6 +262,198 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err: any) {
       console.error("Error fetching news:", err);
       res.status(500).json({ error: "Error al obtener noticias", message: err.message });
+    }
+  });
+
+  app.get("/api/portfolios", async (_req, res) => {
+    try {
+      const all = await storage.getPortfolios();
+      const result = [];
+      for (const p of all) {
+        const holdings = await storage.getHoldings(p.id);
+        result.push({ ...p, holdingsCount: holdings.length, totalInvested: holdings.reduce((s, h) => s + parseFloat(h.amountInvested), 0) });
+      }
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al obtener carteras", message: err.message });
+    }
+  });
+
+  app.post("/api/portfolios", async (req, res) => {
+    try {
+      const { name, description } = req.body;
+      if (!name) return res.status(400).json({ error: "Nombre requerido" });
+      const created = await storage.createPortfolio({ name, description: description || null });
+      res.json(created);
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al crear cartera", message: err.message });
+    }
+  });
+
+  app.get("/api/portfolios/:id", async (req, res) => {
+    try {
+      const portfolio = await storage.getPortfolio(req.params.id);
+      if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+      const holdings = await storage.getHoldings(portfolio.id);
+
+      let data;
+      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+
+      const fundMap = new Map<string, any>();
+      for (const f of data) {
+        fundMap.set(`${f.foRun}-${f.serie}`, f);
+      }
+
+      const enrichedHoldings = [];
+      let totalInvested = 0;
+      let weightedReturn1a = 0;
+      let weightedVol = 0;
+      let volCount = 0;
+      const allocationRV: number[] = [];
+      const allocationRF: number[] = [];
+      const allocationOtros: number[] = [];
+      const currencyAmounts = new Map<string, number>();
+      const tacValues: number[] = [];
+      const srriValues: number[] = [];
+      const amounts: number[] = [];
+
+      for (const h of holdings) {
+        const fundKey = `${h.foRun}-${h.serie}`;
+        const fund = fundMap.get(fundKey);
+        const amt = parseFloat(h.amountInvested);
+        totalInvested += amt;
+        amounts.push(amt);
+
+        if (fund) {
+          if (fund.rentNominal1a != null) weightedReturn1a += fund.rentNominal1a * amt;
+          if (fund.volatilidad != null) { weightedVol += fund.volatilidad * amt; volCount += amt; }
+          if (fund.tac != null) tacValues.push(fund.tac);
+          if (fund.srri != null) srriValues.push(fund.srri);
+          currencyAmounts.set(fund.moneda, (currencyAmounts.get(fund.moneda) || 0) + amt);
+
+          const cartera = getCachedCartera(h.foRun);
+          if (cartera) {
+            allocationRV.push((cartera.rentaVariable || 0) * amt);
+            allocationRF.push((cartera.rentaFija || 0) * amt);
+            allocationOtros.push((cartera.otros || 0) * amt);
+          }
+
+          enrichedHoldings.push({
+            ...h,
+            nombre: fund.nombre,
+            agf: fund.agf,
+            categoria: fund.categoria,
+            moneda: fund.moneda,
+            rentMtd: fund.rentMtd,
+            rent3m: fund.rent3m,
+            rent6m: fund.rent6m,
+            rentYtd: fund.rentYtd,
+            rentNominal1a: fund.rentNominal1a,
+            rentNominal3a: fund.rentNominal3a,
+            rentNominal5a: fund.rentNominal5a,
+            tac: fund.tac,
+            srri: fund.srri,
+            volatilidad: fund.volatilidad,
+            indRarPond: fund.indRarPond,
+          });
+        } else {
+          enrichedHoldings.push({ ...h, nombre: `Fondo ${h.foRun}`, agf: "N/D", categoria: "N/D", moneda: "CLP" });
+        }
+      }
+
+      const consolidatedReturn1a = totalInvested > 0 ? weightedReturn1a / totalInvested : null;
+      const consolidatedVol = volCount > 0 ? weightedVol / volCount : null;
+      const allocationTotal = totalInvested || 1;
+      const allocation = {
+        rentaVariable: allocationRV.reduce((s, v) => s + v, 0) / allocationTotal,
+        rentaFija: allocationRF.reduce((s, v) => s + v, 0) / allocationTotal,
+        otros: allocationOtros.reduce((s, v) => s + v, 0) / allocationTotal,
+      };
+      const currencyDistribution = Array.from(currencyAmounts.entries()).map(([currency, amount]) => ({
+        currency,
+        amount,
+        pct: totalInvested > 0 ? Math.round((amount / totalInvested) * 1000) / 10 : 0,
+      })).sort((a, b) => b.amount - a.amount);
+
+      const weightedReturns: Record<string, number | null> = {};
+      for (const period of ["rentMtd", "rent3m", "rent6m", "rentYtd", "rentNominal1a", "rentNominal3a", "rentNominal5a"] as const) {
+        let wSum = 0, wTotal = 0;
+        for (let i = 0; i < enrichedHoldings.length; i++) {
+          const val = (enrichedHoldings[i] as any)[period];
+          if (val != null) { wSum += val * amounts[i]; wTotal += amounts[i]; }
+        }
+        weightedReturns[period] = wTotal > 0 ? Math.round((wSum / wTotal) * 100) / 100 : null;
+      }
+
+      res.json({
+        portfolio,
+        holdings: enrichedHoldings,
+        metrics: {
+          totalInvested,
+          holdingsCount: enrichedHoldings.length,
+          consolidatedReturn1a: consolidatedReturn1a != null ? Math.round(consolidatedReturn1a * 100) / 100 : null,
+          consolidatedVol: consolidatedVol != null ? Math.round(consolidatedVol * 100) / 100 : null,
+          tacRange: tacValues.length > 0 ? { min: Math.min(...tacValues), max: Math.max(...tacValues) } : null,
+          srriRange: srriValues.length > 0 ? { min: Math.min(...srriValues), max: Math.max(...srriValues) } : null,
+          allocation,
+          currencyDistribution,
+          weightedReturns,
+        },
+      });
+    } catch (err: any) {
+      console.error("Error fetching portfolio:", err);
+      res.status(500).json({ error: "Error al obtener cartera", message: err.message });
+    }
+  });
+
+  app.put("/api/portfolios/:id", async (req, res) => {
+    try {
+      const { name, description } = req.body;
+      const updated = await storage.updatePortfolio(req.params.id, { name, description });
+      if (!updated) return res.status(404).json({ error: "Cartera no encontrada" });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al actualizar cartera", message: err.message });
+    }
+  });
+
+  app.delete("/api/portfolios/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deletePortfolio(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "Cartera no encontrada" });
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al eliminar cartera", message: err.message });
+    }
+  });
+
+  app.post("/api/portfolios/:id/holdings", async (req, res) => {
+    try {
+      const { foRun, serie, purchaseDate, amountInvested, notes } = req.body;
+      if (!foRun || !serie || !purchaseDate || !amountInvested) {
+        return res.status(400).json({ error: "foRun, serie, purchaseDate y amountInvested son requeridos" });
+      }
+      const holding = await storage.addHolding({
+        portfolioId: req.params.id,
+        foRun: parseInt(foRun, 10),
+        serie,
+        purchaseDate,
+        amountInvested: String(amountInvested),
+        notes: notes || null,
+      });
+      res.json(holding);
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al agregar fondo", message: err.message });
+    }
+  });
+
+  app.delete("/api/portfolios/:id/holdings/:holdingId", async (req, res) => {
+    try {
+      const deleted = await storage.removeHolding(req.params.holdingId);
+      if (!deleted) return res.status(404).json({ error: "Fondo no encontrado en cartera" });
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al eliminar fondo", message: err.message });
     }
   });
 

@@ -1,0 +1,266 @@
+import React, { useState, useCallback } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  TextInput,
+  Modal,
+  ActivityIndicator,
+  Platform,
+  useColorScheme,
+  Alert,
+} from "react-native";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Colors from "@/constants/colors";
+import { apiRequest } from "@/lib/query-client";
+
+interface PortfolioSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  holdingsCount: number;
+  totalInvested: number;
+  createdAt: string;
+}
+
+function formatCurrency(val: number): string {
+  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
+  if (val >= 1_000) return `$${(val / 1_000).toFixed(0)}K`;
+  return `$${val.toFixed(0)}`;
+}
+
+export default function CarterasScreen() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const colors = isDark ? Colors.dark : Colors.light;
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const isWeb = Platform.OS === "web";
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+
+  const { data: portfolios, isLoading } = useQuery<PortfolioSummary[]>({
+    queryKey: ["/api/portfolios"],
+    staleTime: 1000 * 30,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (body: { name: string; description: string }) => {
+      const res = await apiRequest("POST", "/api/portfolios", body);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/portfolios"] });
+      setShowCreate(false);
+      setNewName("");
+      setNewDesc("");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/portfolios/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/portfolios"] });
+    },
+  });
+
+  const handleDelete = useCallback((id: string, name: string) => {
+    if (Platform.OS === "web") {
+      if (confirm(`¿Eliminar cartera "${name}"?`)) {
+        deleteMutation.mutate(id);
+      }
+    } else {
+      Alert.alert("Eliminar Cartera", `¿Eliminar "${name}"?`, [
+        { text: "Cancelar", style: "cancel" },
+        { text: "Eliminar", style: "destructive", onPress: () => deleteMutation.mutate(id) },
+      ]);
+    }
+  }, [deleteMutation]);
+
+  const renderPortfolio = ({ item }: { item: PortfolioSummary }) => (
+    <TouchableOpacity
+      style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+      onPress={() => router.push(`/cartera/${item.id}`)}
+      activeOpacity={0.7}
+    >
+      <View style={styles.cardHeader}>
+        <View style={styles.cardIcon}>
+          <Ionicons name="briefcase" size={22} color={Colors.emerald} />
+        </View>
+        <View style={styles.cardTitleWrap}>
+          <Text style={[styles.cardName, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
+          {item.description ? (
+            <Text style={[styles.cardDesc, { color: colors.textSecondary }]} numberOfLines={1}>{item.description}</Text>
+          ) : null}
+        </View>
+        <TouchableOpacity onPress={() => handleDelete(item.id, item.name)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <Ionicons name="trash-outline" size={18} color={colors.textTertiary} />
+        </TouchableOpacity>
+      </View>
+      <View style={[styles.cardStats, { borderTopColor: colors.separator }]}>
+        <View style={styles.statItem}>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Fondos</Text>
+          <Text style={[styles.statValue, { color: colors.text }]}>{item.holdingsCount}</Text>
+        </View>
+        <View style={[styles.statDivider, { backgroundColor: colors.separator }]} />
+        <View style={styles.statItem}>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Invertido</Text>
+          <Text style={[styles.statValue, { color: colors.text }]}>
+            {item.totalInvested > 0 ? formatCurrency(item.totalInvested) : "—"}
+          </Text>
+        </View>
+        <View style={[styles.statDivider, { backgroundColor: colors.separator }]} />
+        <View style={styles.statItem}>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Creada</Text>
+          <Text style={[styles.statValue, { color: colors.text }]}>
+            {new Date(item.createdAt).toLocaleDateString("es-CL", { day: "2-digit", month: "short" })}
+          </Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+
+  const EmptyState = () => (
+    <View style={styles.emptyWrap}>
+      <Ionicons name="briefcase-outline" size={48} color={colors.textTertiary} />
+      <Text style={[styles.emptyTitle, { color: colors.textSecondary }]}>Sin carteras</Text>
+      <Text style={[styles.emptyDesc, { color: colors.textTertiary }]}>
+        Cree una cartera para agrupar fondos y comparar su rendimiento consolidado.
+      </Text>
+    </View>
+  );
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.header, { backgroundColor: colors.headerBg, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
+        <Text style={styles.headerTitle}>Mis Carteras</Text>
+        <Text style={styles.headerSub}>
+          {portfolios?.length ?? 0} cartera{(portfolios?.length ?? 0) !== 1 ? "s" : ""}
+        </Text>
+      </View>
+
+      {isLoading ? (
+        <ActivityIndicator size="large" color={Colors.emerald} style={{ marginTop: 40 }} />
+      ) : (
+        <FlatList
+          data={portfolios ?? []}
+          keyExtractor={(item) => item.id}
+          renderItem={renderPortfolio}
+          contentContainerStyle={[styles.list, { paddingBottom: isWeb ? 34 + 84 : insets.bottom + 100 }]}
+          ListEmptyComponent={EmptyState}
+          scrollEnabled={!!(portfolios && portfolios.length > 0)}
+        />
+      )}
+
+      <TouchableOpacity
+        style={[styles.fab, { bottom: isWeb ? 34 + 84 + 16 : insets.bottom + 100 }]}
+        onPress={() => setShowCreate(true)}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="add" size={28} color="#FFFFFF" />
+      </TouchableOpacity>
+
+      <Modal visible={showCreate} transparent animationType="fade" onRequestClose={() => setShowCreate(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>Nueva Cartera</Text>
+            <TextInput
+              style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
+              placeholder="Nombre de la cartera"
+              placeholderTextColor={colors.textTertiary}
+              value={newName}
+              onChangeText={setNewName}
+              autoFocus
+            />
+            <TextInput
+              style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
+              placeholder="Descripción (opcional)"
+              placeholderTextColor={colors.textTertiary}
+              value={newDesc}
+              onChangeText={setNewDesc}
+              multiline
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalBtn, { backgroundColor: colors.searchBg }]}
+                onPress={() => { setShowCreate(false); setNewName(""); setNewDesc(""); }}
+              >
+                <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, { backgroundColor: Colors.emerald, opacity: newName.trim() ? 1 : 0.5 }]}
+                onPress={() => newName.trim() && createMutation.mutate({ name: newName.trim(), description: newDesc.trim() })}
+                disabled={!newName.trim() || createMutation.isPending}
+              >
+                {createMutation.isPending ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <Text style={[styles.modalBtnText, { color: "#FFF" }]}>Crear</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: { paddingHorizontal: 20, paddingBottom: 16 },
+  headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", color: "#FFFFFF" },
+  headerSub: { fontSize: 14, fontFamily: "Inter_400Regular", color: "#94A3B8", marginTop: 2 },
+  list: { padding: 16, gap: 12 },
+  card: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
+  cardHeader: { flexDirection: "row", alignItems: "center", padding: 16, gap: 12 },
+  cardIcon: {
+    width: 40, height: 40, borderRadius: 12,
+    backgroundColor: "rgba(16, 185, 129, 0.12)",
+    alignItems: "center", justifyContent: "center",
+  },
+  cardTitleWrap: { flex: 1 },
+  cardName: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  cardDesc: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
+  cardStats: { flexDirection: "row", borderTopWidth: 1, paddingVertical: 12, paddingHorizontal: 16 },
+  statItem: { flex: 1, alignItems: "center" },
+  statLabel: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  statValue: { fontSize: 15, fontFamily: "Inter_600SemiBold", marginTop: 2 },
+  statDivider: { width: 1, height: "80%" as any, alignSelf: "center" },
+  emptyWrap: { alignItems: "center", justifyContent: "center", paddingTop: 80, paddingHorizontal: 40 },
+  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold", marginTop: 16 },
+  emptyDesc: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 8, lineHeight: 20 },
+  fab: {
+    position: "absolute", right: 20,
+    width: 56, height: 56, borderRadius: 28,
+    backgroundColor: Colors.emerald,
+    alignItems: "center", justifyContent: "center",
+    elevation: 4,
+    boxShadow: "0px 4px 12px rgba(16, 185, 129, 0.4)",
+  },
+  modalOverlay: {
+    flex: 1, backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center", alignItems: "center", padding: 20,
+  },
+  modalContent: {
+    width: "100%", maxWidth: 400, borderRadius: 20, padding: 24, borderWidth: 1,
+  },
+  modalTitle: { fontSize: 20, fontFamily: "Inter_700Bold", marginBottom: 16 },
+  input: {
+    borderWidth: 1, borderRadius: 12, padding: 14,
+    fontSize: 15, fontFamily: "Inter_400Regular", marginBottom: 12,
+  },
+  modalActions: { flexDirection: "row", gap: 12, marginTop: 8 },
+  modalBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: "center" },
+  modalBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+});
