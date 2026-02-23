@@ -276,6 +276,7 @@ export default function ComparadorScreen() {
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 }]}
         showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={selected.length >= 2 ? [1] : []}
       >
         <View style={styles.selectionArea}>
           {[0, 1, 2].map((idx) => {
@@ -331,7 +332,7 @@ export default function ComparadorScreen() {
         </View>
 
         {selected.length >= 2 && (
-          <View style={[styles.tableContainer, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <View style={[styles.stickyHeader, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             <View style={styles.tableHeader}>
               <View style={styles.compareLabel}>
                 <Text style={[styles.tableHeaderText, { color: colors.textTertiary, fontFamily: "Inter_600SemiBold" }]}>
@@ -353,7 +354,11 @@ export default function ComparadorScreen() {
                   <View key={`empty-h-${i}`} style={styles.compareValue} />
                 ))}
             </View>
+          </View>
+        )}
 
+        {selected.length >= 2 && (
+          <View style={[styles.tableContainer, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             <CompareRow label="AGF" values={selected.map((f) => f.agf)} isDark={isDark} />
             <CompareRow label="Moneda" values={selected.map((f) => f.moneda)} isDark={isDark} />
             <CompareRow label="Categoria" values={selected.map((f) => f.categoriaDetalle)} isDark={isDark} />
@@ -786,7 +791,14 @@ const styles = StyleSheet.create({
   slotAgf: { fontSize: 11, marginTop: 4 },
   slotEmpty: { alignItems: "center", gap: 6 },
   slotEmptyText: { fontSize: 12, textAlign: "center" as const },
-  tableContainer: { marginHorizontal: 16, borderRadius: 16, borderWidth: 1, overflow: "hidden" },
+  stickyHeader: {
+    marginHorizontal: 16,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderWidth: 1,
+    zIndex: 10,
+  },
+  tableContainer: { marginHorizontal: 16, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, borderWidth: 1, borderTopWidth: 0, overflow: "hidden" },
   tableHeader: {
     flexDirection: "row",
     paddingVertical: 12,
