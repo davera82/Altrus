@@ -99,22 +99,22 @@ export function inferBenchmark(composicion: ComposicionCartera, categoriaDetalle
     return moneda === "USD" ? "SOFR O/N" : "Tasa Interbancaria CLP";
   }
 
-  if (otros >= 40) {
+  if (otros >= 25) {
     return "Estrategia Estructurada";
   }
 
-  if (renta_variable >= 60) {
+  if (renta_variable >= 70) {
     return inferEquityBenchmark(c, moneda);
   }
 
-  if (renta_fija >= 60) {
+  if (renta_fija >= 70) {
     return inferFixedIncomeBenchmark(c, moneda);
   }
 
   const rvRatio = renta_variable / Math.max(renta_variable + renta_fija, 1);
-  if (rvRatio >= 0.55) return "60/40 Global";
-  if (rvRatio >= 0.4) return "50/50 Global";
-  if (rvRatio >= 0.25) return "40/60 Global";
+  if (rvRatio >= 0.6) return "60/40 Global";
+  if (rvRatio >= 0.45) return "50/50 Global";
+  if (rvRatio >= 0.3) return "40/60 Global";
   return "25/75 Global";
 }
 
