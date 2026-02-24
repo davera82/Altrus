@@ -488,23 +488,7 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
   </div>
   ` : ""}
 
-  ${srriSlices.length > 0 ? `
-  <div class="two-col">
-    <div>
-      <div style="font-size:9px;font-weight:700;color:#0A1628;margin-bottom:8px;">% DISTRIBUCIÓN SRRI</div>
-      <div class="chart-block">
-        ${donutCSS(srriSlices, 100)}
-        <div class="chart-legend">
-          ${srriSlices.map(s => `<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;">
-            <div style="width:8px;height:8px;border-radius:2px;background:${s.color};flex-shrink:0;"></div>
-            <span style="font-size:8px;color:#475569;">${s.label}: ${s.pct.toFixed(1)}%</span>
-          </div>`).join("")}
-        </div>
-      </div>
-    </div>
-    <div></div>
-  </div>
-  ` : ""}
+
 </div>
 
 <!-- PAGE 3 -->

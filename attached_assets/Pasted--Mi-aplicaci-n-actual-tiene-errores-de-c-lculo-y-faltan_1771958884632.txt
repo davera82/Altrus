@@ -1,0 +1,43 @@
+ Mi aplicación actual tiene errores de cálculo y faltan secciones clave. Necesito corregir la lógica financiera y añadir módulos específicos de reporte.
+
+1. Corrección del Motor de Cálculo (Prioridad Alta):
+
+Valor Cuota (VC): El cálculo debe seguir estrictamente la metodología de "Time-Weighted Return". El VC debe iniciar en 100. Ante un aporte/rescate, el valor del patrimonio cambia, pero el VC no debe saltar; lo que cambia es la cantidad de cuotas ($Cuotas_{final} = Cuotas_{inicial} + \frac{Aporte}{VC_{actual}}$). Asegúrate de que el VC diario refleje solo la variación porcentual de los activos subyacentes.
+
+Volatilidad Anualizada: Corrige la fórmula. Debe ser la desviación estándar de los retornos diarios del Valor Cuota de la cartera, multiplicada por la raíz cuadrada de 252 ($\sigma \times \sqrt{252}$).
+
+SRRI: Elimina el gráfico de SRRI. Ahora debe mostrarse como un dato numérico ponderado (promedio simple o ponderado por peso) en la tabla de resumen.
+
+2. Nueva Sección: Resumen de Período (Al inicio del reporte):
+
+Crea un cuadro destacado que muestre los datos filtrados por un rango de fechas:
+
+Patrimonio Inicial: Valorización al inicio del período seleccionado.
+
+Flujo Neto: Sumatoria de (Aportes - Rescates) realizados en el período.
+
+Rentabilidad en Moneda de Cartera: Ganancia/pérdida porcentual y nominal obtenida exclusivamente en ese lapso.
+
+3. Nueva Sección: Análisis de Contribución (Gráfico de Barras):
+
+Implementa un módulo de "Contribution Analysis" con selectores de fecha (inicio/fin):
+
+Gráfico de Barras: Debe mostrar cuánto sumó o restó cada fondo al retorno total de la cartera (Peso del fondo $\times$ Retorno del fondo).
+
+Efecto FX (Tipo de Cambio): Si la cartera es en CLP y el fondo en USD, desglosa la barra en dos componentes: el aporte del retorno del activo (Local) y el aporte por la variación del tipo de cambio (FX).
+
+Lógica YTD: Por defecto, el análisis debe abrirse mostrando el año a la fecha (Year-To-Date).
+
+4. Sección Final de Cierre:
+
+Añade un "Resumen de Cartera" al final con:
+
+Nombre de la cartera.
+
+Fecha de inicio histórica.
+
+Número total de fondos activos.
+
+Monto actual (AUM) en la moneda de la cartera.
+
+Instrucción de Interfaz: Mantén la capacidad de hacer clic en los nombres de los fondos para ir al detalle (drill-down). Asegúrate de que los calendarios para seleccionar fechas sean intuitivos y recalculen automáticamente todas las secciones mencionadas.

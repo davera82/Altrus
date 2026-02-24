@@ -94,8 +94,8 @@ export default function PortfolioDetailScreen() {
   const [amount, setAmount] = useState("");
   const [addStep, setAddStep] = useState<"search" | "details">("search");
   const [showCLP, setShowCLP] = useState(false);
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  const [customFrom, setCustomFrom] = useState(() => `${new Date().getFullYear()}-01-01`);
+  const [customTo, setCustomTo] = useState(() => new Date().toISOString().split("T")[0]);
   const [customReturns, setCustomReturns] = useState<any>(null);
   const [customLoading, setCustomLoading] = useState(false);
 
@@ -515,7 +515,7 @@ export default function PortfolioDetailScreen() {
         </SectionCard>
 
         {twrData?.available && twrData.chartValues?.length > 1 && (
-          <SectionCard icon="analytics-outline" title="Evolución Valor Cuota">
+          <SectionCard icon="activity" title="Evolución Valor Cuota">
             <LineChart
               data={twrData.chartValues}
               isDark={isDark}
@@ -634,10 +634,20 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Patrimonio Final</Text>
                     <Text style={[styles.customConsValue, { color: colors.text }]}>{fmtCurrency(customReturns.periodSummary.patrimonioFinal)}</Text>
                   </View>
-                  <View style={styles.customConsRow}>
-                    <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Transacciones</Text>
-                    <Text style={[styles.customConsValue, { color: colors.text }]}>{customReturns.periodSummary.transacciones}</Text>
-                  </View>
+                  {customReturns.consolidated?.returnPct != null && (
+                    <View style={[styles.customConsRow, { borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8, marginTop: 4 }]}>
+                      <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Rentabilidad del Período</Text>
+                      <Text style={[styles.customConsValue, { color: customReturns.consolidated.returnPct >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
+                        {fmtPct(customReturns.consolidated.returnPct)}
+                      </Text>
+                    </View>
+                  )}
+                  {customReturns.periodSummary.transacciones > 0 && (
+                    <View style={styles.customConsRow}>
+                      <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Transacciones</Text>
+                      <Text style={[styles.customConsValue, { color: colors.text }]}>{customReturns.periodSummary.transacciones}</Text>
+                    </View>
+                  )}
                 </View>
               )}
               {customReturns.consolidated && (
@@ -674,40 +684,87 @@ export default function PortfolioDetailScreen() {
                 </View>
               )}
 
-              {customReturns.holdings?.filter((h: any) => h.returnPct != null).length > 0 && (
-                <View style={{ marginTop: 16 }}>
-                  <Text style={[styles.contribTitle, { color: colors.text }]}>Contribución por Fondo</Text>
-                  {customReturns.holdings.filter((h: any) => h.returnPct != null).map((h: any) => (
-                    <View key={h.holdingId} style={[styles.contribRow, { borderBottomColor: colors.separator }]}>
-                      <View style={styles.contribInfo}>
-                        <Text style={[styles.contribName, { color: colors.text }]} numberOfLines={1}>{h.nombre}</Text>
-                        <View style={[styles.contribBar, { backgroundColor: isDark ? "#1E3050" : "#E2E8F0" }]}>
-                          <View style={[styles.contribBarFill, { width: `${Math.min(h.weightPct || 0, 100)}%`, backgroundColor: Colors.emerald }]} />
+              {(() => {
+                const withData = customReturns.holdings?.filter((h: any) => h.returnPct != null) || [];
+                if (withData.length === 0) return null;
+                const maxAbsContrib = Math.max(...withData.map((h: any) => Math.abs(h.contribution || 0)), 0.01);
+                return (
+                  <View style={{ marginTop: 16 }}>
+                    <Text style={[styles.contribTitle, { color: colors.text }]}>Análisis de Contribución</Text>
+                    <View style={[styles.contribChartArea, { borderColor: colors.separator }]}>
+                      {withData.map((h: any) => {
+                        const localContrib = h.moneda === "USD" && h.fxContribution != null
+                          ? h.contribution - h.fxContribution
+                          : h.contribution;
+                        const fxContrib = h.moneda === "USD" && h.fxContribution != null ? h.fxContribution : 0;
+                        const barMaxW = 55;
+                        const localW = Math.abs(localContrib / maxAbsContrib) * barMaxW;
+                        const fxW = Math.abs(fxContrib / maxAbsContrib) * barMaxW;
+                        const isPos = h.contribution >= 0;
+                        return (
+                          <View key={h.holdingId} style={styles.contribBarRow}>
+                            <TouchableOpacity onPress={() => router.push(`/fondo/${h.foRun}`)} style={styles.contribBarLabel}>
+                              <Text style={[styles.contribBarName, { color: Colors.emerald }]} numberOfLines={1}>{h.nombre}</Text>
+                            </TouchableOpacity>
+                            <View style={styles.contribBarChart}>
+                              <View style={styles.contribBarTrack}>
+                                {h.moneda === "USD" && fxContrib !== 0 ? (
+                                  <View style={{ flexDirection: "row", alignSelf: isPos ? "flex-start" : "flex-end" }}>
+                                    <View style={[styles.contribBarSegment, {
+                                      width: `${localW}%`,
+                                      backgroundColor: localContrib >= 0 ? Colors.emerald : "#EF4444",
+                                      borderTopLeftRadius: 4, borderBottomLeftRadius: 4,
+                                    }]} />
+                                    <View style={[styles.contribBarSegment, {
+                                      width: `${fxW}%`,
+                                      backgroundColor: fxContrib >= 0 ? "#3B82F6" : "#F97316",
+                                      borderTopRightRadius: 4, borderBottomRightRadius: 4,
+                                    }]} />
+                                  </View>
+                                ) : (
+                                  <View style={[styles.contribBarSegment, {
+                                    width: `${localW}%`,
+                                    backgroundColor: isPos ? Colors.emerald : "#EF4444",
+                                    borderRadius: 4,
+                                    alignSelf: isPos ? "flex-start" : "flex-end",
+                                  }]} />
+                                )}
+                              </View>
+                            </View>
+                            <Text style={[styles.contribBarValue, { color: isPos ? colors.positive : colors.negative }]}>
+                              {h.contribution >= 0 ? "+" : ""}{h.contribution.toFixed(2)}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                    {withData.some((h: any) => h.moneda === "USD" && h.fxContribution != null && h.fxContribution !== 0) && (
+                      <View style={styles.contribLegend}>
+                        <View style={styles.contribLegendItem}>
+                          <View style={[styles.contribLegendDot, { backgroundColor: Colors.emerald }]} />
+                          <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>Local</Text>
+                        </View>
+                        <View style={styles.contribLegendItem}>
+                          <View style={[styles.contribLegendDot, { backgroundColor: "#3B82F6" }]} />
+                          <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>FX (+)</Text>
+                        </View>
+                        <View style={styles.contribLegendItem}>
+                          <View style={[styles.contribLegendDot, { backgroundColor: "#F97316" }]} />
+                          <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>FX (−)</Text>
                         </View>
                       </View>
-                      <View style={styles.contribValues}>
-                        <Text style={[styles.contribWeight, { color: colors.textSecondary }]}>{(h.weightPct || 0).toFixed(1)}%</Text>
-                        <Text style={[styles.contribVal, { color: h.contribution >= 0 ? colors.positive : colors.negative }]}>
-                          {fmtPct(h.contribution)}
+                    )}
+                    {customReturns.consolidated?.fxContribution != null && customReturns.consolidated.fxContribution !== 0 && (
+                      <View style={[styles.contribTotalFx, { backgroundColor: isDark ? "rgba(59,130,246,0.08)" : "#EFF6FF", borderColor: isDark ? "rgba(59,130,246,0.2)" : "#BFDBFE" }]}>
+                        <Text style={[styles.contribTotalFxLabel, { color: colors.textSecondary }]}>Contribución FX Total</Text>
+                        <Text style={[styles.contribTotalFxVal, { color: customReturns.consolidated.fxContribution >= 0 ? colors.positive : colors.negative }]}>
+                          {fmtPct(customReturns.consolidated.fxContribution)}
                         </Text>
-                        {h.moneda === "USD" && h.fxContribution != null && h.fxContribution !== 0 && (
-                          <Text style={[styles.contribFx, { color: h.fxContribution >= 0 ? colors.positive : colors.negative }]}>
-                            FX: {fmtPct(h.fxContribution)}
-                          </Text>
-                        )}
                       </View>
-                    </View>
-                  ))}
-                  {customReturns.consolidated?.fxContribution != null && customReturns.consolidated.fxContribution !== 0 && (
-                    <View style={[styles.contribTotalFx, { backgroundColor: isDark ? "rgba(59,130,246,0.08)" : "#EFF6FF", borderColor: isDark ? "rgba(59,130,246,0.2)" : "#BFDBFE" }]}>
-                      <Text style={[styles.contribTotalFxLabel, { color: colors.textSecondary }]}>Contribución FX Total</Text>
-                      <Text style={[styles.contribTotalFxVal, { color: customReturns.consolidated.fxContribution >= 0 ? colors.positive : colors.negative }]}>
-                        {fmtPct(customReturns.consolidated.fxContribution)}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-              )}
+                    )}
+                  </View>
+                );
+              })()}
 
               {customReturns.holdings?.length > 0 && (
                 <View style={{ marginTop: 12 }}>
@@ -791,12 +848,6 @@ export default function PortfolioDetailScreen() {
             )}
           </View>
           <View style={[styles.chartsRow, { marginTop: 16 }]}>
-            {metrics.srriDistribution && metrics.srriDistribution.length > 0 && sumsTo100(metrics.srriDistribution) && (
-              <View style={styles.chartWrap}>
-                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>SRRI</Text>
-                <PieChart data={metrics.srriDistribution} size={110} isDark={isDark} compact colors={["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#EF4444", "#94A3B8"]} />
-              </View>
-            )}
             {metrics.agfDistribution.length > 0 && sumsTo100(metrics.agfDistribution) && (
               <View style={styles.chartWrap}>
                 <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>AGF</Text>
@@ -1065,11 +1116,14 @@ export default function PortfolioDetailScreen() {
 
         <SectionCard icon="file-text" title="Resumen de la Cartera">
           <InfoRow label="Nombre" value={portfolio.name} />
+          {portfolio.inceptionDate && (
+            <InfoRow label="Fecha de Inicio" value={new Date(portfolio.inceptionDate + "T12:00:00").toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
+          )}
           <InfoRow label="Creada" value={new Date(portfolio.createdAt).toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
-          <InfoRow label="Fondos" value={String(metrics.holdingsCount)} />
-          <InfoRow label={`Total Invertido (${displayCurrency})`} value={fmtCurrency(displayAmount)} />
+          <InfoRow label="Fondos Activos" value={String(metrics.holdingsCount)} />
+          <InfoRow label={`AUM (${displayCurrency})`} value={fmtCurrency(displayAmount)} />
           {hasUSDFunds && hasCLPFunds && metrics.dolarObservado && (
-            <InfoRow label="Total en CLP" value={fmtCurrency(metrics.totalInvestedCLP)} />
+            <InfoRow label="AUM en CLP" value={fmtCurrency(metrics.totalInvestedCLP)} />
           )}
           <InfoRow label="TAC Ponderado" value={metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"} valueColor={colors.warning} />
           <InfoRow label="Volatilidad Pond." value={metrics.consolidatedVol != null ? `${metrics.consolidatedVol.toFixed(2)}%` : "—"} />
@@ -1483,15 +1537,18 @@ const styles = StyleSheet.create({
   customHoldingPct: { fontSize: 14, fontFamily: "Inter_700Bold" },
   customHoldingCLP: { fontSize: 11, fontFamily: "Inter_500Medium", marginTop: 2 },
   contribTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginBottom: 10 },
-  contribRow: { flexDirection: "row", alignItems: "center", paddingVertical: 8, borderBottomWidth: 1 },
-  contribInfo: { flex: 1, marginRight: 10 },
-  contribName: { fontSize: 12, fontFamily: "Inter_500Medium", marginBottom: 4 },
-  contribBar: { height: 6, borderRadius: 3, overflow: "hidden" },
-  contribBarFill: { height: "100%" as any, borderRadius: 3 },
-  contribValues: { alignItems: "flex-end" },
-  contribWeight: { fontSize: 10, fontFamily: "Inter_400Regular" },
-  contribVal: { fontSize: 13, fontFamily: "Inter_700Bold", marginTop: 2 },
-  contribFx: { fontSize: 10, fontFamily: "Inter_500Medium", marginTop: 1 },
+  contribChartArea: { borderTopWidth: 1, paddingTop: 8 },
+  contribBarRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6, gap: 8 },
+  contribBarLabel: { width: 90 },
+  contribBarName: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  contribBarChart: { flex: 1 },
+  contribBarTrack: { height: 16, borderRadius: 4, overflow: "hidden" },
+  contribBarSegment: { height: "100%" as any },
+  contribBarValue: { width: 48, textAlign: "right" as any, fontSize: 12, fontFamily: "Inter_700Bold" },
+  contribLegend: { flexDirection: "row", gap: 14, marginTop: 8, paddingTop: 6 },
+  contribLegendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  contribLegendDot: { width: 8, height: 8, borderRadius: 2 },
+  contribLegendText: { fontSize: 10, fontFamily: "Inter_400Regular" },
   contribTotalFx: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderRadius: 10, borderWidth: 1, padding: 12, marginTop: 10 },
   contribTotalFxLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
   contribTotalFxVal: { fontSize: 14, fontFamily: "Inter_700Bold" },
