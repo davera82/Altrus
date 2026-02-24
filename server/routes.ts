@@ -378,7 +378,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       for (const h of holdings) {
         const fundKey = `${h.foRun}-${h.serie}`;
         const fund = fundMap.get(fundKey);
-        const amt = parseFloat(h.amountInvested);
+        const amt = parseFloat(h.currentAmount || h.amountInvested);
         totalInvested += amt;
         amounts.push(amt);
 
@@ -451,6 +451,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             patrimonio: null, applicableReturn: null, amountInCLP: amt,
           });
         }
+      }
+
+      for (let i = 0; i < enrichedHoldings.length; i++) {
+        (enrichedHoldings[i] as any).weightPct = totalInvested > 0 ? Math.round((amounts[i] / totalInvested) * 1000) / 10 : 0;
+        (enrichedHoldings[i] as any).currentAmount = amounts[i];
       }
 
       const weightedTac = weightedTacTotal > 0 ? Math.round((weightedTacSum / weightedTacTotal) * 100) / 100 : null;
@@ -666,8 +671,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/portfolios/:id", async (req, res) => {
     try {
-      const { name, description } = req.body;
-      const updated = await storage.updatePortfolio(req.params.id, { name, description });
+      const { name, description, inceptionDate, currency } = req.body;
+      const updateData: any = {};
+      if (name !== undefined) updateData.name = name;
+      if (description !== undefined) updateData.description = description;
+      if (inceptionDate !== undefined) updateData.inceptionDate = inceptionDate;
+      if (currency !== undefined) updateData.currency = currency;
+      const updated = await storage.updatePortfolio(req.params.id, updateData);
       if (!updated) return res.status(404).json({ error: "Cartera no encontrada" });
       res.json(updated);
     } catch (err: any) {
@@ -691,12 +701,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!foRun || !serie || !purchaseDate || !amountInvested) {
         return res.status(400).json({ error: "foRun, serie, purchaseDate y amountInvested son requeridos" });
       }
+      const parsedFoRun = parseInt(foRun, 10);
       const holding = await storage.addHolding({
         portfolioId: req.params.id,
-        foRun: parseInt(foRun, 10),
+        foRun: parsedFoRun,
         serie,
         purchaseDate,
         amountInvested: String(amountInvested),
+        notes: notes || null,
+      });
+      await storage.addTransaction({
+        portfolioId: req.params.id,
+        holdingId: holding.id,
+        type: "buy",
+        foRun: parsedFoRun,
+        serie,
+        date: purchaseDate,
+        amount: String(amountInvested),
         notes: notes || null,
       });
       res.json(holding);
@@ -712,6 +733,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (err: any) {
       res.status(500).json({ error: "Error al eliminar fondo", message: err.message });
+    }
+  });
+
+  app.post("/api/portfolios/:id/holdings/:holdingId/redeem", async (req, res) => {
+    try {
+      const { amount, date, notes } = req.body;
+      if (!amount || !date) {
+        return res.status(400).json({ error: "amount y date son requeridos" });
+      }
+
+      const holding = await storage.getHolding(req.params.holdingId);
+      if (!holding) return res.status(404).json({ error: "Fondo no encontrado" });
+      if (holding.portfolioId !== req.params.id) return res.status(400).json({ error: "Holding no pertenece a esta cartera" });
+
+      const redeemAmount = parseFloat(amount);
+      const currentAmt = parseFloat(holding.currentAmount || holding.amountInvested);
+      if (redeemAmount <= 0 || redeemAmount > currentAmt) {
+        return res.status(400).json({ error: `Monto inválido. Máximo rescatable: ${currentAmt}` });
+      }
+
+      const newAmount = currentAmt - redeemAmount;
+
+      await storage.addTransaction({
+        portfolioId: req.params.id,
+        holdingId: holding.id,
+        type: "sell",
+        foRun: holding.foRun,
+        serie: holding.serie,
+        date,
+        amount: String(redeemAmount),
+        notes: notes || null,
+      });
+
+      if (newAmount <= 0.01) {
+        await storage.removeHolding(holding.id);
+        res.json({ success: true, fullRedemption: true, redeemed: redeemAmount });
+      } else {
+        await storage.updateHoldingAmount(holding.id, String(newAmount));
+        res.json({ success: true, fullRedemption: false, redeemed: redeemAmount, remaining: newAmount });
+      }
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al rescatar fondo", message: err.message });
+    }
+  });
+
+  app.get("/api/portfolios/:id/transactions", async (req, res) => {
+    try {
+      const fromDate = req.query.from as string | undefined;
+      const toDate = req.query.to as string | undefined;
+      const transactions = await storage.getTransactions(req.params.id, fromDate, toDate);
+
+      let data;
+      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      const fundMap = new Map<number, string>();
+      for (const f of data) {
+        if (!fundMap.has(f.foRun)) fundMap.set(f.foRun, f.nombre);
+      }
+
+      const enriched = transactions.map(t => ({
+        ...t,
+        nombre: fundMap.get(t.foRun) || `Fondo ${t.foRun}`,
+      }));
+
+      res.json(enriched);
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al obtener transacciones", message: err.message });
     }
   });
 
@@ -813,7 +900,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       for (const h of holdings) {
         const fundKey = `${h.foRun}-${h.serie}`;
         const fund = fundMap.get(fundKey);
-        const amt = parseFloat(h.amountInvested);
+        const amt = parseFloat(h.currentAmount || h.amountInvested);
         totalInvested += amt;
 
         try {
@@ -821,12 +908,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           if (returnData) {
             let returnCLP: number | null = null;
+            let fxEffect: number | null = null;
             if (fund?.moneda === "USD" && dolarStart && dolarEnd) {
               const startPriceUSD = returnData.startPrice;
               const endPriceUSD = returnData.endPrice;
               const startCLP = startPriceUSD * dolarStart.valor;
               const endCLP = endPriceUSD * dolarEnd.valor;
               returnCLP = calculateReturn(startCLP, endCLP);
+              fxEffect = returnCLP - returnData.returnPct;
             }
 
             holdingResults.push({
@@ -842,6 +931,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               endPrice: returnData.endPrice,
               returnPct: returnData.returnPct,
               returnCLP,
+              fxEffect,
+              weightPct: 0,
+              contribution: 0,
+              fxContribution: 0,
             });
 
             weightedReturnSum += returnData.returnPct * amt;
@@ -864,6 +957,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               fromDate, toDate,
               startPrice: null, endPrice: null,
               returnPct: null, returnCLP: null,
+              fxEffect: null, weightPct: 0, contribution: 0, fxContribution: 0,
             });
           }
         } catch (err) {
@@ -878,7 +972,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
             fromDate, toDate,
             startPrice: null, endPrice: null,
             returnPct: null, returnCLP: null,
+            fxEffect: null, weightPct: 0, contribution: 0, fxContribution: 0,
           });
+        }
+      }
+
+      for (const hr of holdingResults) {
+        hr.weightPct = totalInvested > 0 ? Math.round((hr.amountInvested / totalInvested) * 1000) / 10 : 0;
+        if (hr.returnPct != null) {
+          hr.contribution = Math.round((hr.returnPct * hr.amountInvested / (totalInvested || 1)) * 100) / 100;
+        }
+        if (hr.fxEffect != null) {
+          hr.fxContribution = Math.round((hr.fxEffect * hr.amountInvested / (totalInvested || 1)) * 100) / 100;
         }
       }
 
@@ -888,6 +993,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const consolidatedReturnCLP = weightedReturnCLPTotal > 0
         ? Math.round((weightedReturnCLPSum / weightedReturnCLPTotal) * 100) / 100
         : null;
+
+      const totalFxContribution = holdingResults.reduce((s, h) => s + (h.fxContribution || 0), 0);
 
       res.json({
         portfolioId,
@@ -900,6 +1007,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalInvested,
           holdingsWithData: holdingResults.filter(h => h.returnPct != null).length,
           totalHoldings: holdingResults.length,
+          fxContribution: Math.round(totalFxContribution * 100) / 100,
         },
         dolar: {
           start: dolarStart,
