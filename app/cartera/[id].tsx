@@ -106,6 +106,7 @@ export default function PortfolioDetailScreen() {
   const [editCurrency, setEditCurrency] = useState("CLP");
 
   const [showRedeemModal, setShowRedeemModal] = useState(false);
+  const [showAuditLog, setShowAuditLog] = useState(false);
   const [redeemHoldingId, setRedeemHoldingId] = useState<string>("");
   const [redeemAmount, setRedeemAmount] = useState("");
   const [redeemDate, setRedeemDate] = useState("");
@@ -563,8 +564,23 @@ export default function PortfolioDetailScreen() {
               </View>
             )}
             <Text style={[styles.twrNote, { color: colors.textTertiary }]}>
-              Basado en {twrData.dataPoints} observaciones diarias. Retornos ajustados por flujos de caja.
+              Basado en {twrData.dataPoints} observaciones diarias · VC actual: {twrData.currentCuota?.toFixed(2)}
             </Text>
+            {twrData.auditLog && twrData.auditLog.length > 0 && (
+              <View style={{ marginTop: 8 }}>
+                <TouchableOpacity onPress={() => setShowAuditLog(!showAuditLog)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}>
+                  <Feather name={showAuditLog ? "chevron-down" : "chevron-right"} size={14} color={colors.textTertiary} />
+                  <Text style={{ fontSize: 11, color: colors.textTertiary }}>Pasos de cálculo TWR ({twrData.auditLog.length} líneas)</Text>
+                </TouchableOpacity>
+                {showAuditLog && (
+                  <ScrollView style={{ maxHeight: 300, backgroundColor: isDark ? "#0D1117" : "#F8FAFC", borderRadius: 8, padding: 8, marginTop: 4 }} nestedScrollEnabled>
+                    {twrData.auditLog.map((line: string, idx: number) => (
+                      <Text key={idx} style={{ fontSize: 9, fontFamily: "monospace", color: colors.textSecondary, lineHeight: 14 }}>{line}</Text>
+                    ))}
+                  </ScrollView>
+                )}
+              </View>
+            )}
           </SectionCard>
         )}
 
@@ -634,11 +650,11 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Patrimonio Final</Text>
                     <Text style={[styles.customConsValue, { color: colors.text }]}>{fmtCurrency(customReturns.periodSummary.patrimonioFinal)}</Text>
                   </View>
-                  {customReturns.consolidated?.returnPct != null && (
+                  {customReturns.periodSummary.rentabilidadNeta != null && (
                     <View style={[styles.customConsRow, { borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8, marginTop: 4 }]}>
-                      <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Rentabilidad del Período</Text>
-                      <Text style={[styles.customConsValue, { color: customReturns.consolidated.returnPct >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
-                        {fmtPct(customReturns.consolidated.returnPct)}
+                      <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Rentabilidad Neta</Text>
+                      <Text style={[styles.customConsValue, { color: customReturns.periodSummary.rentabilidadNeta >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
+                        {fmtPct(customReturns.periodSummary.rentabilidadNeta)}
                       </Text>
                     </View>
                   )}
@@ -693,10 +709,8 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.contribTitle, { color: colors.text }]}>Análisis de Contribución</Text>
                     <View style={[styles.contribChartArea, { borderColor: colors.separator }]}>
                       {withData.map((h: any) => {
-                        const localContrib = h.moneda === "USD" && h.fxContribution != null
-                          ? h.contribution - h.fxContribution
-                          : h.contribution;
-                        const fxContrib = h.moneda === "USD" && h.fxContribution != null ? h.fxContribution : 0;
+                        const localContrib = h.contributionAsset != null ? h.contributionAsset : h.contribution;
+                        const fxContrib = h.fxContribution || 0;
                         const barMaxW = 55;
                         const localW = Math.abs(localContrib / maxAbsContrib) * barMaxW;
                         const fxW = Math.abs(fxContrib / maxAbsContrib) * barMaxW;
@@ -789,6 +803,22 @@ export default function PortfolioDetailScreen() {
                       </View>
                     </View>
                   ))}
+                </View>
+              )}
+
+              {customReturns?.auditLog && customReturns.auditLog.length > 0 && (
+                <View style={{ marginTop: 12 }}>
+                  <TouchableOpacity onPress={() => setShowAuditLog(!showAuditLog)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}>
+                    <Feather name={showAuditLog ? "chevron-down" : "chevron-right"} size={14} color={colors.textTertiary} />
+                    <Text style={{ fontSize: 11, color: colors.textTertiary }}>Pasos de cálculo ({customReturns.auditLog.length} líneas)</Text>
+                  </TouchableOpacity>
+                  {showAuditLog && (
+                    <ScrollView style={{ maxHeight: 300, backgroundColor: isDark ? "#0D1117" : "#F8FAFC", borderRadius: 8, padding: 8, marginTop: 4 }} nestedScrollEnabled>
+                      {customReturns.auditLog.map((line: string, idx: number) => (
+                        <Text key={idx} style={{ fontSize: 9, fontFamily: "monospace", color: colors.textSecondary, lineHeight: 14 }}>{line}</Text>
+                      ))}
+                    </ScrollView>
+                  )}
                 </View>
               )}
             </View>

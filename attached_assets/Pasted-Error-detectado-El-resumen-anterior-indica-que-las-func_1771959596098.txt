@@ -1,0 +1,24 @@
+Error detectado: El resumen anterior indica que las funciones están verificadas, pero los resultados numéricos no son correctos (no cuadran). Necesito que sobrescribas las funciones de cálculo siguiendo estas reglas matemáticas exactas:
+1. Lógica de "Valor Cuota" (NAV Engine):
+• Inicialización: El Valor Cuota (VC) de la cartera DEBE empezar en 100.
+• Tratamiento de Flujos (Suscripciones/Rescates): * No calcules el VC dividiendo el patrimonio por el capital aportado.
+• Usa Unidades de Cuota: Al recibir un aporte, calcula: Nuevas_Cuotas = Monto_Aporte_Moneda_Cartera / VC_del_día.
+• El VC_del_día solo se mueve por la variación porcentual ponderada de los fondos subyacentes: VC_t = VC_{t-1} \times (1 + \sum (Peso_i \times Rentabilidad\_Fondo_i)).
+• Asegúrate de que el flujo de caja ocurra al final del día o al inicio, pero que sea consistente para no "ensuciar" la rentabilidad diaria.
+2. Volatilidad Anualizada (Fórmula Estándar):
+• No uses la desviación estándar del patrimonio. Usa la serie histórica del Valor Cuota (VC) que calculamos arriba.
+• Paso 1: Calcular retornos diarios logarítmicos: r_t = \ln(VC_t / VC_{t-1}).
+• Paso 2: Calcular la desviación estándar de esos retornos (\sigma).
+• Paso 3: Anualizar: \sigma \times \sqrt{252}. El resultado debe ser un porcentaje (ej. 12.5%).
+3. Módulo de Contribución (Atribución Brinson simplificada):
+• Necesito el gráfico de barras de contribución YTD y por rango de fechas.
+• Fórmula de Contribución por Fondo: C_i = Peso\_Inicial_i \times Retorno\_Fondo_i.
+• Desglose FX (Efecto Moneda): Si el fondo es USD y la cartera CLP, descompón la contribución del fondo en:
+• Contribución Activo: Peso_i \times Retorno\_del\_Activo\_en\_USD.
+• Contribución FX: Peso_i \times Variación\_del\_Tipo\_de\_Cambio.
+• La suma de todas las barras de contribución debe ser exactamente igual a la rentabilidad total de la cartera en el periodo.
+4. Interfaz y Datos:
+• SRRI: Asegúrate de que el SRRI ponderado aparezca como un número destacado (ej: "Riesgo Ponderado: 4.2") y no en un gráfico.
+• Resumen de Período: Ubica al inicio del reporte: Patrimonio Inicial, Aportes (+), Rescates (-) y Rentabilidad Neta ($ y %).
+• Transacciones Multimoneda: Permite el ingreso de aportes en la moneda del fondo (USD/CLP). El sistema debe convertir internamente a la moneda de la cartera usando el tipo de cambio histórico del día de la transacción.
+Instrucción Final: Por favor, imprime en la consola de la app o en un bloque de texto oculto los pasos intermedios de los cálculos para que yo pueda auditar por qué un número no cuadra. No asumas que está bien, reescribe la lógica desde cero.

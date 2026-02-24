@@ -10,7 +10,7 @@ import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
 import { getValorCuota, getCustomReturn, calculateReturn } from "./valor-cuota-fetcher";
 import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-historico-fetcher";
-import { calculateTWR } from "./portfolio-engine";
+import { calculateTWR, computePositionValues } from "./portfolio-engine";
 import { storage } from "./storage";
 
 const reglamentoCache = new Map<number, { url: string; ts: number }>();
@@ -790,6 +790,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         portfolioVolatility: twr.portfolioVolatility,
         dataPoints: twr.dailyValues.length,
         chartValues,
+        auditLog: twr.auditLog,
       });
     } catch (err: any) {
       console.error("Error calculating TWR:", err);
@@ -1007,6 +1008,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const holdings = await storage.getHoldings(portfolio.id);
       if (holdings.length === 0) return res.json({ holdings: [], consolidated: null, periodSummary: null });
 
+      const auditLog: string[] = [];
+      auditLog.push(`=== CUSTOM RETURNS ${fromDate} → ${toDate} ===`);
+
       const transactions = await storage.getTransactions(portfolioId, fromDate, toDate);
       let flujosAportes = 0;
       let flujosRescates = 0;
@@ -1016,6 +1020,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         else if (tx.type === "sell") flujosRescates += txAmt;
       }
       const flujosNetos = flujosAportes - flujosRescates;
+      auditLog.push(`Flows: aportes=${flujosAportes} rescates=${flujosRescates} netos=${flujosNetos}`);
 
       let data;
       try { data = await getAAFMData(); } catch { data = await getCMFData(); }
@@ -1031,22 +1036,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const dolarStart = findClosestDolar(dolarData, fromDate);
       const dolarEnd = findClosestDolar(dolarData, toDate);
 
-      const holdingResults = [];
-      let totalInvested = 0;
-      let weightedReturnSum = 0;
-      let weightedReturnTotal = 0;
-      let weightedReturnCLPSum = 0;
-      let weightedReturnCLPTotal = 0;
+      const [snapStart, snapEnd] = await Promise.all([
+        computePositionValues(portfolioId, fromDate, fundMap),
+        computePositionValues(portfolioId, toDate, fundMap),
+      ]);
+
+      const patrimonioInicial = snapStart.totalValue;
+      const patrimonioFinal = snapEnd.totalValue;
+      auditLog.push(`Patrimonio Inicial (market value ${fromDate}): ${patrimonioInicial.toFixed(2)}`);
+      auditLog.push(`Patrimonio Final (market value ${toDate}): ${patrimonioFinal.toFixed(2)}`);
+      for (const l of snapStart.auditLog) auditLog.push(`[PI] ${l}`);
+      for (const l of snapEnd.auditLog) auditLog.push(`[PF] ${l}`);
+
+      const rentabilidadNeta = patrimonioInicial > 0
+        ? Math.round(((patrimonioFinal - patrimonioInicial - flujosNetos) / patrimonioInicial) * 10000) / 100
+        : null;
+      auditLog.push(`Rentabilidad neta = (${patrimonioFinal.toFixed(2)} - ${patrimonioInicial.toFixed(2)} - ${flujosNetos.toFixed(2)}) / ${patrimonioInicial.toFixed(2)} = ${rentabilidadNeta?.toFixed(2) ?? "N/A"}%`);
+
+      const startValueByFund = new Map<string, number>();
+      for (const pos of snapStart.positions) {
+        const key = `${pos.foRun}-${pos.serie}`;
+        startValueByFund.set(key, (startValueByFund.get(key) || 0) + pos.valueInPortfolioCurrency);
+      }
+
+      const holdingResults: any[] = [];
 
       for (const h of holdings) {
         const fundKey = `${h.foRun}-${h.serie}`;
         const fund = fundMap.get(fundKey);
-        const amt = parseFloat(h.currentAmount || h.amountInvested);
-        totalInvested += amt;
-
         const serieMoneda2 = fund?.moneda || "CLP";
         const fundCurr2 = foRunCurrencies2.get(h.foRun);
         const effectiveMoneda = (serieMoneda2 === "CLP" && fundCurr2 && fundCurr2.has("USD")) ? "USD" : serieMoneda2;
+
+        const posStartValue = startValueByFund.get(fundKey) || 0;
+        const weightPct = patrimonioInicial > 0 ? posStartValue / patrimonioInicial : 0;
 
         try {
           const returnData = await getCustomReturn(h.foRun, h.serie, fromDate, toDate);
@@ -1055,13 +1078,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
             let returnCLP: number | null = null;
             let fxEffect: number | null = null;
             if (serieMoneda2 === "USD" && dolarStart && dolarEnd) {
-              const startPriceUSD = returnData.startPrice;
-              const endPriceUSD = returnData.endPrice;
-              const startCLP = startPriceUSD * dolarStart.valor;
-              const endCLP = endPriceUSD * dolarEnd.valor;
+              const startCLP = returnData.startPrice * dolarStart.valor;
+              const endCLP = returnData.endPrice * dolarEnd.valor;
               returnCLP = calculateReturn(startCLP, endCLP);
               fxEffect = returnCLP - returnData.returnPct;
             }
+
+            const totalReturnForContrib = returnCLP ?? returnData.returnPct;
+            const contribution = Math.round(weightPct * totalReturnForContrib * 100) / 100;
+            const contributionAsset = Math.round(weightPct * returnData.returnPct * 100) / 100;
+            const fxContribution = fxEffect != null
+              ? Math.round(weightPct * (totalReturnForContrib - returnData.returnPct) * 100) / 100
+              : 0;
+
+            auditLog.push(`${fundKey}: w=${(weightPct * 100).toFixed(1)}% startVal=${posStartValue.toFixed(0)} r_local=${returnData.returnPct.toFixed(2)}%` +
+              (fxEffect != null ? ` r_fx=${fxEffect.toFixed(2)}% r_total=${totalReturnForContrib.toFixed(2)}%` : "") +
+              ` C=${contribution.toFixed(2)}pp C_asset=${contributionAsset.toFixed(2)}pp C_fx=${fxContribution.toFixed(2)}pp`);
 
             holdingResults.push({
               holdingId: h.id,
@@ -1069,7 +1101,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               serie: h.serie,
               nombre: fund?.nombre || `Fondo ${h.foRun}`,
               moneda: effectiveMoneda,
-              amountInvested: amt,
+              amountInvested: Math.round(posStartValue * 100) / 100,
               fromDate: returnData.fromDate,
               toDate: returnData.toDate,
               startPrice: returnData.startPrice,
@@ -1077,75 +1109,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
               returnPct: returnData.returnPct,
               returnCLP,
               fxEffect,
-              weightPct: 0,
-              contribution: 0,
-              fxContribution: 0,
+              weightPct: Math.round(weightPct * 1000) / 10,
+              contribution,
+              contributionAsset,
+              fxContribution,
             });
-
-            weightedReturnSum += returnData.returnPct * amt;
-            weightedReturnTotal += amt;
-            if (returnCLP != null) {
-              weightedReturnCLPSum += returnCLP * amt;
-              weightedReturnCLPTotal += amt;
-            } else {
-              weightedReturnCLPSum += returnData.returnPct * amt;
-              weightedReturnCLPTotal += amt;
-            }
           } else {
             holdingResults.push({
-              holdingId: h.id,
-              foRun: h.foRun,
-              serie: h.serie,
+              holdingId: h.id, foRun: h.foRun, serie: h.serie,
               nombre: fund?.nombre || `Fondo ${h.foRun}`,
               moneda: effectiveMoneda,
-              amountInvested: amt,
+              amountInvested: Math.round(posStartValue * 100) / 100,
               fromDate, toDate,
               startPrice: null, endPrice: null,
               returnPct: null, returnCLP: null,
-              fxEffect: null, weightPct: 0, contribution: 0, fxContribution: 0,
+              fxEffect: null,
+              weightPct: Math.round(weightPct * 1000) / 10,
+              contribution: 0, contributionAsset: 0, fxContribution: 0,
             });
           }
         } catch (err) {
-          console.warn(`[CustomReturn] Error for ${h.foRun}-${h.serie}: ${(err as Error).message}`);
+          console.warn(`[CustomReturn] Error for ${fundKey}: ${(err as Error).message}`);
           holdingResults.push({
-            holdingId: h.id,
-            foRun: h.foRun,
-            serie: h.serie,
+            holdingId: h.id, foRun: h.foRun, serie: h.serie,
             nombre: fund?.nombre || `Fondo ${h.foRun}`,
             moneda: effectiveMoneda,
-            amountInvested: amt,
+            amountInvested: Math.round(posStartValue * 100) / 100,
             fromDate, toDate,
             startPrice: null, endPrice: null,
             returnPct: null, returnCLP: null,
-            fxEffect: null, weightPct: 0, contribution: 0, fxContribution: 0,
+            fxEffect: null,
+            weightPct: Math.round(weightPct * 1000) / 10,
+            contribution: 0, contributionAsset: 0, fxContribution: 0,
           });
         }
       }
 
-      for (const hr of holdingResults) {
-        hr.weightPct = totalInvested > 0 ? Math.round((hr.amountInvested / totalInvested) * 1000) / 10 : 0;
-        if (hr.returnPct != null) {
-          hr.contribution = Math.round((hr.returnPct * hr.amountInvested / (totalInvested || 1)) * 100) / 100;
-        }
-        if (hr.fxEffect != null) {
-          hr.fxContribution = Math.round((hr.fxEffect * hr.amountInvested / (totalInvested || 1)) * 100) / 100;
-        }
-      }
+      const sumContributions = holdingResults.reduce((s: number, h: any) => s + h.contribution, 0);
+      const sumFxContributions = holdingResults.reduce((s: number, h: any) => s + (h.fxContribution || 0), 0);
+      const consolidatedReturn = Math.round(sumContributions * 100) / 100;
 
-      const consolidatedReturn = weightedReturnTotal > 0
-        ? Math.round((weightedReturnSum / weightedReturnTotal) * 100) / 100
-        : null;
-      const consolidatedReturnCLP = weightedReturnCLPTotal > 0
-        ? Math.round((weightedReturnCLPSum / weightedReturnCLPTotal) * 100) / 100
-        : null;
-
-      const totalFxContribution = holdingResults.reduce((s, h) => s + (h.fxContribution || 0), 0);
-
-      const patrimonioInicial = totalInvested - flujosNetos;
-      const patrimonioFinal = totalInvested;
-      const rentabilidadNeta = patrimonioInicial > 0
-        ? Math.round(((patrimonioFinal - patrimonioInicial - flujosNetos) / patrimonioInicial) * 10000) / 100
-        : null;
+      auditLog.push(`--- VERIFICATION ---`);
+      auditLog.push(`Σ C_i = ${sumContributions.toFixed(4)}% (consolidated from contributions)`);
+      auditLog.push(`Σ C_fx = ${sumFxContributions.toFixed(4)}%`);
+      auditLog.push(`Rentabilidad neta (patrimonio-based) = ${rentabilidadNeta?.toFixed(2) ?? "N/A"}%`);
 
       res.json({
         portfolioId,
@@ -1154,11 +1161,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         holdings: holdingResults,
         consolidated: {
           returnPct: consolidatedReturn,
-          returnCLPPct: consolidatedReturnCLP,
-          totalInvested,
-          holdingsWithData: holdingResults.filter(h => h.returnPct != null).length,
+          returnCLPPct: consolidatedReturn,
+          totalInvested: Math.round(patrimonioInicial * 100) / 100,
+          holdingsWithData: holdingResults.filter((h: any) => h.returnPct != null).length,
           totalHoldings: holdingResults.length,
-          fxContribution: Math.round(totalFxContribution * 100) / 100,
+          fxContribution: Math.round(sumFxContributions * 100) / 100,
         },
         periodSummary: {
           patrimonioInicial: Math.round(patrimonioInicial * 100) / 100,
@@ -1174,6 +1181,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           end: dolarEnd,
           variacion: dolarStart && dolarEnd ? calculateReturn(dolarStart.valor, dolarEnd.valor) : null,
         },
+        auditLog,
       });
     } catch (err: any) {
       console.error("[API] Error custom returns:", err.message);

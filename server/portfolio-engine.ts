@@ -1,20 +1,20 @@
-import { getValorCuota, ValorCuotaSeries } from "./valor-cuota-fetcher";
+import { getValorCuota } from "./valor-cuota-fetcher";
 import { getDolarHistorico, DolarHistorico, findClosestDolar } from "./dolar-historico-fetcher";
 import { storage } from "./storage";
-import type { PortfolioHolding, PortfolioTransaction } from "@shared/schema";
+import type { PortfolioTransaction } from "@shared/schema";
 
-interface HoldingPosition {
-  holdingId: string;
+interface FundPosition {
   foRun: number;
   serie: string;
   units: number;
-  monedaSerie: string;
+  moneda: string;
 }
 
-interface DailyPortfolioValue {
+interface DailySnapshot {
   date: string;
-  value: number;
   cuota: number;
+  portfolioValue: number;
+  totalUnits: number;
 }
 
 export interface TWRResult {
@@ -29,47 +29,89 @@ export interface TWRResult {
   y5: number | null;
   portfolioVolatility: number | null;
   currentCuota: number | null;
-  dailyValues: DailyPortfolioValue[];
+  dailyValues: DailySnapshot[];
+  auditLog: string[];
 }
 
-function getClosestDolarValue(dolarData: DolarHistorico[], date: string): number | null {
-  const closest = findClosestDolar(dolarData, date);
-  return closest ? closest.valor : null;
+export interface PositionValue {
+  foRun: number;
+  serie: string;
+  units: number;
+  cuotaPrice: number;
+  valueInFundCurrency: number;
+  valueInPortfolioCurrency: number;
+  moneda: string;
+  fxRate: number | null;
 }
 
-function findClosestPrice(days: { date: string; price: number }[], targetDate: string): number | null {
-  if (days.length === 0) return null;
-  let best = days[0];
-  let bestDiff = Math.abs(new Date(days[0].date).getTime() - new Date(targetDate).getTime());
+export interface PortfolioSnapshot {
+  totalValue: number;
+  positions: PositionValue[];
+  auditLog: string[];
+}
+
+function findPrice(days: { date: string; price: number }[], target: string): number | null {
+  let best: { date: string; price: number } | null = null;
   for (const d of days) {
-    const diff = Math.abs(new Date(d.date).getTime() - new Date(targetDate).getTime());
-    if (diff < bestDiff) {
-      best = d;
-      bestDiff = diff;
+    if (d.date <= target) {
+      if (!best || d.date > best.date) best = d;
     }
   }
-  if (bestDiff > 7 * 24 * 60 * 60 * 1000) return null;
+  if (!best) return null;
+  const diffMs = new Date(target).getTime() - new Date(best.date).getTime();
+  if (diffMs > 7 * 86400000) return null;
   return best.price;
+}
+
+function findFx(dolarData: DolarHistorico[], target: string): number | null {
+  const d = findClosestDolar(dolarData, target);
+  return d ? d.valor : null;
+}
+
+function posValueInPortfolioCurrency(
+  units: number,
+  price: number,
+  moneda: string,
+  portfolioCurrency: string,
+  dolarData: DolarHistorico[],
+  date: string,
+): { value: number; fx: number | null } {
+  let value = units * price;
+  let fx: number | null = null;
+  if (moneda !== portfolioCurrency) {
+    fx = findFx(dolarData, date);
+    if (!fx) return { value: 0, fx: null };
+    if (moneda === "USD" && portfolioCurrency === "CLP") value *= fx;
+    else if (moneda === "CLP" && portfolioCurrency === "USD") value /= fx;
+  }
+  return { value, fx };
 }
 
 export async function calculateTWR(
   portfolioId: string,
   fundDataMap: Map<string, any>,
-  foRunCurrencies: Map<number, Set<string>>
+  _foRunCurrencies: Map<number, Set<string>>,
 ): Promise<TWRResult | null> {
+  const audit: string[] = [];
+  audit.push(`=== TWR ENGINE START (portfolio ${portfolioId}) ===`);
+
   const portfolio = await storage.getPortfolio(portfolioId);
-  if (!portfolio) return null;
+  if (!portfolio) { audit.push("ERROR: Portfolio not found"); return null; }
 
   const holdings = await storage.getHoldings(portfolioId);
-  if (holdings.length === 0) return null;
+  if (holdings.length === 0) { audit.push("ERROR: No holdings"); return null; }
 
   const transactions = await storage.getTransactions(portfolioId);
+  if (transactions.length === 0) { audit.push("ERROR: No transactions"); return null; }
 
-  const inceptionDate = portfolio.inceptionDate
-    || holdings.reduce((oldest, h) => h.purchaseDate < oldest ? h.purchaseDate : oldest, holdings[0].purchaseDate);
-
-  const today = new Date().toISOString().split("T")[0];
   const portfolioCurrency = portfolio.currency || "CLP";
+  audit.push(`Portfolio currency: ${portfolioCurrency}`);
+  audit.push(`Holdings: ${holdings.length}, Transactions: ${transactions.length}`);
+
+  const sortedTx = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
+  const inceptionDate = portfolio.inceptionDate || sortedTx[0].date;
+  const today = new Date().toISOString().split("T")[0];
+  audit.push(`Inception: ${inceptionDate}, Today: ${today}`);
 
   const uniqueFoRuns = new Set(holdings.map(h => h.foRun));
   const cuotaMap = new Map<string, { date: string; price: number }[]>();
@@ -79,26 +121,27 @@ export async function calculateTWR(
       const allSeries = await getValorCuota(foRun, null, inceptionDate, today);
       for (const s of allSeries) {
         cuotaMap.set(`${foRun}-${s.serieName}`, s.days);
+        audit.push(`Loaded cuota: foRun=${foRun} serie=${s.serieName} days=${s.days.length}`);
       }
     } catch (err) {
-      console.warn(`[TWR] Error fetching cuota for foRun=${foRun}: ${(err as Error).message}`);
+      audit.push(`ERROR fetching cuota foRun=${foRun}: ${(err as Error).message}`);
     }
   }
 
   const needsFX = holdings.some(h => {
     const fund = fundDataMap.get(`${h.foRun}-${h.serie}`);
-    const serieMoneda = fund?.moneda || "CLP";
-    return serieMoneda !== portfolioCurrency;
+    return (fund?.moneda || "CLP") !== portfolioCurrency;
   });
 
   let dolarData: DolarHistorico[] = [];
   if (needsFX) {
     try {
       dolarData = await getDolarHistorico(inceptionDate, today);
-    } catch {}
+      audit.push(`FX data loaded: ${dolarData.length} entries`);
+    } catch (err) {
+      audit.push(`ERROR fetching FX: ${(err as Error).message}`);
+    }
   }
-
-  const sortedTx = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
 
   const allDates = new Set<string>();
   for (const [, days] of cuotaMap) {
@@ -107,96 +150,148 @@ export async function calculateTWR(
     }
   }
   const dateList = Array.from(allDates).sort();
-  if (dateList.length < 2) return null;
+  if (dateList.length < 2) { audit.push("ERROR: Not enough dates"); return null; }
 
-  const positions: Map<string, HoldingPosition> = new Map();
-  let totalUnitsPortfolio = 0;
-  let portfolioCuota = 100;
-  const dailyValues: DailyPortfolioValue[] = [];
-
-  let txIndex = 0;
+  let VC = 100;
+  let totalPortfolioUnits = 0;
+  const positions = new Map<string, FundPosition>();
+  let txIdx = 0;
   let initialized = false;
+  const dailyValues: DailySnapshot[] = [];
+  let prevDate: string | null = null;
+
+  audit.push(`--- DAILY LOOP (${dateList.length} dates) ---`);
 
   for (const date of dateList) {
-    while (txIndex < sortedTx.length && sortedTx[txIndex].date <= date) {
-      const tx = sortedTx[txIndex];
-      const holdingKey = tx.holdingId || `${tx.foRun}-${tx.serie}`;
-      const fund = fundDataMap.get(`${tx.foRun}-${tx.serie}`);
-      const serieMoneda = fund?.moneda || "CLP";
-      const cuotaDays = cuotaMap.get(`${tx.foRun}-${tx.serie}`);
-      const cuotaPrice = cuotaDays ? findClosestPrice(cuotaDays, tx.date) : null;
+    if (initialized && prevDate && positions.size > 0) {
+      let totalValuePrev = 0;
+      const posReturns: { key: string; weight: number; ret: number }[] = [];
 
-      if (cuotaPrice && cuotaPrice > 0) {
-        const txAmount = parseFloat(tx.amount);
+      for (const [key, pos] of positions) {
+        if (pos.units <= 0) continue;
+        const days = cuotaMap.get(key);
+        if (!days) continue;
 
-        if (initialized && totalUnitsPortfolio > 0) {
-          const portfolioValueBefore = computePortfolioValue(positions, cuotaMap, dolarData, portfolioCurrency, date);
-          if (portfolioValueBefore > 0) {
-            portfolioCuota = portfolioCuota * (portfolioValueBefore / (totalUnitsPortfolio * (portfolioCuota / 100) * 100 / portfolioCuota));
-          }
+        const pricePrev = findPrice(days, prevDate);
+        const priceToday = findPrice(days, date);
+        if (!pricePrev || !priceToday || pricePrev <= 0) continue;
+
+        const vPrev = posValueInPortfolioCurrency(
+          pos.units, pricePrev, pos.moneda, portfolioCurrency, dolarData, prevDate
+        );
+        const vToday = posValueInPortfolioCurrency(
+          pos.units, priceToday, pos.moneda, portfolioCurrency, dolarData, date
+        );
+
+        if (vPrev.value <= 0) continue;
+        totalValuePrev += vPrev.value;
+        posReturns.push({
+          key,
+          weight: vPrev.value,
+          ret: (vToday.value / vPrev.value) - 1,
+        });
+      }
+
+      if (totalValuePrev > 0) {
+        let portfolioReturnDay = 0;
+        for (const pr of posReturns) {
+          const w = pr.weight / totalValuePrev;
+          portfolioReturnDay += w * pr.ret;
         }
 
-        let amountInPortfolioCurrency = txAmount;
-        if (serieMoneda !== portfolioCurrency) {
-          const dolar = getClosestDolarValue(dolarData, tx.date);
-          if (dolar) {
-            if (serieMoneda === "USD" && portfolioCurrency === "CLP") amountInPortfolioCurrency = txAmount * dolar;
-            else if (serieMoneda === "CLP" && portfolioCurrency === "USD") amountInPortfolioCurrency = txAmount / dolar;
-          }
-        }
+        const prevVC = VC;
+        VC = VC * (1 + portfolioReturnDay);
 
-        const fundUnits = txAmount / cuotaPrice;
-
-        if (tx.type === "buy") {
-          const existing = positions.get(holdingKey);
-          if (existing) {
-            existing.units += fundUnits;
-          } else {
-            positions.set(holdingKey, {
-              holdingId: tx.holdingId || "",
-              foRun: tx.foRun,
-              serie: tx.serie,
-              units: fundUnits,
-              monedaSerie: serieMoneda,
-            });
-          }
-
-          if (initialized && portfolioCuota > 0) {
-            const newPortfolioUnits = amountInPortfolioCurrency / portfolioCuota;
-            totalUnitsPortfolio += newPortfolioUnits;
-          } else {
-            totalUnitsPortfolio = amountInPortfolioCurrency / portfolioCuota;
-            initialized = true;
-          }
-        } else if (tx.type === "sell") {
-          const existing = positions.get(holdingKey);
-          if (existing) {
-            existing.units = Math.max(0, existing.units - fundUnits);
-            if (existing.units <= 0.001) positions.delete(holdingKey);
-          }
-          if (initialized && portfolioCuota > 0) {
-            const removedPortfolioUnits = amountInPortfolioCurrency / portfolioCuota;
-            totalUnitsPortfolio = Math.max(0, totalUnitsPortfolio - removedPortfolioUnits);
-          }
+        if (dailyValues.length < 10 || Math.abs(portfolioReturnDay) > 0.003) {
+          const parts = posReturns.map(pr =>
+            `${pr.key}:w=${(pr.weight / totalValuePrev * 100).toFixed(1)}%,r=${(pr.ret * 100).toFixed(4)}%`
+          ).join("; ");
+          audit.push(`${date}: VC ${prevVC.toFixed(4)}→${VC.toFixed(4)} (dayRet=${(portfolioReturnDay * 100).toFixed(4)}%) [${parts}]`);
         }
       }
-      txIndex++;
     }
 
-    if (!initialized) continue;
+    while (txIdx < sortedTx.length && sortedTx[txIdx].date <= date) {
+      const tx = sortedTx[txIdx];
+      const fundKey = `${tx.foRun}-${tx.serie}`;
+      const fund = fundDataMap.get(fundKey);
+      const serieMoneda = fund?.moneda || "CLP";
 
-    const portfolioValue = computePortfolioValue(positions, cuotaMap, dolarData, portfolioCurrency, date);
+      const cuotaDays = cuotaMap.get(fundKey);
+      const cuotaPrice = cuotaDays ? findPrice(cuotaDays, tx.date) : null;
 
-    if (portfolioValue > 0 && totalUnitsPortfolio > 0) {
-      portfolioCuota = portfolioValue / totalUnitsPortfolio;
-      dailyValues.push({ date, value: portfolioValue, cuota: Math.round(portfolioCuota * 10000) / 10000 });
+      if (!cuotaPrice || cuotaPrice <= 0) {
+        audit.push(`${tx.date}: SKIP tx ${tx.type} ${fundKey} (no cuota price)`);
+        txIdx++;
+        continue;
+      }
+
+      const txAmount = parseFloat(tx.amount);
+      const fundUnits = txAmount / cuotaPrice;
+
+      let amountInPortfolioCurrency = txAmount;
+      if (serieMoneda !== portfolioCurrency) {
+        const fx = findFx(dolarData, tx.date);
+        if (fx) {
+          if (serieMoneda === "USD" && portfolioCurrency === "CLP") amountInPortfolioCurrency = txAmount * fx;
+          else if (serieMoneda === "CLP" && portfolioCurrency === "USD") amountInPortfolioCurrency = txAmount / fx;
+        }
+      }
+
+      if (tx.type === "buy") {
+        const existing = positions.get(fundKey);
+        if (existing) {
+          existing.units += fundUnits;
+        } else {
+          positions.set(fundKey, { foRun: tx.foRun, serie: tx.serie, units: fundUnits, moneda: serieMoneda });
+        }
+
+        if (!initialized) {
+          VC = 100;
+          totalPortfolioUnits = amountInPortfolioCurrency / VC;
+          initialized = true;
+          audit.push(`${tx.date}: INIT BUY ${fundKey} txAmt=${txAmount} cuota=${cuotaPrice.toFixed(4)} fundUnits=${fundUnits.toFixed(6)} amtPortCcy=${amountInPortfolioCurrency.toFixed(2)} VC=100 pUnits=${totalPortfolioUnits.toFixed(6)}`);
+        } else {
+          const newPUnits = amountInPortfolioCurrency / VC;
+          totalPortfolioUnits += newPUnits;
+          audit.push(`${tx.date}: BUY ${fundKey} txAmt=${txAmount} cuota=${cuotaPrice.toFixed(4)} fundUnits=${fundUnits.toFixed(6)} amtPortCcy=${amountInPortfolioCurrency.toFixed(2)} VC=${VC.toFixed(4)} newPUnits=${newPUnits.toFixed(6)} totalPUnits=${totalPortfolioUnits.toFixed(6)}`);
+        }
+      } else if (tx.type === "sell") {
+        const existing = positions.get(fundKey);
+        if (existing) {
+          existing.units = Math.max(0, existing.units - fundUnits);
+          if (existing.units <= 0.001) positions.delete(fundKey);
+        }
+        if (VC > 0) {
+          const removedPUnits = amountInPortfolioCurrency / VC;
+          totalPortfolioUnits = Math.max(0, totalPortfolioUnits - removedPUnits);
+          audit.push(`${tx.date}: SELL ${fundKey} txAmt=${txAmount} cuota=${cuotaPrice.toFixed(4)} fundUnits=${fundUnits.toFixed(6)} removedPUnits=${removedPUnits.toFixed(6)} totalPUnits=${totalPortfolioUnits.toFixed(6)} VC=${VC.toFixed(4)}`);
+        }
+      }
+      txIdx++;
     }
+
+    if (initialized && totalPortfolioUnits > 0) {
+      const portfolioValue = totalPortfolioUnits * VC;
+      dailyValues.push({
+        date,
+        cuota: Math.round(VC * 10000) / 10000,
+        portfolioValue: Math.round(portfolioValue * 100) / 100,
+        totalUnits: totalPortfolioUnits,
+      });
+    }
+
+    prevDate = date;
   }
 
-  if (dailyValues.length < 2) return null;
+  if (dailyValues.length < 2) { audit.push("ERROR: Not enough daily values"); return null; }
 
   const currentCuota = dailyValues[dailyValues.length - 1].cuota;
   const sinceInception = Math.round(((currentCuota / 100) - 1) * 10000) / 100;
+  audit.push(`--- RESULTS ---`);
+  audit.push(`Final VC: ${currentCuota.toFixed(4)}, Since inception: ${sinceInception.toFixed(2)}%`);
+  audit.push(`Daily values count: ${dailyValues.length}`);
+  audit.push(`Last portfolio value: ${dailyValues[dailyValues.length - 1].portfolioValue.toFixed(2)}`);
 
   const now = new Date();
   const periodDates: Record<string, string> = {
@@ -211,95 +306,188 @@ export async function calculateTWR(
 
   const periodReturns: Record<string, number | null> = {};
   for (const [key, startDate] of Object.entries(periodDates)) {
-    const startValue = findClosestDailyValue(dailyValues, startDate);
-    if (startValue && startValue.cuota > 0) {
-      periodReturns[key] = Math.round(((currentCuota / startValue.cuota) - 1) * 10000) / 100;
+    const snap = findSnapshot(dailyValues, startDate);
+    if (snap && snap.cuota > 0) {
+      periodReturns[key] = Math.round(((currentCuota / snap.cuota) - 1) * 10000) / 100;
+      audit.push(`Period ${key}: startDate=${startDate} startVC=${snap.cuota.toFixed(4)} return=${periodReturns[key]!.toFixed(2)}%`);
     } else {
       periodReturns[key] = null;
+      audit.push(`Period ${key}: startDate=${startDate} NO DATA`);
     }
   }
 
-  const volatility = calculatePortfolioVolatility(dailyValues);
+  const volatility = calculateVolatility(dailyValues, audit);
 
   return {
     sinceInception,
     sinceInceptionCLP: null,
-    mtd: periodReturns.mtd,
-    ytd: periodReturns.ytd,
-    m3: periodReturns.m3,
-    m6: periodReturns.m6,
-    y1: periodReturns.y1,
-    y3: periodReturns.y3,
-    y5: periodReturns.y5,
+    mtd: periodReturns.mtd ?? null,
+    ytd: periodReturns.ytd ?? null,
+    m3: periodReturns.m3 ?? null,
+    m6: periodReturns.m6 ?? null,
+    y1: periodReturns.y1 ?? null,
+    y3: periodReturns.y3 ?? null,
+    y5: periodReturns.y5 ?? null,
     portfolioVolatility: volatility,
     currentCuota: Math.round(currentCuota * 100) / 100,
     dailyValues,
+    auditLog: audit,
   };
 }
 
-function computePortfolioValue(
-  positions: Map<string, HoldingPosition>,
-  cuotaMap: Map<string, { date: string; price: number }[]>,
-  dolarData: DolarHistorico[],
-  portfolioCurrency: string,
-  date: string,
-): number {
-  let total = 0;
-  for (const [, pos] of positions) {
-    const days = cuotaMap.get(`${pos.foRun}-${pos.serie}`);
-    if (!days) continue;
-    const price = findClosestPrice(days, date);
-    if (!price) continue;
+export async function computePositionValues(
+  portfolioId: string,
+  targetDate: string,
+  fundDataMap: Map<string, any>,
+): Promise<PortfolioSnapshot> {
+  const audit: string[] = [];
+  audit.push(`=== POSITION VALUES at ${targetDate} ===`);
 
-    let value = pos.units * price;
+  const portfolio = await storage.getPortfolio(portfolioId);
+  if (!portfolio) return { totalValue: 0, positions: [], auditLog: audit };
 
-    if (pos.monedaSerie !== portfolioCurrency) {
-      const dolar = getClosestDolarValue(dolarData, date);
-      if (dolar) {
-        if (pos.monedaSerie === "USD" && portfolioCurrency === "CLP") value *= dolar;
-        else if (pos.monedaSerie === "CLP" && portfolioCurrency === "USD") value /= dolar;
-      }
-    }
-    total += value;
+  const portfolioCurrency = portfolio.currency || "CLP";
+  const allTx = await storage.getTransactions(portfolioId);
+  const txBefore = allTx
+    .filter(t => t.date <= targetDate)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (txBefore.length === 0) {
+    audit.push("No transactions before target date");
+    return { totalValue: 0, positions: [], auditLog: audit };
   }
-  return total;
+
+  const earliestDate = txBefore[0].date;
+  const uniqueFoRuns = new Set(txBefore.map(t => t.foRun));
+  const cuotaMap = new Map<string, { date: string; price: number }[]>();
+
+  for (const foRun of uniqueFoRuns) {
+    try {
+      const series = await getValorCuota(foRun, null, earliestDate, targetDate);
+      for (const s of series) {
+        cuotaMap.set(`${foRun}-${s.serieName}`, s.days);
+      }
+    } catch (err) {
+      audit.push(`ERROR cuota foRun=${foRun}: ${(err as Error).message}`);
+    }
+  }
+
+  const needsFX = txBefore.some(t => {
+    const fund = fundDataMap.get(`${t.foRun}-${t.serie}`);
+    return (fund?.moneda || "CLP") !== portfolioCurrency;
+  });
+
+  let dolarData: DolarHistorico[] = [];
+  if (needsFX) {
+    try { dolarData = await getDolarHistorico(earliestDate, targetDate); } catch {}
+  }
+
+  const posMap = new Map<string, FundPosition>();
+
+  for (const tx of txBefore) {
+    const key = `${tx.foRun}-${tx.serie}`;
+    const fund = fundDataMap.get(key);
+    const serieMoneda = fund?.moneda || "CLP";
+    const days = cuotaMap.get(key);
+    const cuotaPrice = days ? findPrice(days, tx.date) : null;
+
+    if (!cuotaPrice || cuotaPrice <= 0) {
+      audit.push(`Skip tx ${tx.date} ${key} ${tx.type}: no cuota`);
+      continue;
+    }
+
+    const txAmount = parseFloat(tx.amount);
+    const fundUnits = txAmount / cuotaPrice;
+    const existing = posMap.get(key);
+
+    if (tx.type === "buy") {
+      if (existing) existing.units += fundUnits;
+      else posMap.set(key, { foRun: tx.foRun, serie: tx.serie, units: fundUnits, moneda: serieMoneda });
+      audit.push(`Replay BUY ${tx.date} ${key}: ${txAmount}/${cuotaPrice.toFixed(4)}=${fundUnits.toFixed(6)} units`);
+    } else if (tx.type === "sell") {
+      if (existing) {
+        existing.units = Math.max(0, existing.units - fundUnits);
+        if (existing.units <= 0.001) posMap.delete(key);
+      }
+      audit.push(`Replay SELL ${tx.date} ${key}: ${fundUnits.toFixed(6)} units removed`);
+    }
+  }
+
+  let totalValue = 0;
+  const positionValues: PositionValue[] = [];
+
+  for (const [key, pos] of posMap) {
+    if (pos.units <= 0) continue;
+    const days = cuotaMap.get(key);
+    const price = days ? findPrice(days, targetDate) : null;
+
+    if (!price) {
+      audit.push(`No price at ${targetDate} for ${key}`);
+      continue;
+    }
+
+    const valueInFundCurrency = pos.units * price;
+    const { value: valueInPortCcy, fx } = posValueInPortfolioCurrency(
+      pos.units, price, pos.moneda, portfolioCurrency, dolarData, targetDate
+    );
+
+    totalValue += valueInPortCcy;
+    positionValues.push({
+      foRun: pos.foRun,
+      serie: pos.serie,
+      units: pos.units,
+      cuotaPrice: price,
+      valueInFundCurrency,
+      valueInPortfolioCurrency: valueInPortCcy,
+      moneda: pos.moneda,
+      fxRate: fx,
+    });
+
+    audit.push(`${key}: ${pos.units.toFixed(6)} × ${price.toFixed(4)} = ${valueInFundCurrency.toFixed(2)} ${pos.moneda}` +
+      (fx ? ` → ${valueInPortCcy.toFixed(2)} ${portfolioCurrency} (fx=${fx.toFixed(2)})` : ` = ${valueInPortCcy.toFixed(2)} ${portfolioCurrency}`));
+  }
+
+  audit.push(`TOTAL: ${totalValue.toFixed(2)} ${portfolioCurrency}`);
+  return { totalValue, positions: positionValues, auditLog: audit };
 }
 
-function findClosestDailyValue(dailyValues: DailyPortfolioValue[], targetDate: string): DailyPortfolioValue | null {
-  if (dailyValues.length === 0) return null;
-  let best = dailyValues[0];
-  let bestDiff = Math.abs(new Date(dailyValues[0].date).getTime() - new Date(targetDate).getTime());
-
-  for (const dv of dailyValues) {
-    if (dv.date <= targetDate) {
-      const diff = Math.abs(new Date(dv.date).getTime() - new Date(targetDate).getTime());
-      if (diff <= bestDiff) {
-        best = dv;
-        bestDiff = diff;
-      }
+function findSnapshot(values: DailySnapshot[], target: string): DailySnapshot | null {
+  let best: DailySnapshot | null = null;
+  for (const v of values) {
+    if (v.date <= target) {
+      if (!best || v.date > best.date) best = v;
     }
   }
-
-  if (bestDiff > 10 * 24 * 60 * 60 * 1000) return null;
+  if (!best) return null;
+  const diff = new Date(target).getTime() - new Date(best.date).getTime();
+  if (diff > 10 * 86400000) return null;
   return best;
 }
 
-function calculatePortfolioVolatility(dailyValues: DailyPortfolioValue[]): number | null {
-  if (dailyValues.length < 30) return null;
+function calculateVolatility(values: DailySnapshot[], audit: string[]): number | null {
+  if (values.length < 30) {
+    audit.push(`Volatility: SKIP (${values.length} values, need ≥30)`);
+    return null;
+  }
 
   const logReturns: number[] = [];
-  for (let i = 1; i < dailyValues.length; i++) {
-    if (dailyValues[i - 1].cuota > 0 && dailyValues[i].cuota > 0) {
-      logReturns.push(Math.log(dailyValues[i].cuota / dailyValues[i - 1].cuota));
+  for (let i = 1; i < values.length; i++) {
+    if (values[i].cuota > 0 && values[i - 1].cuota > 0) {
+      logReturns.push(Math.log(values[i].cuota / values[i - 1].cuota));
     }
   }
 
-  if (logReturns.length < 20) return null;
+  if (logReturns.length < 20) {
+    audit.push(`Volatility: SKIP (${logReturns.length} log returns, need ≥20)`);
+    return null;
+  }
 
   const mean = logReturns.reduce((s, v) => s + v, 0) / logReturns.length;
   const variance = logReturns.reduce((s, v) => s + (v - mean) ** 2, 0) / (logReturns.length - 1);
   const dailyStdev = Math.sqrt(variance);
-  const annualizedVol = dailyStdev * Math.sqrt(252);
+  const annualized = dailyStdev * Math.sqrt(252);
+  const result = Math.round(annualized * 10000) / 100;
 
-  return Math.round(annualizedVol * 10000) / 100;
+  audit.push(`Volatility: ${logReturns.length} log returns, mean=${mean.toFixed(8)}, dailyσ=${dailyStdev.toFixed(8)}, annualizedσ=${result.toFixed(2)}%`);
+  return result;
 }
