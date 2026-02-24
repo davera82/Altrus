@@ -32,6 +32,22 @@ export const portfolioHoldings = pgTable("portfolio_holdings", {
   serie: text("serie").notNull(),
   purchaseDate: date("purchase_date").notNull(),
   amountInvested: decimal("amount_invested", { precision: 18, scale: 2 }).notNull(),
+  currentAmount: decimal("current_amount", { precision: 18, scale: 2 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const portfolioTransactions = pgTable("portfolio_transactions", {
+  id: varchar("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()`),
+  portfolioId: varchar("portfolio_id").notNull().references(() => portfolios.id, { onDelete: "cascade" }),
+  holdingId: varchar("holding_id").references(() => portfolioHoldings.id, { onDelete: "set null" }),
+  type: text("type").notNull(),
+  foRun: integer("fo_run").notNull(),
+  serie: text("serie").notNull(),
+  date: date("date").notNull(),
+  amount: decimal("amount", { precision: 18, scale: 2 }).notNull(),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -57,9 +73,22 @@ export const insertHoldingSchema = createInsertSchema(portfolioHoldings).pick({
   notes: true,
 });
 
+export const insertTransactionSchema = createInsertSchema(portfolioTransactions).pick({
+  portfolioId: true,
+  holdingId: true,
+  type: true,
+  foRun: true,
+  serie: true,
+  date: true,
+  amount: true,
+  notes: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type Portfolio = typeof portfolios.$inferSelect;
 export type InsertPortfolio = z.infer<typeof insertPortfolioSchema>;
 export type PortfolioHolding = typeof portfolioHoldings.$inferSelect;
 export type InsertHolding = z.infer<typeof insertHoldingSchema>;
+export type PortfolioTransaction = typeof portfolioTransactions.$inferSelect;
+export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
