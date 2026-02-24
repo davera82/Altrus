@@ -95,6 +95,10 @@ export default function PortfolioDetailScreen() {
   const [amount, setAmount] = useState("");
   const [addStep, setAddStep] = useState<"search" | "details">("search");
   const [showCLP, setShowCLP] = useState(false);
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+  const [customReturns, setCustomReturns] = useState<any>(null);
+  const [customLoading, setCustomLoading] = useState(false);
 
   const { data, isLoading } = useQuery<PortfolioDetail>({
     queryKey: ["/api/portfolios", id],
@@ -171,6 +175,28 @@ export default function PortfolioDetailScreen() {
       amountInvested: parseFloat(amount),
     });
   }, [selectedFoRun, selectedSerie, purchaseDate, amount, addHoldingMutation]);
+
+  const handleCustomReturns = useCallback(async () => {
+    if (!customFrom || !customTo || !id) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(customFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(customTo)) {
+      Alert.alert("Formato de fecha", "Use el formato AAAA-MM-DD");
+      return;
+    }
+    setCustomLoading(true);
+    try {
+      const res = await apiRequest("POST", "/api/portfolio-custom-returns", {
+        portfolioId: id,
+        fromDate: customFrom,
+        toDate: customTo,
+      });
+      const result = await res.json();
+      setCustomReturns(result);
+    } catch {
+      Alert.alert("Error", "No se pudieron calcular las rentabilidades para el período.");
+    } finally {
+      setCustomLoading(false);
+    }
+  }, [customFrom, customTo, id]);
 
   const handleExportPDF = useCallback(async () => {
     if (!data) return;
@@ -310,6 +336,108 @@ export default function PortfolioDetailScreen() {
               );
             })}
           </View>
+        </SectionCard>
+
+        <SectionCard icon="calendar" title="Rentabilidad por Período Personalizado">
+          <View style={styles.customDateRow}>
+            <View style={styles.customDateField}>
+              <Text style={[styles.customDateLabel, { color: colors.textSecondary }]}>Desde</Text>
+              <TextInput
+                style={[styles.customDateInput, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
+                placeholder="AAAA-MM-DD"
+                placeholderTextColor={colors.textTertiary}
+                value={customFrom}
+                onChangeText={setCustomFrom}
+                keyboardType="numbers-and-punctuation"
+              />
+            </View>
+            <View style={styles.customDateField}>
+              <Text style={[styles.customDateLabel, { color: colors.textSecondary }]}>Hasta</Text>
+              <TextInput
+                style={[styles.customDateInput, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
+                placeholder="AAAA-MM-DD"
+                placeholderTextColor={colors.textTertiary}
+                value={customTo}
+                onChangeText={setCustomTo}
+                keyboardType="numbers-and-punctuation"
+              />
+            </View>
+            <TouchableOpacity
+              style={[styles.customCalcBtn, { opacity: customFrom && customTo ? 1 : 0.5 }]}
+              onPress={handleCustomReturns}
+              disabled={!customFrom || !customTo || customLoading}
+            >
+              {customLoading ? (
+                <ActivityIndicator size="small" color="#FFF" />
+              ) : (
+                <Ionicons name="calculator-outline" size={20} color="#FFF" />
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {customReturns && (
+            <View style={{ marginTop: 16 }}>
+              {customReturns.consolidated && (
+                <View style={[styles.customConsolidated, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
+                  <View style={styles.customConsRow}>
+                    <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Retorno Consolidado</Text>
+                    <Text style={[styles.customConsValue, { color: customReturns.consolidated.returnPct != null ? (customReturns.consolidated.returnPct >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
+                      {fmtPct(customReturns.consolidated.returnPct)}
+                    </Text>
+                  </View>
+                  {customReturns.consolidated.returnCLPPct != null && customReturns.consolidated.returnCLPPct !== customReturns.consolidated.returnPct && (
+                    <View style={styles.customConsRow}>
+                      <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Retorno en CLP</Text>
+                      <Text style={[styles.customConsValue, { color: customReturns.consolidated.returnCLPPct >= 0 ? colors.positive : colors.negative }]}>
+                        {fmtPct(customReturns.consolidated.returnCLPPct)}
+                      </Text>
+                    </View>
+                  )}
+                  <View style={styles.customConsRow}>
+                    <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Fondos con datos</Text>
+                    <Text style={[styles.customConsValue, { color: colors.text }]}>
+                      {customReturns.consolidated.holdingsWithData}/{customReturns.consolidated.totalHoldings}
+                    </Text>
+                  </View>
+                  {customReturns.dolar?.variacion != null && (
+                    <View style={styles.customConsRow}>
+                      <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Var. Dólar Obs.</Text>
+                      <Text style={[styles.customConsValue, { color: customReturns.dolar.variacion >= 0 ? colors.positive : colors.negative }]}>
+                        {fmtPct(customReturns.dolar.variacion)}
+                        {customReturns.dolar.start && customReturns.dolar.end ? ` ($${customReturns.dolar.start.valor.toFixed(0)} → $${customReturns.dolar.end.valor.toFixed(0)})` : ""}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {customReturns.holdings?.length > 0 && (
+                <View style={{ marginTop: 12 }}>
+                  {customReturns.holdings.map((h: any) => (
+                    <View key={h.holdingId} style={[styles.customHoldingRow, { borderBottomColor: colors.separator }]}>
+                      <View style={styles.customHoldingInfo}>
+                        <Text style={[styles.customHoldingName, { color: colors.text }]} numberOfLines={1}>{h.nombre}</Text>
+                        <Text style={[styles.customHoldingMeta, { color: colors.textSecondary }]}>
+                          Serie {h.serie} · {h.moneda}
+                          {h.startPrice != null && h.endPrice != null ? ` · ${h.startPrice.toFixed(2)} → ${h.endPrice.toFixed(2)}` : ""}
+                        </Text>
+                      </View>
+                      <View style={styles.customHoldingReturns}>
+                        <Text style={[styles.customHoldingPct, { color: h.returnPct != null ? (h.returnPct >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
+                          {fmtPct(h.returnPct)}
+                        </Text>
+                        {h.returnCLP != null && h.moneda === "USD" && (
+                          <Text style={[styles.customHoldingCLP, { color: h.returnCLP >= 0 ? colors.positive : colors.negative }]}>
+                            CLP: {fmtPct(h.returnCLP)}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
         </SectionCard>
 
         <SectionCard icon="shield" title="Indicadores de Riesgo">
@@ -764,4 +892,20 @@ const styles = StyleSheet.create({
   addActions: { flexDirection: "row", gap: 12, marginTop: 20 },
   modalBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: "center" },
   modalBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  customDateRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  customDateField: { flex: 1 },
+  customDateLabel: { fontSize: 11, fontFamily: "Inter_500Medium", marginBottom: 4 },
+  customDateInput: { borderWidth: 1, borderRadius: 10, padding: 10, fontSize: 13, fontFamily: "Inter_400Regular" },
+  customCalcBtn: { backgroundColor: Colors.emerald, borderRadius: 10, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  customConsolidated: { borderRadius: 12, borderWidth: 1, padding: 14 },
+  customConsRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 5 },
+  customConsLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  customConsValue: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  customHoldingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1 },
+  customHoldingInfo: { flex: 1, marginRight: 12 },
+  customHoldingName: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  customHoldingMeta: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
+  customHoldingReturns: { alignItems: "flex-end" },
+  customHoldingPct: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  customHoldingCLP: { fontSize: 11, fontFamily: "Inter_500Medium", marginTop: 2 },
 });
