@@ -441,27 +441,6 @@ export default function PortfolioDetailScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: isWeb ? 34 : insets.bottom + 20 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
       >
-        <View style={styles.metricsRow}>
-          <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Invertido ({displayCurrency})</Text>
-            <Text style={[styles.metricValue, { color: colors.text }]}>{fmtCurrency(displayAmount)}</Text>
-          </View>
-          <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-              Desde Inicio{showCLP ? " (CLP)" : ""}
-            </Text>
-            <Text style={[styles.metricValue, { color: activeInception != null ? (activeInception >= 0 ? colors.positive : colors.negative) : colors.text }]}>
-              {fmtPct(activeInception)}
-            </Text>
-          </View>
-          <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>TAC Pond.</Text>
-            <Text style={[styles.metricValue, { color: colors.warning }]}>
-              {metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"}
-            </Text>
-          </View>
-        </View>
-
         <SectionCard
           icon="bar-chart-2"
           title="Rentabilidad Consolidada"
@@ -882,6 +861,18 @@ export default function PortfolioDetailScreen() {
               <View style={styles.chartWrap}>
                 <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>AGF</Text>
                 <PieChart data={metrics.agfDistribution} size={110} isDark={isDark} compact colors={ALLOC_COLORS} />
+              </View>
+            )}
+            {metrics.srriDistribution && metrics.srriDistribution.length > 0 && sumsTo100(metrics.srriDistribution) && (
+              <View style={styles.chartWrap}>
+                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>SRRI</Text>
+                <PieChart
+                  data={metrics.srriDistribution}
+                  size={110}
+                  isDark={isDark}
+                  compact
+                  colors={["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#EF4444", "#94A3B8"]}
+                />
               </View>
             )}
           </View>
