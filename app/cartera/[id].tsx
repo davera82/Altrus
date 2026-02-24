@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { apiRequest } from "@/lib/query-client";
 import { useFondos } from "@/lib/fondos-context";
+import { getSrriColor, getSrriLabel } from "@/lib/fondos-data";
 import PieChart from "@/components/PieChart";
 import LineChart from "@/components/LineChart";
 import CalendarPicker from "@/components/CalendarPicker";
@@ -70,6 +71,100 @@ interface PortfolioDetail {
     hasMixedCurrencies: boolean;
     fxEffectYtd: number | null;
   };
+}
+
+function SrriGauge({ value, isDark }: { value: number | null; isDark: boolean }) {
+  const clrs = isDark ? Colors.dark : Colors.light;
+  const segments = [1, 2, 3, 4, 5, 6, 7];
+  const segmentColors = [
+    "#10B981", "#34D399", "#A3E635",
+    "#FBBF24", "#FB923C", "#F87171", "#DC2626",
+  ];
+  return (
+    <View style={gaugeStyles.container}>
+      <View style={gaugeStyles.barRow}>
+        {segments.map((seg, idx) => {
+          const isActive = value !== null && seg <= value;
+          const isCurrent = value !== null && seg === value;
+          return (
+            <View key={seg} style={gaugeStyles.segmentWrapper}>
+              <View
+                style={[
+                  gaugeStyles.segment,
+                  {
+                    backgroundColor: isActive ? segmentColors[idx] : (isDark ? "#1E3050" : "#E2E8F0"),
+                    borderWidth: isCurrent ? 2 : 0,
+                    borderColor: isCurrent ? "#FFFFFF" : "transparent",
+                    height: isCurrent ? 28 : 20,
+                  },
+                ]}
+              />
+              <Text
+                style={[
+                  gaugeStyles.segLabel,
+                  {
+                    color: isCurrent ? segmentColors[idx] : clrs.textTertiary,
+                    fontWeight: isCurrent ? "700" : "400",
+                    fontSize: isCurrent ? 12 : 10,
+                  },
+                ]}
+              >
+                {seg}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={gaugeStyles.labelRow}>
+        <Text style={[gaugeStyles.endLabel, { color: clrs.positive }]}>Menor riesgo</Text>
+        <Text style={[gaugeStyles.endLabel, { color: clrs.negative }]}>Mayor riesgo</Text>
+      </View>
+    </View>
+  );
+}
+
+const gaugeStyles = StyleSheet.create({
+  container: { marginTop: 4, marginBottom: 8 },
+  barRow: { flexDirection: "row", gap: 4, alignItems: "flex-end" },
+  segmentWrapper: { flex: 1, alignItems: "center" },
+  segment: { width: "100%", borderRadius: 4 },
+  segLabel: { marginTop: 4 },
+  labelRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
+  endLabel: { fontSize: 10 },
+});
+
+function getReturnPeriodRange(key: string, inceptionDate: string | null): string {
+  const now = new Date();
+  const fmtD = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(2)}`;
+  const endStr = fmtD(now);
+  let start: Date;
+  switch (key) {
+    case "mtd":
+      start = new Date(now.getFullYear(), now.getMonth(), 1);
+      break;
+    case "m3":
+      start = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
+      break;
+    case "m6":
+      start = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
+      break;
+    case "ytd":
+      start = new Date(now.getFullYear(), 0, 1);
+      break;
+    case "y1":
+      start = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+      break;
+    case "sinceInception":
+      if (inceptionDate) {
+        start = new Date(inceptionDate + "T12:00:00");
+      } else {
+        return "";
+      }
+      break;
+    default:
+      return "";
+  }
+  return `${fmtD(start)} - ${endStr}`;
 }
 
 function fmtCurrency(val: number): string {
@@ -455,13 +550,7 @@ export default function PortfolioDetailScreen() {
             <InfoRow label="Fecha de Inicio" value={new Date(portfolio.inceptionDate + "T12:00:00").toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
           )}
           <InfoRow label="Fondos Activos" value={String(metrics.holdingsCount)} />
-          <InfoRow label={`AUM (${displayCurrency})`} value={fmtCurrency(displayAmount)} />
-          {hasUSDFunds && hasCLPFunds && metrics.dolarObservado && (
-            <InfoRow label="AUM en CLP" value={fmtCurrency(metrics.totalInvestedCLP)} />
-          )}
-          {metrics.dolarObservado && (
-            <InfoRow label="Dólar Observado" value={`$${metrics.dolarObservado.toFixed(2)}`} />
-          )}
+          <InfoRow label={`Patrimonio al ${(() => { const d = new Date(); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; })()}`} value={fmtCurrency(displayAmount)} />
         </SectionCard>
 
         <SectionCard
@@ -471,9 +560,11 @@ export default function PortfolioDetailScreen() {
           <View style={styles.returnsGrid}>
             {activeReturnPeriods.map((p) => {
               const val = activeReturns[p.key];
+              const dateRange = getReturnPeriodRange(p.key, portfolio.inceptionDate);
               return (
                 <View key={p.key} style={[styles.returnCell, { borderColor: colors.separator }]}>
                   <Text style={[styles.returnLabel, { color: colors.textSecondary }]}>{p.label}</Text>
+                  {dateRange ? <Text style={{ fontSize: 8, color: colors.textTertiary, marginTop: 1 }}>{dateRange}</Text> : null}
                   <Text style={[styles.returnValue, { color: val != null ? (val >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
                     {fmtPct(val)}
                   </Text>
@@ -485,7 +576,7 @@ export default function PortfolioDetailScreen() {
             <View style={[styles.fxYtdRow, { backgroundColor: isDark ? "rgba(59,130,246,0.08)" : "#EFF6FF", borderColor: isDark ? "rgba(59,130,246,0.2)" : "#BFDBFE" }]}>
               <View style={styles.fxYtdLeft}>
                 <Ionicons name="swap-horizontal" size={16} color="#3B82F6" />
-                <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Efecto FX YTD (Dólar Obs.)</Text>
+                <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Efecto FX YTD (Impacto en Cartera)</Text>
               </View>
               <Text style={[styles.fxYtdValue, { color: metrics.fxEffectYtd >= 0 ? colors.positive : colors.negative }]}>
                 {fmtPct(metrics.fxEffectYtd)}
@@ -500,17 +591,6 @@ export default function PortfolioDetailScreen() {
               </View>
               <Text style={[styles.fxYtdValue, { color: Colors.emerald }]}>
                 {twrData.currentCuota.toFixed(2)}
-              </Text>
-            </View>
-          )}
-          {realVolatility != null && (
-            <View style={[styles.fxYtdRow, { backgroundColor: isDark ? "rgba(245,158,11,0.08)" : "#FFFBEB", borderColor: isDark ? "rgba(245,158,11,0.2)" : "#FDE68A" }]}>
-              <View style={styles.fxYtdLeft}>
-                <Ionicons name="pulse-outline" size={16} color="#F59E0B" />
-                <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Volatilidad Real Anualizada</Text>
-              </View>
-              <Text style={[styles.fxYtdValue, { color: "#F59E0B" }]}>
-                {realVolatility.toFixed(2)}%
               </Text>
             </View>
           )}
@@ -635,6 +715,14 @@ export default function PortfolioDetailScreen() {
               )}
               {customReturns.consolidated && (
                 <View style={[styles.customConsolidated, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
+                  {customReturns.consolidated.twrReturnPct != null && (
+                    <View style={styles.customConsRow}>
+                      <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Retorno TWR</Text>
+                      <Text style={[styles.customConsValue, { color: customReturns.consolidated.twrReturnPct >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
+                        {fmtPct(customReturns.consolidated.twrReturnPct)}
+                      </Text>
+                    </View>
+                  )}
                   <View style={styles.customConsRow}>
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Retorno Consolidado</Text>
                     <Text style={[styles.customConsValue, { color: customReturns.consolidated.returnPct != null ? (customReturns.consolidated.returnPct >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
@@ -801,9 +889,9 @@ export default function PortfolioDetailScreen() {
               </Text>
             </View>
             <View style={styles.riskItem}>
-              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>Volatilidad</Text>
+              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>Vol. Real</Text>
               <Text style={[styles.riskValue, { color: colors.text }]}>
-                {metrics.consolidatedVol != null ? `${metrics.consolidatedVol.toFixed(2)}%` : "—"}
+                {realVolatility != null ? `${realVolatility.toFixed(2)}%` : "—"}
               </Text>
             </View>
             <View style={styles.riskItem}>
@@ -813,20 +901,21 @@ export default function PortfolioDetailScreen() {
               </Text>
             </View>
           </View>
-          <View style={[styles.riskGrid, { marginTop: 12 }]}>
-            <View style={styles.riskItem}>
-              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>SRRI Pond.</Text>
-              <Text style={[styles.riskValue, { color: colors.text }]}>
-                {metrics.weightedSrri != null ? `${metrics.weightedSrri.toFixed(1)}/7` : "—"}
-              </Text>
+          {metrics.weightedSrri != null && (
+            <View style={{ marginTop: 16 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <View style={{ backgroundColor: getSrriColor(Math.round(metrics.weightedSrri), isDark) + "20", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
+                  <Text style={{ color: getSrriColor(Math.round(metrics.weightedSrri), isDark), fontWeight: "700" as const, fontSize: 13 }}>
+                    SRRI {Math.round(metrics.weightedSrri)}/7
+                  </Text>
+                </View>
+                <Text style={{ color: getSrriColor(Math.round(metrics.weightedSrri), isDark), fontWeight: "600" as const, fontSize: 13 }}>
+                  Riesgo {getSrriLabel(Math.round(metrics.weightedSrri))}
+                </Text>
+              </View>
+              <SrriGauge value={Math.round(metrics.weightedSrri)} isDark={isDark} />
             </View>
-            <View style={styles.riskItem}>
-              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>Moneda</Text>
-              <Text style={[styles.riskValue, { color: colors.text }]}>
-                {metrics.currencyDistribution.map(c => c.currency).join("/")}
-              </Text>
-            </View>
-          </View>
+          )}
         </SectionCard>
 
         <SectionCard icon="pie-chart" title="Composición del Portafolio">
@@ -862,17 +951,6 @@ export default function PortfolioDetailScreen() {
             </View>
           )}
         </SectionCard>
-
-        {metrics.srriDistribution && metrics.srriDistribution.length > 0 && sumsTo100(metrics.srriDistribution) && (
-          <SectionCard icon="shield" title="Distribución SRRI">
-            <PieChart
-              data={metrics.srriDistribution}
-              size={130}
-              isDark={isDark}
-              colors={["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#F97316", "#EF4444"]}
-            />
-          </SectionCard>
-        )}
 
         {metrics.instrumentDistribution.length > 0 && sumsTo100(metrics.instrumentDistribution) && (
           <SectionCard icon="layers" title="Tipo de Instrumento">
@@ -927,9 +1005,6 @@ export default function PortfolioDetailScreen() {
                 {metrics.applicableReturnPeriods.map((p) => (
                   <Text key={p.key} style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>{p.label}</Text>
                 ))}
-                {hasUSDFunds && (
-                  <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>FX</Text>
-                )}
                 <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>TAC</Text>
                 <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>SRRI</Text>
                 <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>Vol</Text>
@@ -953,11 +1028,6 @@ export default function PortfolioDetailScreen() {
                         </Text>
                       );
                     })}
-                    {hasUSDFunds && (
-                      <Text style={[styles.tableCell, styles.tableCol, { color: h.fxEffect != null ? (h.fxEffect >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
-                        {h.fxEffect != null ? fmtPct(h.fxEffect) : "—"}
-                      </Text>
-                    )}
                     <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning }]}>{h.tac != null ? `${h.tac.toFixed(2)}%` : "—"}</Text>
                     <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.srri != null ? `${h.srri}/7` : "—"}</Text>
                     <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.volatilidad != null ? `${h.volatilidad.toFixed(1)}%` : "—"}</Text>
@@ -979,15 +1049,12 @@ export default function PortfolioDetailScreen() {
                     </Text>
                   );
                 })}
-                {hasUSDFunds && (
-                  <Text style={[styles.tableCell, styles.tableCol, { color: colors.textTertiary }]}>—</Text>
-                )}
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning, fontFamily: "Inter_700Bold" }]}>
                   {metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"}
                 </Text>
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>—</Text>
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-                  {metrics.consolidatedVol != null ? `${metrics.consolidatedVol.toFixed(1)}%` : "—"}
+                  {realVolatility != null ? `${realVolatility.toFixed(1)}%` : "—"}
                 </Text>
               </View>
             </View>

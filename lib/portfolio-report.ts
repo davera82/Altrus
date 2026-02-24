@@ -292,7 +292,7 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
   <div class="balance-row">
     <div class="balance-box">
       <div class="balance-val">${fC(metrics.totalInvested)}</div>
-      <div class="balance-label">Total Invertido</div>
+      <div class="balance-label">Patrimonio al ${dateStr}</div>
     </div>
     <div class="balance-box">
       <div class="balance-val">${metrics.holdingsCount}</div>
@@ -302,7 +302,7 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
       <div class="balance-val">${ageLabel(metrics.portfolioAgeDays)}</div>
       <div class="balance-label">Antigüedad</div>
     </div>
-    ${metrics.hasMixedCurrencies && metrics.dolarObservado ? `<div class="balance-box">
+    ${metrics.hasMixedCurrencies ? `<div class="balance-box">
       <div class="balance-val">${fC(metrics.totalInvestedCLP)}</div>
       <div class="balance-label">Total en CLP</div>
     </div>` : ""}
@@ -343,7 +343,7 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
 
   ${metrics.fxEffectYtd != null ? `
   <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:4px;margin-bottom:14px;">
-    <span style="font-size:9px;color:#1E40AF;font-weight:600;">⇄ Efecto FX YTD (Dólar Obs.):</span>
+    <span style="font-size:9px;color:#1E40AF;font-weight:600;">⇄ Efecto FX YTD (Impacto en Cartera):</span>
     <span style="font-size:11px;font-weight:700;color:${metrics.fxEffectYtd >= 0 ? "#10B981" : "#EF4444"};">${fPSigned(metrics.fxEffectYtd)}</span>
   </div>
   ` : ""}
@@ -462,20 +462,6 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
   </div>
   ` : ""}
 
-  ${srriSlices.length > 0 ? `
-  <div style="margin-bottom:14px;">
-    <div style="font-size:9px;font-weight:700;color:#0A1628;margin-bottom:8px;">DISTRIBUCIÓN SRRI</div>
-    <div class="chart-block">
-      ${donutCSS(srriSlices, 100)}
-      <div class="chart-legend">
-        ${srriSlices.map(s => `<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;">
-          <div style="width:8px;height:8px;border-radius:2px;background:${s.color};flex-shrink:0;"></div>
-          <span style="font-size:8px;color:#475569;">${s.label}: ${s.pct.toFixed(1)}%</span>
-        </div>`).join("")}
-      </div>
-    </div>
-  </div>
-  ` : ""}
 
 
 </div>

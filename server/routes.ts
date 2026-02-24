@@ -510,6 +510,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         (enrichedHoldings[i] as any).currentAmount = amounts[i];
       }
 
+      try {
+        const todayStr = new Date().toISOString().split("T")[0];
+        const snap = await computePositionValues(req.params.id, todayStr, fundMap as any);
+        if (snap.totalValue > 0) {
+          const posValueMap = new Map<string, number>();
+          for (const pos of snap.positions) {
+            const key = `${pos.foRun}-${pos.serie}`;
+            posValueMap.set(key, (posValueMap.get(key) || 0) + pos.valueInPortfolioCurrency);
+          }
+          for (let i = 0; i < enrichedHoldings.length; i++) {
+            const fundKey = `${holdings[i].foRun}-${holdings[i].serie}`;
+            const marketVal = posValueMap.get(fundKey) || 0;
+            (enrichedHoldings[i] as any).weightPct = Math.round((marketVal / snap.totalValue) * 1000) / 10;
+            (enrichedHoldings[i] as any).marketValue = Math.round(marketVal * 100) / 100;
+          }
+        }
+      } catch {}
+
       const weightedTac = weightedTacTotal > 0 ? Math.round((weightedTacSum / weightedTacTotal) * 100) / 100 : null;
       const consolidatedVol = weightedVolTotal > 0 ? Math.round((weightedVolSum / weightedVolTotal) * 100) / 100 : null;
       const consolidatedRar = weightedRarTotal > 0 ? Math.round((weightedRarSum / weightedRarTotal) * 100) / 100 : null;
@@ -701,7 +719,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const dolarYtdMap = await getDolarForDates([ytdStart]);
           const dolarAtYtdStart = dolarYtdMap.get(ytdStart);
           if (dolarAtYtdStart && dolarAtYtdStart > 0) {
-            fxEffectYtd = Math.round(((dolarObservado / dolarAtYtdStart) - 1) * 10000) / 100;
+            const usdAmountCLP = currencyAmounts.get("USD") || 0;
+            const usdWeight = totalInvestedCLP > 0 ? usdAmountCLP / totalInvestedCLP : 0;
+            const dolarVariation = (dolarObservado / dolarAtYtdStart - 1) * 100;
+            fxEffectYtd = Math.round(usdWeight * dolarVariation * 100) / 100;
           }
         } catch {}
       }
@@ -1254,6 +1275,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       auditLog.push(`Σ C_fx = ${sumFxContributions.toFixed(4)}%`);
       auditLog.push(`Rentabilidad neta (patrimonio-based) = ${rentabilidadNeta?.toFixed(2) ?? "N/A"}%`);
 
+      let twrCustomReturn: number | null = null;
+      try {
+        const twr = await calculateTWR(portfolioId, fundMap, foRunCurrencies2);
+        if (twr && twr.dailyValues.length > 0) {
+          const startDay = twr.dailyValues.find(d => d.date >= fromDate);
+          const endDay = [...twr.dailyValues].reverse().find(d => d.date <= toDate);
+          if (startDay && endDay && startDay.cuota > 0) {
+            twrCustomReturn = Math.round(((endDay.cuota / startDay.cuota) - 1) * 10000) / 100;
+          }
+        }
+      } catch {}
+
+      auditLog.push(`TWR custom return: ${twrCustomReturn?.toFixed(2) ?? "N/A"}%`);
+
       res.json({
         portfolioId,
         fromDate,
@@ -1262,6 +1297,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         consolidated: {
           returnPct: consolidatedReturn,
           returnCLPPct: consolidatedReturn,
+          twrReturnPct: twrCustomReturn,
           totalInvested: Math.round(patrimonioInicial * 100) / 100,
           holdingsWithData: holdingResults.filter((h: any) => h.returnPct != null).length,
           totalHoldings: holdingResults.length,

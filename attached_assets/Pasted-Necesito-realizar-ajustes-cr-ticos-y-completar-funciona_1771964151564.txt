@@ -1,0 +1,34 @@
+Necesito realizar ajustes críticos y completar funcionalidades pendientes en mi app de fondos mutuos chilenos. El foco está en la precisión de los datos de rentabilidad, la visualización de riesgos y la operativa de transacciones.
+
+1. Ajustes en Resumen de Cartera y UI:
+
+Sección Resumen: Renombrar el campo "AuM (CLP)" a "Patrimonio al [Fecha del Reporte]", mostrando el valor vigente a esa fecha. Eliminar cualquier duplicado de "AuM en CLP" y eliminar el dato de "Dólar observado" de esta cabecera.
+
+Indicadores de Riesgo: Mover la "Volatilidad real anualizada" a esta sección. Eliminar la volatilidad que se muestra actualmente.
+
+SRRI Ponderado: Cambiar el formato visual. En lugar de un número plano, debe presentarse con el mismo estilo de "ficha/card" que tienen los fondos mutuos individuales en la app. Eliminar la sección "Distribución SRRI".
+
+Transparencia de Fechas: En las secciones de rentabilidad, mostrar explícitamente los rangos de fecha utilizados (ej: "MTD: 01/02/2024 al 24/02/2024" y "YTD: 01/01/2024 al 24/02/2024") para facilitar la auditoría manual.
+
+2. Lógica Financiera y Rentabilidad (Correcciones Críticas):
+
+Efecto FX YTD: No debe mostrar la variación porcentual del dólar. Debe mostrar el impacto real en la cartera. Fórmula: (Sumatoria de Patrimonio en USD / Patrimonio Total) * Variación % del Dólar.
+
+Pesos de Cartera: En la tabla "Rentabilidad por Fondo", la columna "Peso" debe calcularse sobre el patrimonio valorizado a la fecha del reporte, no sobre el capital inicial invertido. Eliminar la columna "FX" de esta tabla.
+
+Cálculo de Rentabilidad: Asegurar que la rentabilidad personalizada por rango de fechas coincida exactamente con la metodología de la rentabilidad consolidada (TWR).
+
+3. Implementación de Transacciones (Módulo Faltante):
+
+Operativa de Aportes/Rescates: Implementar de forma obligatoria la capacidad de registrar compras (aportes) y ventas (rescates) dentro de la cartera.
+
+Lógica Multimoneda: Al incorporar un fondo en dólares (USD) o realizar un aporte a uno existente, el campo de entrada debe ser "Monto Invertido (USD)", no CLP. El sistema debe permitir registrar la transacción en la moneda de origen del fondo.
+
+Actualización de Valor Cuota: Cada transacción debe recalcular la cantidad de cuotas de la cartera basándose en el Valor Cuota (NAV) de ese día, manteniendo el NAV inicial de 100 sin saltos artificiales por flujo de caja.
+
+4. Instrucciones Técnicas:
+
+Si el fondo está marcado con moneda "USD", el formulario de transacción debe cambiar automáticamente el label y la moneda de entrada.
+
+Los cálculos de rentabilidad deben ser dinámicos y responder a los selectores de fecha de inicio y fin.
+
