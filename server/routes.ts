@@ -190,11 +190,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const fechaReporte = data.length > 0 ? data[0].fechaReporte : "";
       let fechaFormatted = "";
+      let fechaCierreFormatted = "";
       if (fechaReporte.length === 8) {
         fechaFormatted = `${fechaReporte.slice(6, 8)}/${fechaReporte.slice(4, 6)}/${fechaReporte.slice(0, 4)}`;
+        const y = parseInt(fechaReporte.slice(0, 4));
+        const m = parseInt(fechaReporte.slice(4, 6)) - 1;
+        const d = parseInt(fechaReporte.slice(6, 8));
+        const cierre = new Date(y, m, d);
+        cierre.setDate(cierre.getDate() - 1);
+        fechaCierreFormatted = `${String(cierre.getDate()).padStart(2, "0")}/${String(cierre.getMonth() + 1).padStart(2, "0")}/${cierre.getFullYear()}`;
       } else if (fechaReporte.includes("-")) {
         const parts = fechaReporte.split("-");
         fechaFormatted = `${parts[2]}/${parts[1]}/${parts[0]}`;
+        const cierre = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+        cierre.setDate(cierre.getDate() - 1);
+        fechaCierreFormatted = `${String(cierre.getDate()).padStart(2, "0")}/${String(cierre.getMonth() + 1).padStart(2, "0")}/${cierre.getFullYear()}`;
       }
 
       const statsDateEntries = data.filter((f) => f.fechaStats).map((f) => f.fechaStats!);
@@ -216,6 +226,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalFondosUnicos: new Set(data.map((f) => f.foRun)).size,
         totalAGFs: agfs.length,
         fechaReporte: fechaFormatted,
+        fechaCierre: fechaCierreFormatted || fechaFormatted,
         fechaRaw: fechaReporte,
         fechaStats: fechaStatsFormatted || undefined,
         source,

@@ -87,6 +87,7 @@ export interface CMFResponse {
   totalFondosUnicos: number;
   totalAGFs: number;
   fechaReporte: string;
+  fechaCierre: string;
   fechaRaw: string;
   fechaStats?: string;
 }

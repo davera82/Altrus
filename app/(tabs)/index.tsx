@@ -360,7 +360,7 @@ export default function DashboardScreen() {
   const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
 
-  const { fondosAgrupados, agfs, monedas, fechaReporte, fechaStats, totalFondosUnicos, totalAGFs, isLoading, isError, refetch } = useFondos();
+  const { fondosAgrupados, agfs, monedas, fechaCierre, fechaStats, totalFondosUnicos, totalAGFs, isLoading, isError, refetch } = useFondos();
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -419,7 +419,7 @@ export default function DashboardScreen() {
               Clarity Fondos
             </Text>
             <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-              {fechaReporte ? `Datos AAFM al ${fechaReporte}` : "Fondos Mutuos Chile"}
+              {fechaCierre ? `Datos al cierre del ${fechaCierre}` : "Fondos Mutuos Chile"}
             </Text>
             {fechaStats ? (
               <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 2, opacity: 0.7 }]}>

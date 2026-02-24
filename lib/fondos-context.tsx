@@ -10,6 +10,7 @@ interface FondosContextValue {
   categoriasDetalle: string[];
   monedas: string[];
   fechaReporte: string;
+  fechaCierre: string;
   fechaStats: string;
   totalFondosUnicos: number;
   totalAGFs: number;
@@ -65,6 +66,7 @@ export function FondosProvider({ children }: { children: ReactNode }) {
       categoriasDetalle: data?.categoriasDetalle ?? [],
       monedas: data?.monedas ?? [],
       fechaReporte: data?.fechaReporte ?? "",
+      fechaCierre: data?.fechaCierre ?? "",
       fechaStats: data?.fechaStats ?? "",
       totalFondosUnicos: data?.totalFondosUnicos ?? 0,
       totalAGFs: data?.totalAGFs ?? 0,
