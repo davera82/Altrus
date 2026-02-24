@@ -1,24 +1,5 @@
 import * as https from "https";
-
-interface FintualProvider {
-  id: string;
-  name: string;
-}
-
-interface FintualConceptualAsset {
-  id: string;
-  name: string;
-  run: string;
-  symbol: string;
-  currency: string | null;
-}
-
-interface FintualRealAsset {
-  id: string;
-  symbol: string;
-  name: string;
-  serie: string;
-}
+import * as XLSX from "xlsx";
 
 export interface ValorCuotaDay {
   date: string;
@@ -32,154 +13,116 @@ export interface ValorCuotaSeries {
   days: ValorCuotaDay[];
 }
 
-const runToConceptualId = new Map<number, string>();
-const conceptualToRealAssets = new Map<string, FintualRealAsset[]>();
+const cmfCache = new Map<string, { series: ValorCuotaSeries[]; ts: number }>();
+const CMF_CACHE_TTL = 6 * 60 * 60 * 1000;
 
-let providersLoaded = false;
-const allConceptualAssets: FintualConceptualAsset[] = [];
-
-const seriesDaysCache = new Map<string, { days: ValorCuotaDay[]; ts: number }>();
-const DAYS_CACHE_TTL = 2 * 60 * 60 * 1000;
-
-function fetchJson(url: string): Promise<any> {
+function fetchBuffer(url: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
       headers: {
-        "User-Agent": "Mozilla/5.0",
-        Accept: "application/json",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        Accept: "application/vnd.ms-excel, */*",
       },
-      timeout: 30000,
+      timeout: 60000,
     }, (response) => {
       if (response.statusCode === 301 || response.statusCode === 302) {
         const loc = response.headers.location;
-        if (loc) return fetchJson(loc).then(resolve).catch(reject);
+        if (loc) return fetchBuffer(loc).then(resolve).catch(reject);
       }
       const chunks: Buffer[] = [];
       response.on("data", (chunk) => chunks.push(chunk));
-      response.on("end", () => {
-        try {
-          const text = Buffer.concat(chunks).toString("utf-8");
-          resolve(JSON.parse(text));
-        } catch (e) {
-          reject(new Error(`Failed to parse JSON from ${url}`));
-        }
-      });
+      response.on("end", () => resolve(Buffer.concat(chunks)));
     });
     req.on("error", reject);
-    req.on("timeout", () => { req.destroy(); reject(new Error("Timeout")); });
+    req.on("timeout", () => { req.destroy(); reject(new Error("Timeout fetching CMF data")); });
   });
 }
 
-function extractRunNumber(runStr: string): number {
-  const match = runStr.match(/^(\d+)/);
-  return match ? parseInt(match[1], 10) : 0;
-}
-
-function extractSerieName(symbol: string): string {
-  const parts = symbol.split("-");
-  return parts.length >= 4 ? parts.slice(3).join("-") : "UNICA";
-}
-
-async function loadAllProviders(): Promise<void> {
-  if (providersLoaded && allConceptualAssets.length > 0) return;
-
-  console.log("[ValorCuota] Loading Fintual providers and conceptual assets...");
-  const providerData = await fetchJson("https://fintual.cl/api/asset_providers");
-  const providers: FintualProvider[] = providerData.data.map((p: any) => ({
-    id: p.id,
-    name: p.attributes.name,
-  }));
-
-  const agfProviders = providers.filter(p =>
-    p.name.toUpperCase().includes("ADMINISTRADORA") ||
-    p.name.toUpperCase().includes("FONDO")
-  );
-
-  console.log(`[ValorCuota] Found ${agfProviders.length} AGF providers`);
-
-  const batchSize = 5;
-  for (let i = 0; i < agfProviders.length; i += batchSize) {
-    const batch = agfProviders.slice(i, i + batchSize);
-    const results = await Promise.allSettled(
-      batch.map(p =>
-        fetchJson(`https://fintual.cl/api/asset_providers/${p.id}/conceptual_assets`)
-          .then(data => ({ providerId: p.id, assets: data.data || [] }))
-      )
-    );
-
-    for (const result of results) {
-      if (result.status === "fulfilled") {
-        for (const asset of result.value.assets) {
-          const attrs = asset.attributes;
-          if (attrs.category === "mutual_fund" && attrs.run) {
-            const ca: FintualConceptualAsset = {
-              id: asset.id,
-              name: attrs.name,
-              run: attrs.run,
-              symbol: attrs.symbol || "",
-              currency: attrs.currency,
-            };
-            allConceptualAssets.push(ca);
-            const runNum = extractRunNumber(attrs.run);
-            if (runNum > 0) {
-              runToConceptualId.set(runNum, asset.id);
-            }
-          }
-        }
-      }
-    }
-    if (i + batchSize < agfProviders.length) {
-      await new Promise(r => setTimeout(r, 100));
-    }
+function parseDateDMY(dateStr: string): string | null {
+  const m = dateStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) {
+    return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
   }
-
-  providersLoaded = true;
-  console.log(`[ValorCuota] Indexed ${allConceptualAssets.length} conceptual assets, ${runToConceptualId.size} unique runs`);
+  return null;
 }
 
-async function getSeriesForFund(conceptualAssetId: string): Promise<FintualRealAsset[]> {
-  if (conceptualToRealAssets.has(conceptualAssetId)) {
-    return conceptualToRealAssets.get(conceptualAssetId)!;
-  }
-
-  const data = await fetchJson(`https://fintual.cl/api/conceptual_assets/${conceptualAssetId}/real_assets`);
-  const assets: FintualRealAsset[] = (data.data || []).map((ra: any) => ({
-    id: ra.id,
-    symbol: ra.attributes.symbol || "",
-    name: ra.attributes.name || "",
-    serie: extractSerieName(ra.attributes.symbol || ""),
-  }));
-
-  conceptualToRealAssets.set(conceptualAssetId, assets);
-  return assets;
-}
-
-async function getHistoricalDays(
-  realAssetId: string,
+async function fetchCMFValorCuota(
+  foRun: number,
   fromDate: string,
   toDate: string
-): Promise<ValorCuotaDay[]> {
-  const cacheKey = `${realAssetId}_${fromDate}_${toDate}`;
-  const cached = seriesDaysCache.get(cacheKey);
-  if (cached && Date.now() - cached.ts < DAYS_CACHE_TTL) {
-    return cached.days;
+): Promise<ValorCuotaSeries[]> {
+  const fromParts = fromDate.split("-");
+  const toParts = toDate.split("-");
+  if (fromParts.length !== 3 || toParts.length !== 3) {
+    throw new Error("Fechas deben tener formato YYYY-MM-DD");
   }
 
-  const url = `https://fintual.cl/api/real_assets/${realAssetId}/days?from_day=${fromDate}&to_day=${toDate}`;
-  const data = await fetchJson(url);
+  const dia2 = parseInt(fromParts[2], 10);
+  const mes2 = fromParts[1];
+  const anno2 = fromParts[0];
+  const dia3 = parseInt(toParts[2], 10);
+  const mes3 = toParts[1];
+  const anno3 = toParts[0];
 
-  const days: ValorCuotaDay[] = (data.data || [])
-    .map((d: any) => ({
-      date: d.attributes.date,
-      price: d.attributes.price,
-    }))
-    .filter((d: ValorCuotaDay) => {
-      return d.date >= fromDate && d.date <= toDate && d.price > 0;
-    })
-    .sort((a: ValorCuotaDay, b: ValorCuotaDay) => a.date.localeCompare(b.date));
+  const url = `https://www.cmfchile.cl/institucional/estadisticas/fm.fm_bpr_dia.php?admins=0&ffmm=${foRun}&dia2_select=${dia2}&mes2=${mes2}&anno2=${anno2}&dia3_select=${dia3}&mes3=${mes3}&anno3=${anno3}&se=%25&out=excel&lang=es`;
 
-  seriesDaysCache.set(cacheKey, { days, ts: Date.now() });
-  return days;
+  const buffer = await fetchBuffer(url);
+
+  const text = buffer.toString("utf-8").substring(0, 200);
+  if (text.includes("No se encuentran datos")) {
+    return [];
+  }
+
+  let wb: XLSX.WorkBook;
+  try {
+    wb = XLSX.read(buffer, { type: "buffer" });
+  } catch {
+    if (text.includes("No se encuentran datos") || text.includes("<p>")) {
+      return [];
+    }
+    throw new Error(`Error al parsear respuesta CMF para foRun ${foRun}`);
+  }
+
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+  const seriesMap = new Map<string, ValorCuotaDay[]>();
+
+  for (const row of rows) {
+    if (!row || row.length < 9) continue;
+    const dateCell = row[0];
+    const serieCell = row[4];
+    const valorCuotaCell = row[8];
+
+    if (typeof dateCell !== "string" || typeof valorCuotaCell !== "number") continue;
+    if (valorCuotaCell <= 0) continue;
+
+    const isoDate = parseDateDMY(dateCell);
+    if (!isoDate) continue;
+    if (isoDate < fromDate || isoDate > toDate) continue;
+
+    const serieName = String(serieCell).trim();
+    if (!seriesMap.has(serieName)) {
+      seriesMap.set(serieName, []);
+    }
+    seriesMap.get(serieName)!.push({
+      date: isoDate,
+      price: valorCuotaCell,
+    });
+  }
+
+  const results: ValorCuotaSeries[] = [];
+  for (const [serieName, days] of seriesMap) {
+    days.sort((a, b) => a.date.localeCompare(b.date));
+    results.push({
+      serieId: `${foRun}-${serieName}`,
+      serieName,
+      symbol: `FFMM-${foRun}-${serieName}`,
+      days,
+    });
+  }
+
+  return results;
 }
 
 export async function getValorCuota(
@@ -188,45 +131,38 @@ export async function getValorCuota(
   fromDate: string,
   toDate: string
 ): Promise<ValorCuotaSeries[]> {
-  await loadAllProviders();
-
-  const conceptualId = runToConceptualId.get(foRun);
-  if (!conceptualId) {
-    throw new Error(`Fondo con foRun ${foRun} no encontrado en Fintual`);
+  const cacheKey = `${foRun}_${fromDate}_${toDate}`;
+  const cached = cmfCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < CMF_CACHE_TTL) {
+    let series = cached.series;
+    if (serieName) {
+      series = filterBySerie(series, serieName);
+    }
+    return series;
   }
 
-  const allSeries = await getSeriesForFund(conceptualId);
+  console.log(`[ValorCuota-CMF] Fetching foRun=${foRun} from=${fromDate} to=${toDate}`);
+  const allSeries = await fetchCMFValorCuota(foRun, fromDate, toDate);
 
-  let targetSeries = allSeries;
+  cmfCache.set(cacheKey, { series: allSeries, ts: Date.now() });
+
   if (serieName) {
-    const normalized = serieName.toUpperCase().trim();
-    const matched = allSeries.filter(s => s.serie.toUpperCase() === normalized);
-    if (matched.length > 0) {
-      targetSeries = matched;
-    } else {
-      const partial = allSeries.filter(s =>
-        s.serie.toUpperCase().includes(normalized) || normalized.includes(s.serie.toUpperCase())
-      );
-      if (partial.length > 0) targetSeries = partial;
-    }
+    return filterBySerie(allSeries, serieName);
   }
+  return allSeries;
+}
 
-  const results: ValorCuotaSeries[] = [];
-  for (const series of targetSeries) {
-    try {
-      const days = await getHistoricalDays(series.id, fromDate, toDate);
-      results.push({
-        serieId: series.id,
-        serieName: series.serie,
-        symbol: series.symbol,
-        days,
-      });
-    } catch (err) {
-      console.warn(`[ValorCuota] Error fetching days for series ${series.id}: ${(err as Error).message}`);
-    }
-  }
+function filterBySerie(series: ValorCuotaSeries[], serieName: string): ValorCuotaSeries[] {
+  const normalized = serieName.toUpperCase().trim();
+  const exact = series.filter(s => s.serieName.toUpperCase() === normalized);
+  if (exact.length > 0) return exact;
 
-  return results;
+  const partial = series.filter(s =>
+    s.serieName.toUpperCase().includes(normalized) || normalized.includes(s.serieName.toUpperCase())
+  );
+  if (partial.length > 0) return partial;
+
+  return series;
 }
 
 export function calculateReturn(startPrice: number, endPrice: number): number {
@@ -257,8 +193,4 @@ export async function getCustomReturn(
     endPrice: endDay.price,
     returnPct: calculateReturn(startDay.price, endDay.price),
   };
-}
-
-export function getRunMapping(): Map<number, string> {
-  return runToConceptualId;
 }
