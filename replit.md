@@ -23,7 +23,7 @@ The application is built using Expo + React Native for the frontend and an Expre
     - **Comparador:** Allows comparison of up to three grouped funds across multiple metrics and return periods.
     - **Educación:** Provides financial education content.
     - **Fund Detail:** Shows detailed information for a selected fund, including all series, technical data (TAC, SRRI, Volatilidad, RAR), a risk profile section with a visual SRRI gauge, and a nominal rentability table.
-    - **Carteras:** Enables portfolio management with CRUD operations, detailed analytics, consolidated returns, risk indicators, various compositional pie charts, and PDF report generation.
+    - **Carteras:** Enables portfolio management with CRUD operations, detailed analytics, consolidated returns, risk indicators, various compositional pie charts (Category, Currency, AGF, SRRI, Instrument, Risk, Country), TWR (Time-Weighted Return) quota-based valuation with true portfolio volatility, YTD FX effect for USD funds, period summary with patrimonio/flows/net return, navigable fund names, and PDF report generation including all metrics.
 
 **Backend:**
 - An Express TypeScript server running on port 5000.
@@ -34,6 +34,7 @@ The application is built using Expo + React Native for the frontend and an Expre
 - CMF parser (`server/cmf-parser.ts`) and CMF TAC Excel are used as fallbacks for data when AAFM API coverage is insufficient.
 - `server/cmf-cartera-fetcher.ts` scrapes CMF for investment portfolio data, including asset allocation and country of origin, with a 24-hour cache.
 - `server/valor-cuota-fetcher.ts` and `server/dolar-historico-fetcher.ts` fetch historical share prices and exchange rates for custom return calculations.
+- `server/portfolio-engine.ts` implements TWR (Time-Weighted Return) quota-based valuation: tracks daily portfolio cuota starting at 100, handles cash flows without distorting returns, calculates true portfolio volatility from daily log returns (annualized ×√252).
 - An AI chat assistant, "Clarity," powered by OpenAI (gpt-5.2), is integrated via `server/chat-handler.ts`. It provides fund data summaries and streams SSE responses.
 
 **Data Model:**

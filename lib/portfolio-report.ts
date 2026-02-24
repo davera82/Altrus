@@ -17,6 +17,7 @@ interface ReportData {
     currencyDistribution: { currency: string; amount: number; pct: number }[];
     categoryDistribution: { label: string; value: number; pct: number }[];
     agfDistribution: { label: string; value: number; pct: number }[];
+    srriDistribution: { label: string; value: number; pct: number }[];
     instrumentDistribution: { label: string; value: number; pct: number }[];
     riskDistribution: { label: string; value: number; pct: number }[];
     consolidatedTopHoldings: { nombre: string; pct: number }[];
@@ -25,6 +26,14 @@ interface ReportData {
     applicableReturnPeriods: { key: string; label: string }[];
     dolarObservado: number | null;
     hasMixedCurrencies: boolean;
+    fxEffectYtd: number | null;
+    twr?: {
+      available: boolean;
+      currentCuota: number | null;
+      returns: Record<string, number | null>;
+      portfolioVolatility: number | null;
+      dataPoints: number;
+    };
   };
 }
 
@@ -100,8 +109,13 @@ export function generatePortfolioReportHTML(data: ReportData): string {
     label: c.label, pct: c.pct, color: COLORS[i % COLORS.length],
   }));
 
+  const srriColors = ["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#EF4444", "#94A3B8"];
+  const srriSlices = metrics.srriDistribution.map((c, i) => ({
+    label: c.label, pct: c.pct, color: srriColors[i % 7],
+  }));
+
   const riskSlices = metrics.riskDistribution.map((c, i) => ({
-    label: c.label, pct: c.pct, color: ["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#EF4444", "#94A3B8"][i % 7],
+    label: c.label, pct: c.pct, color: srriColors[i % 7],
   }));
 
   const allocLegend = allocSlices.map(s =>
@@ -345,6 +359,48 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
       <div class="risk-label">Dólar Observado</div>
     </div>` : ""}
   </div>
+
+  ${metrics.fxEffectYtd != null ? `
+  <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:4px;margin-bottom:14px;">
+    <span style="font-size:9px;color:#1E40AF;font-weight:600;">⇄ Efecto FX YTD (Dólar Obs.):</span>
+    <span style="font-size:11px;font-weight:700;color:${metrics.fxEffectYtd >= 0 ? "#10B981" : "#EF4444"};">${fPSigned(metrics.fxEffectYtd)}</span>
+  </div>
+  ` : ""}
+
+  ${metrics.twr?.available ? `
+  <div class="section-title">Rentabilidad TWR (Time-Weighted Return)</div>
+  <div class="returns-row">
+    ${[
+      { key: "mtd", label: "MTD" },
+      { key: "m3", label: "3M" },
+      { key: "m6", label: "6M" },
+      { key: "ytd", label: "YTD" },
+      { key: "y1", label: "1A" },
+      { key: "sinceInception", label: "Inicio" },
+    ].filter(p => metrics.twr!.returns[p.key] != null).map(p => {
+      const v = metrics.twr!.returns[p.key];
+      return `<div class="return-box" style="border-color:#0D9488;">
+        <div class="return-val" style="color:${pColor(v)};font-size:16px;">${fPSigned(v)}</div>
+        <div class="return-label">${p.label}</div>
+      </div>`;
+    }).join("")}
+  </div>
+  <div class="risk-grid" style="margin-top:6px;">
+    ${metrics.twr.currentCuota != null ? `<div class="risk-box" style="border:1px solid #D1FAE5;">
+      <div class="risk-val" style="color:#10B981;">${metrics.twr.currentCuota.toFixed(2)}</div>
+      <div class="risk-label">Valor Cuota TWR</div>
+    </div>` : ""}
+    ${metrics.twr.portfolioVolatility != null ? `<div class="risk-box" style="border:1px solid #FDE68A;">
+      <div class="risk-val" style="color:#F59E0B;">${fP(metrics.twr.portfolioVolatility)}</div>
+      <div class="risk-label">Vol. Real (anualizada)</div>
+    </div>` : ""}
+    <div class="risk-box">
+      <div class="risk-val" style="color:#64748B;">${metrics.twr.dataPoints}</div>
+      <div class="risk-label">Observaciones</div>
+    </div>
+  </div>
+  <div class="return-note">Retornos calculados mediante metodología TWR (Time-Weighted Return), ajustados por flujos de caja (aportes y rescates).</div>
+  ` : ""}
 </div>
 
 <!-- PAGE 2 -->
@@ -429,6 +485,24 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
         </div>
       </div>
     </div>` : "<div></div>"}
+  </div>
+  ` : ""}
+
+  ${srriSlices.length > 0 ? `
+  <div class="two-col">
+    <div>
+      <div style="font-size:9px;font-weight:700;color:#0A1628;margin-bottom:8px;">% DISTRIBUCIÓN SRRI</div>
+      <div class="chart-block">
+        ${donutCSS(srriSlices, 100)}
+        <div class="chart-legend">
+          ${srriSlices.map(s => `<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;">
+            <div style="width:8px;height:8px;border-radius:2px;background:${s.color};flex-shrink:0;"></div>
+            <span style="font-size:8px;color:#475569;">${s.label}: ${s.pct.toFixed(1)}%</span>
+          </div>`).join("")}
+        </div>
+      </div>
+    </div>
+    <div></div>
   </div>
   ` : ""}
 </div>

@@ -10,6 +10,7 @@ import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
 import { getValorCuota, getCustomReturn, calculateReturn } from "./valor-cuota-fetcher";
 import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-historico-fetcher";
+import { calculateTWR } from "./portfolio-engine";
 import { storage } from "./storage";
 
 const reglamentoCache = new Map<number, { url: string; ts: number }>();
@@ -402,6 +403,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allPaisSlices = new Map<string, number>();
       const categoryAmounts = new Map<string, number>();
       const agfAmounts = new Map<string, number>();
+      const srriAmounts = new Map<string, number>();
       const allInstrumentSlices = new Map<string, number>();
       const allRiskSlices = new Map<string, number>();
       const allTopHoldings: { nombre: string; tipo: string; riesgo: string; moneda: string; pct: number; fundWeight: number }[] = [];
@@ -435,6 +437,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           currencyAmounts.set(monedaFondo, (currencyAmounts.get(monedaFondo) || 0) + amt);
           categoryAmounts.set(fund.categoria, (categoryAmounts.get(fund.categoria) || 0) + amt);
           agfAmounts.set(fund.agf, (agfAmounts.get(fund.agf) || 0) + amt);
+          if (fund.srri != null) {
+            const srriKey = `SRRI ${fund.srri}`;
+            srriAmounts.set(srriKey, (srriAmounts.get(srriKey) || 0) + amt);
+          }
 
           const cartera = getCachedCartera(h.foRun);
           if (cartera) {
@@ -530,6 +536,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         label: agf, value: amount,
         pct: totalInvested > 0 ? Math.round((amount / totalInvested) * 1000) / 10 : 0,
       })).sort((a, b) => b.value - a.value);
+
+      const srriDistribution = Array.from(srriAmounts.entries()).map(([label, amount]) => ({
+        label, value: amount,
+        pct: totalInvested > 0 ? Math.round((amount / totalInvested) * 1000) / 10 : 0,
+      })).sort((a, b) => {
+        const aNum = parseInt(a.label.replace("SRRI ", ""));
+        const bNum = parseInt(b.label.replace("SRRI ", ""));
+        return aNum - bNum;
+      });
 
       const instrumentDistribution = Array.from(allInstrumentSlices.entries()).map(([label, wAmt]) => ({
         label, value: wAmt,
@@ -679,6 +694,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      let fxEffectYtd: number | null = null;
+      if (dolarObservado && currencyAmounts.has("USD")) {
+        try {
+          const ytdStart = `${new Date().getFullYear()}-01-01`;
+          const dolarYtdMap = await getDolarForDates([ytdStart]);
+          const dolarAtYtdStart = dolarYtdMap.get(ytdStart);
+          if (dolarAtYtdStart && dolarAtYtdStart > 0) {
+            fxEffectYtd = Math.round(((dolarObservado / dolarAtYtdStart) - 1) * 10000) / 100;
+          }
+        } catch {}
+      }
+
       res.json({
         portfolio,
         holdings: enrichedHoldings,
@@ -698,6 +725,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           currencyDistribution,
           categoryDistribution,
           agfDistribution,
+          srriDistribution,
           instrumentDistribution,
           riskDistribution,
           paisDistribution,
@@ -707,11 +735,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
           applicableReturnPeriods,
           dolarObservado,
           hasMixedCurrencies: currencyAmounts.size > 1,
+          fxEffectYtd,
         },
       });
     } catch (err: any) {
       console.error("Error fetching portfolio:", err);
       res.status(500).json({ error: "Error al obtener cartera", message: err.message });
+    }
+  });
+
+  app.get("/api/portfolios/:id/twr", async (req, res) => {
+    try {
+      const portfolio = await storage.getPortfolio(req.params.id);
+      if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+
+      let data;
+      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      const fundMap = new Map<string, any>();
+      const foRunCurrencies = new Map<number, Set<string>>();
+      for (const f of data) {
+        fundMap.set(`${f.foRun}-${f.serie}`, f);
+        if (!foRunCurrencies.has(f.foRun)) foRunCurrencies.set(f.foRun, new Set());
+        foRunCurrencies.get(f.foRun)!.add(f.moneda || "CLP");
+      }
+
+      const twr = await calculateTWR(req.params.id, fundMap, foRunCurrencies);
+      if (!twr) return res.json({ available: false, message: "Datos insuficientes para calcular TWR" });
+
+      res.json({
+        available: true,
+        currentCuota: twr.currentCuota,
+        returns: {
+          sinceInception: twr.sinceInception,
+          mtd: twr.mtd,
+          ytd: twr.ytd,
+          m3: twr.m3,
+          m6: twr.m6,
+          y1: twr.y1,
+          y3: twr.y3,
+          y5: twr.y5,
+        },
+        portfolioVolatility: twr.portfolioVolatility,
+        dataPoints: twr.dailyValues.length,
+      });
+    } catch (err: any) {
+      console.error("Error calculating TWR:", err);
+      res.status(500).json({ error: "Error al calcular TWR", message: err.message });
     }
   });
 
@@ -923,7 +992,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
 
       const holdings = await storage.getHoldings(portfolio.id);
-      if (holdings.length === 0) return res.json({ holdings: [], consolidated: null });
+      if (holdings.length === 0) return res.json({ holdings: [], consolidated: null, periodSummary: null });
+
+      const transactions = await storage.getTransactions(portfolioId, fromDate, toDate);
+      let flujosAportes = 0;
+      let flujosRescates = 0;
+      for (const tx of transactions) {
+        const txAmt = parseFloat(tx.amount);
+        if (tx.type === "buy") flujosAportes += txAmt;
+        else if (tx.type === "sell") flujosRescates += txAmt;
+      }
+      const flujosNetos = flujosAportes - flujosRescates;
 
       let data;
       try { data = await getAAFMData(); } catch { data = await getCMFData(); }
@@ -1049,6 +1128,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const totalFxContribution = holdingResults.reduce((s, h) => s + (h.fxContribution || 0), 0);
 
+      const patrimonioInicial = totalInvested - flujosNetos;
+      const patrimonioFinal = totalInvested;
+      const rentabilidadNeta = patrimonioInicial > 0
+        ? Math.round(((patrimonioFinal - patrimonioInicial - flujosNetos) / patrimonioInicial) * 10000) / 100
+        : null;
+
       res.json({
         portfolioId,
         fromDate,
@@ -1061,6 +1146,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           holdingsWithData: holdingResults.filter(h => h.returnPct != null).length,
           totalHoldings: holdingResults.length,
           fxContribution: Math.round(totalFxContribution * 100) / 100,
+        },
+        periodSummary: {
+          patrimonioInicial: Math.round(patrimonioInicial * 100) / 100,
+          patrimonioFinal: Math.round(patrimonioFinal * 100) / 100,
+          flujosAportes: Math.round(flujosAportes * 100) / 100,
+          flujosRescates: Math.round(flujosRescates * 100) / 100,
+          flujosNetos: Math.round(flujosNetos * 100) / 100,
+          rentabilidadNeta,
+          transacciones: transactions.length,
         },
         dolar: {
           start: dolarStart,

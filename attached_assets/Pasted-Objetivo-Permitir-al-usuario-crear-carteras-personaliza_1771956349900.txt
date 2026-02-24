@@ -1,0 +1,39 @@
+Objetivo: Permitir al usuario crear carteras personalizadas, gestionar transacciones (aportes/rescates) y visualizar un reporte de performance avanzado.
+
+1. Motor de Cálculo Financiero (Lógica de Negocio):
+
+Valorización: Cada cartera debe tener un "Valor Cuota" que inicie en 100 en su fecha_inicio.
+
+Contabilidad de Cuotas: Los aportes y rescates deben calcularse bajo la lógica de "Suscripción/Rescate de cuotas" para que los flujos de caja no alteren la rentabilidad porcentual (Time-Weighted Return).
+
+Métricas de Riesgo/Costo: * TAC: Calcular el TAC total ponderado según el peso de cada fondo.
+
+Volatilidad: Calcular la volatilidad anualizada de la cartera (desviación estándar de retornos diarios).
+
+Conversión FX: Si la moneda de la cartera es CLP y el fondo es USD (o viceversa), aplicar la conversión diaria de tipo de cambio para la valorización consolidada.
+
+2. Interfaz del Reporte en Línea (Dashboard):
+
+Resumen de Cabecera: Nombre, fecha de inicio, moneda, número de fondos y patrimonio actual (AUM).
+
+Visualización de Composición (Gráficos Plotly): Generar 4 gráficos de torta ponderados por: Clase de Activo, Moneda, SRRI y Administradora (AGF).
+
+Sección de Retornos: Tabla con retornos MTD, YTD, 3m, 6m, 1 año y "Desde el Inicio".
+
+Tabla de Fondos: Detalle de cada fondo (Nombre, Serie, Moneda, % Peso actual, SRRI y Volatilidad individual). Al hacer clic en el nombre, debe navegar al detalle del fondo.
+
+3. Análisis de Contribución y Período:
+
+Contribution Analysis: Implementar una sección que desglose cuánto aportó cada fondo a la rentabilidad total de la cartera.
+
+Efecto FX: Para carteras en CLP con fondos en USD, mostrar específicamente el aporte (positivo o negativo) del Tipo de Cambio YTD.
+
+Selector de Rango: Añadir calendarios desplegables para filtrar el análisis por fechas personalizadas.
+
+Resumen del Período: Cuadro con Patrimonio Inicial, Flujos Netos (Aportes-Rescates) y Rentabilidad neta del período seleccionado.
+
+4. Historial y Operativa:
+
+Transacciones: Tabla cronológica de compras y ventas con filtro de fechas.
+
+Holdings: Listado simple de fondos actuales del cliente con enlace a sus fichas técnicas.

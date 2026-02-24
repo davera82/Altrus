@@ -46,6 +46,7 @@ interface PortfolioDetail {
     currencyDistribution: { currency: string; amount: number; pct: number }[];
     categoryDistribution: { label: string; value: number; pct: number }[];
     agfDistribution: { label: string; value: number; pct: number }[];
+    srriDistribution: { label: string; value: number; pct: number }[];
     instrumentDistribution: { label: string; value: number; pct: number }[];
     riskDistribution: { label: string; value: number; pct: number }[];
     paisDistribution: { label: string; value: number; pct: number }[];
@@ -55,6 +56,7 @@ interface PortfolioDetail {
     applicableReturnPeriods: { key: string; label: string }[];
     dolarObservado: number | null;
     hasMixedCurrencies: boolean;
+    fxEffectYtd: number | null;
   };
 }
 
@@ -121,6 +123,22 @@ export default function PortfolioDetailScreen() {
     queryKey: ["/api/portfolios", id],
     staleTime: 1000 * 15,
     enabled: !!id,
+  });
+
+  const { data: twrData } = useQuery<{
+    available: boolean;
+    currentCuota: number | null;
+    returns: Record<string, number | null>;
+    portfolioVolatility: number | null;
+    dataPoints: number;
+  }>({
+    queryKey: ["/api/portfolios", id, "twr"],
+    queryFn: async () => {
+      const res = await apiRequest("GET", `/api/portfolios/${id}/twr`);
+      return res.json();
+    },
+    staleTime: 1000 * 60 * 5,
+    enabled: !!id && !!data,
   });
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -252,7 +270,22 @@ export default function PortfolioDetailScreen() {
   const handleExportPDF = useCallback(async () => {
     if (!data) return;
     try {
-      const html = generatePortfolioReportHTML(data);
+      const reportData = {
+        ...data,
+        metrics: {
+          ...data.metrics,
+          fxEffectYtd: data.metrics.fxEffectYtd ?? null,
+          srriDistribution: data.metrics.srriDistribution ?? [],
+          twr: twrData?.available ? {
+            available: true,
+            currentCuota: twrData.currentCuota,
+            returns: twrData.returns,
+            portfolioVolatility: twrData.portfolioVolatility,
+            dataPoints: twrData.dataPoints,
+          } : undefined,
+        },
+      };
+      const html = generatePortfolioReportHTML(reportData);
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: `Informe ${data.portfolio.name}` });
@@ -262,7 +295,7 @@ export default function PortfolioDetailScreen() {
     } catch {
       Alert.alert("Error", "No se pudo generar el informe PDF.");
     }
-  }, [data]);
+  }, [data, twrData]);
 
   const handleOpenEdit = useCallback(() => {
     if (!data) return;
@@ -455,7 +488,68 @@ export default function PortfolioDetailScreen() {
               );
             })}
           </View>
+          {hasUSDFunds && metrics.fxEffectYtd != null && (
+            <View style={[styles.fxYtdRow, { backgroundColor: isDark ? "rgba(59,130,246,0.08)" : "#EFF6FF", borderColor: isDark ? "rgba(59,130,246,0.2)" : "#BFDBFE" }]}>
+              <View style={styles.fxYtdLeft}>
+                <Ionicons name="swap-horizontal" size={16} color="#3B82F6" />
+                <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Efecto FX YTD (Dólar Obs.)</Text>
+              </View>
+              <Text style={[styles.fxYtdValue, { color: metrics.fxEffectYtd >= 0 ? colors.positive : colors.negative }]}>
+                {fmtPct(metrics.fxEffectYtd)}
+              </Text>
+            </View>
+          )}
+          {twrData?.available && twrData.currentCuota != null && (
+            <View style={[styles.twrRow, { backgroundColor: isDark ? "rgba(16,185,129,0.06)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
+              <View style={styles.fxYtdLeft}>
+                <Ionicons name="analytics-outline" size={16} color={Colors.emerald} />
+                <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Valor Cuota TWR</Text>
+              </View>
+              <Text style={[styles.fxYtdValue, { color: Colors.emerald }]}>
+                {twrData.currentCuota.toFixed(2)}
+              </Text>
+            </View>
+          )}
         </SectionCard>
+
+        {twrData?.available && (
+          <SectionCard icon="trending-up" title="Rentabilidad TWR (Time-Weighted)">
+            <View style={styles.returnsGrid}>
+              {[
+                { key: "mtd", label: "MTD" },
+                { key: "m3", label: "3M" },
+                { key: "m6", label: "6M" },
+                { key: "ytd", label: "YTD" },
+                { key: "y1", label: "1A" },
+                { key: "sinceInception", label: "Inicio" },
+              ].filter(p => twrData.returns[p.key] != null).map((p) => {
+                const val = twrData.returns[p.key];
+                return (
+                  <View key={p.key} style={[styles.returnCell, { borderColor: colors.separator }]}>
+                    <Text style={[styles.returnLabel, { color: colors.textSecondary }]}>{p.label}</Text>
+                    <Text style={[styles.returnValue, { color: val != null ? (val >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
+                      {fmtPct(val)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+            {twrData.portfolioVolatility != null && (
+              <View style={[styles.fxYtdRow, { backgroundColor: isDark ? "rgba(245,158,11,0.08)" : "#FFFBEB", borderColor: isDark ? "rgba(245,158,11,0.2)" : "#FDE68A" }]}>
+                <View style={styles.fxYtdLeft}>
+                  <Ionicons name="pulse-outline" size={16} color="#F59E0B" />
+                  <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Vol. Real Cartera (anualizada)</Text>
+                </View>
+                <Text style={[styles.fxYtdValue, { color: "#F59E0B" }]}>
+                  {twrData.portfolioVolatility.toFixed(2)}%
+                </Text>
+              </View>
+            )}
+            <Text style={[styles.twrNote, { color: colors.textTertiary }]}>
+              Basado en {twrData.dataPoints} observaciones diarias. Retornos ajustados por flujos de caja.
+            </Text>
+          </SectionCard>
+        )}
 
         <SectionCard icon="calendar" title="Rentabilidad por Período Personalizado">
           <View style={styles.customDateRow}>
@@ -494,6 +588,41 @@ export default function PortfolioDetailScreen() {
 
           {customReturns && (
             <View style={{ marginTop: 16 }}>
+              {customReturns.periodSummary && (
+                <View style={[styles.customConsolidated, { backgroundColor: isDark ? "rgba(59,130,246,0.08)" : "#EFF6FF", borderColor: isDark ? "rgba(59,130,246,0.2)" : "#BFDBFE", marginBottom: 12 }]}>
+                  <Text style={[styles.contribTitle, { color: colors.text, marginBottom: 8 }]}>Resumen del Período</Text>
+                  <View style={styles.customConsRow}>
+                    <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Patrimonio Inicial</Text>
+                    <Text style={[styles.customConsValue, { color: colors.text }]}>{fmtCurrency(customReturns.periodSummary.patrimonioInicial)}</Text>
+                  </View>
+                  <View style={styles.customConsRow}>
+                    <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Aportes</Text>
+                    <Text style={[styles.customConsValue, { color: customReturns.periodSummary.flujosAportes > 0 ? colors.positive : colors.textTertiary }]}>
+                      {customReturns.periodSummary.flujosAportes > 0 ? `+${fmtCurrency(customReturns.periodSummary.flujosAportes)}` : "—"}
+                    </Text>
+                  </View>
+                  <View style={styles.customConsRow}>
+                    <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Rescates</Text>
+                    <Text style={[styles.customConsValue, { color: customReturns.periodSummary.flujosRescates > 0 ? colors.negative : colors.textTertiary }]}>
+                      {customReturns.periodSummary.flujosRescates > 0 ? `-${fmtCurrency(customReturns.periodSummary.flujosRescates)}` : "—"}
+                    </Text>
+                  </View>
+                  <View style={[styles.customConsRow, { borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8, marginTop: 4 }]}>
+                    <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Flujos Netos</Text>
+                    <Text style={[styles.customConsValue, { color: customReturns.periodSummary.flujosNetos >= 0 ? colors.positive : colors.negative }]}>
+                      {customReturns.periodSummary.flujosNetos >= 0 ? "+" : ""}{fmtCurrency(customReturns.periodSummary.flujosNetos)}
+                    </Text>
+                  </View>
+                  <View style={styles.customConsRow}>
+                    <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Patrimonio Final</Text>
+                    <Text style={[styles.customConsValue, { color: colors.text }]}>{fmtCurrency(customReturns.periodSummary.patrimonioFinal)}</Text>
+                  </View>
+                  <View style={styles.customConsRow}>
+                    <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Transacciones</Text>
+                    <Text style={[styles.customConsValue, { color: colors.text }]}>{customReturns.periodSummary.transacciones}</Text>
+                  </View>
+                </View>
+              )}
               {customReturns.consolidated && (
                 <View style={[styles.customConsolidated, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
                   <View style={styles.customConsRow}>
@@ -644,6 +773,20 @@ export default function PortfolioDetailScreen() {
               </View>
             )}
           </View>
+          <View style={[styles.chartsRow, { marginTop: 16 }]}>
+            {metrics.srriDistribution && metrics.srriDistribution.length > 0 && sumsTo100(metrics.srriDistribution) && (
+              <View style={styles.chartWrap}>
+                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>SRRI</Text>
+                <PieChart data={metrics.srriDistribution} size={110} isDark={isDark} compact colors={["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#EF4444", "#94A3B8"]} />
+              </View>
+            )}
+            {metrics.agfDistribution.length > 0 && sumsTo100(metrics.agfDistribution) && (
+              <View style={styles.chartWrap}>
+                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>AGF</Text>
+                <PieChart data={metrics.agfDistribution} size={110} isDark={isDark} compact colors={ALLOC_COLORS} />
+              </View>
+            )}
+          </View>
 
           {metrics.agfDistribution.length > 1 && (
             <View style={{ marginTop: 16 }}>
@@ -721,7 +864,9 @@ export default function PortfolioDetailScreen() {
                   : null;
                 return (
                   <View key={h.id} style={[styles.tableRow, { borderBottomColor: colors.separator }]}>
-                    <Text style={[styles.tableCell, styles.tableFundCol, { color: colors.text }]} numberOfLines={1}>{h.nombre}</Text>
+                    <TouchableOpacity onPress={() => router.push(`/fondo/${h.foRun}`)} style={styles.tableFundCol}>
+                      <Text style={[styles.tableCell, { color: Colors.emerald }]} numberOfLines={1}>{h.nombre}</Text>
+                    </TouchableOpacity>
                     <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textSecondary }]}>{h.serie}</Text>
                     <Text style={[styles.tableCell, styles.tableCol, { color: colors.textSecondary }]}>{h.moneda}</Text>
                     <Text style={[styles.tableCell, styles.tableColSm, { color: colors.textSecondary }]}>
@@ -793,7 +938,9 @@ export default function PortfolioDetailScreen() {
               <View key={h.id} style={[styles.holdingCard, { borderColor: colors.separator }]}>
                 <View style={styles.holdingHeader}>
                   <View style={styles.holdingInfo}>
-                    <Text style={[styles.holdingName, { color: colors.text }]} numberOfLines={1}>{h.nombre}</Text>
+                    <TouchableOpacity onPress={() => router.push(`/fondo/${h.foRun}`)}>
+                      <Text style={[styles.holdingName, { color: Colors.emerald }]} numberOfLines={1}>{h.nombre}</Text>
+                    </TouchableOpacity>
                     <Text style={[styles.holdingMeta, { color: colors.textSecondary }]}>
                       {h.agf} · Serie {h.serie} · {h.moneda} · {new Date(h.purchaseDate).toLocaleDateString("es-CL")}
                     </Text>
@@ -1230,6 +1377,12 @@ const styles = StyleSheet.create({
   returnCell: { width: "30%" as any, borderWidth: 1, borderRadius: 10, padding: 10, alignItems: "center" },
   returnLabel: { fontSize: 11, fontFamily: "Inter_500Medium" },
   returnValue: { fontSize: 14, fontFamily: "Inter_700Bold", marginTop: 4 },
+  fxYtdRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 10, borderWidth: 1, padding: 12, marginTop: 12 },
+  fxYtdLeft: { flexDirection: "row", alignItems: "center", gap: 6 },
+  fxYtdLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  fxYtdValue: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  twrRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 10, borderWidth: 1, padding: 12, marginTop: 8 },
+  twrNote: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 10, textAlign: "center" as any },
   riskGrid: { flexDirection: "row", gap: 12 },
   riskItem: { flex: 1, alignItems: "center" },
   riskLabel: { fontSize: 11, fontFamily: "Inter_400Regular" },
