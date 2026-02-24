@@ -8,6 +8,8 @@ import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
+import { getValorCuota, getCustomReturn, calculateReturn } from "./valor-cuota-fetcher";
+import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-historico-fetcher";
 import { storage } from "./storage";
 
 const reglamentoCache = new Map<number, { url: string; ts: number }>();
@@ -617,6 +619,204 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (err: any) {
       res.status(500).json({ error: "Error al eliminar fondo", message: err.message });
+    }
+  });
+
+  app.get("/api/valor-cuota/:foRun", async (req, res) => {
+    try {
+      const foRun = parseInt(req.params.foRun, 10);
+      if (isNaN(foRun)) return res.status(400).json({ error: "foRun inválido" });
+
+      const serie = (req.query.serie as string) || null;
+      const fromDate = req.query.from as string;
+      const toDate = req.query.to as string;
+
+      if (!fromDate || !toDate) {
+        return res.status(400).json({ error: "Parámetros 'from' y 'to' requeridos (YYYY-MM-DD)" });
+      }
+
+      const result = await getValorCuota(foRun, serie, fromDate, toDate);
+      res.json({ foRun, serie, fromDate, toDate, series: result });
+    } catch (err: any) {
+      console.error("[API] Error valor cuota:", err.message);
+      res.status(500).json({ error: "Error al obtener valor cuota", message: err.message });
+    }
+  });
+
+  app.get("/api/valor-cuota/:foRun/return", async (req, res) => {
+    try {
+      const foRun = parseInt(req.params.foRun, 10);
+      if (isNaN(foRun)) return res.status(400).json({ error: "foRun inválido" });
+
+      const serie = req.query.serie as string;
+      const fromDate = req.query.from as string;
+      const toDate = req.query.to as string;
+
+      if (!serie || !fromDate || !toDate) {
+        return res.status(400).json({ error: "Parámetros 'serie', 'from' y 'to' requeridos" });
+      }
+
+      const result = await getCustomReturn(foRun, serie, fromDate, toDate);
+      if (!result) {
+        return res.status(404).json({ error: "No se encontraron datos para el rango solicitado" });
+      }
+
+      res.json(result);
+    } catch (err: any) {
+      console.error("[API] Error return calculation:", err.message);
+      res.status(500).json({ error: "Error al calcular rentabilidad", message: err.message });
+    }
+  });
+
+  app.get("/api/dolar-historico", async (req, res) => {
+    try {
+      const fromDate = req.query.from as string;
+      const toDate = req.query.to as string;
+
+      if (!fromDate || !toDate) {
+        return res.status(400).json({ error: "Parámetros 'from' y 'to' requeridos (YYYY-MM-DD)" });
+      }
+
+      const data = await getDolarHistorico(fromDate, toDate);
+      res.json({ fromDate, toDate, count: data.length, data });
+    } catch (err: any) {
+      console.error("[API] Error dólar histórico:", err.message);
+      res.status(500).json({ error: "Error al obtener dólar histórico", message: err.message });
+    }
+  });
+
+  app.post("/api/portfolio-custom-returns", async (req, res) => {
+    try {
+      const { portfolioId, fromDate, toDate } = req.body;
+
+      if (!portfolioId || !fromDate || !toDate) {
+        return res.status(400).json({ error: "portfolioId, fromDate y toDate requeridos" });
+      }
+
+      const portfolio = await storage.getPortfolio(portfolioId);
+      if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+
+      const holdings = await storage.getHoldings(portfolio.id);
+      if (holdings.length === 0) return res.json({ holdings: [], consolidated: null });
+
+      let data;
+      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      const fundMap = new Map<string, any>();
+      for (const f of data) {
+        fundMap.set(`${f.foRun}-${f.serie}`, f);
+      }
+
+      const dolarData = await getDolarHistorico(fromDate, toDate);
+      const dolarStart = findClosestDolar(dolarData, fromDate);
+      const dolarEnd = findClosestDolar(dolarData, toDate);
+
+      const holdingResults = [];
+      let totalInvested = 0;
+      let weightedReturnSum = 0;
+      let weightedReturnTotal = 0;
+      let weightedReturnCLPSum = 0;
+      let weightedReturnCLPTotal = 0;
+
+      for (const h of holdings) {
+        const fundKey = `${h.foRun}-${h.serie}`;
+        const fund = fundMap.get(fundKey);
+        const amt = parseFloat(h.amountInvested);
+        totalInvested += amt;
+
+        try {
+          const returnData = await getCustomReturn(h.foRun, h.serie, fromDate, toDate);
+
+          if (returnData) {
+            let returnCLP: number | null = null;
+            if (fund?.moneda === "USD" && dolarStart && dolarEnd) {
+              const startPriceUSD = returnData.startPrice;
+              const endPriceUSD = returnData.endPrice;
+              const startCLP = startPriceUSD * dolarStart.valor;
+              const endCLP = endPriceUSD * dolarEnd.valor;
+              returnCLP = calculateReturn(startCLP, endCLP);
+            }
+
+            holdingResults.push({
+              holdingId: h.id,
+              foRun: h.foRun,
+              serie: h.serie,
+              nombre: fund?.nombre || `Fondo ${h.foRun}`,
+              moneda: fund?.moneda || "CLP",
+              amountInvested: amt,
+              fromDate: returnData.fromDate,
+              toDate: returnData.toDate,
+              startPrice: returnData.startPrice,
+              endPrice: returnData.endPrice,
+              returnPct: returnData.returnPct,
+              returnCLP,
+            });
+
+            weightedReturnSum += returnData.returnPct * amt;
+            weightedReturnTotal += amt;
+            if (returnCLP != null) {
+              weightedReturnCLPSum += returnCLP * amt;
+              weightedReturnCLPTotal += amt;
+            } else {
+              weightedReturnCLPSum += returnData.returnPct * amt;
+              weightedReturnCLPTotal += amt;
+            }
+          } else {
+            holdingResults.push({
+              holdingId: h.id,
+              foRun: h.foRun,
+              serie: h.serie,
+              nombre: fund?.nombre || `Fondo ${h.foRun}`,
+              moneda: fund?.moneda || "CLP",
+              amountInvested: amt,
+              fromDate, toDate,
+              startPrice: null, endPrice: null,
+              returnPct: null, returnCLP: null,
+            });
+          }
+        } catch (err) {
+          console.warn(`[CustomReturn] Error for ${h.foRun}-${h.serie}: ${(err as Error).message}`);
+          holdingResults.push({
+            holdingId: h.id,
+            foRun: h.foRun,
+            serie: h.serie,
+            nombre: fund?.nombre || `Fondo ${h.foRun}`,
+            moneda: fund?.moneda || "CLP",
+            amountInvested: amt,
+            fromDate, toDate,
+            startPrice: null, endPrice: null,
+            returnPct: null, returnCLP: null,
+          });
+        }
+      }
+
+      const consolidatedReturn = weightedReturnTotal > 0
+        ? Math.round((weightedReturnSum / weightedReturnTotal) * 100) / 100
+        : null;
+      const consolidatedReturnCLP = weightedReturnCLPTotal > 0
+        ? Math.round((weightedReturnCLPSum / weightedReturnCLPTotal) * 100) / 100
+        : null;
+
+      res.json({
+        portfolioId,
+        fromDate,
+        toDate,
+        holdings: holdingResults,
+        consolidated: {
+          returnPct: consolidatedReturn,
+          returnCLPPct: consolidatedReturnCLP,
+          totalInvested,
+          holdingsWithData: holdingResults.filter(h => h.returnPct != null).length,
+          totalHoldings: holdingResults.length,
+        },
+        dolar: {
+          start: dolarStart,
+          end: dolarEnd,
+          variacion: dolarStart && dolarEnd ? calculateReturn(dolarStart.valor, dolarEnd.valor) : null,
+        },
+      });
+    } catch (err: any) {
+      console.error("[API] Error custom returns:", err.message);
+      res.status(500).json({ error: "Error al calcular rentabilidades personalizadas", message: err.message });
     }
   });
 
