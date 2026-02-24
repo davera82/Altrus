@@ -11,6 +11,7 @@ import {
   Platform,
   useColorScheme,
   Alert,
+  RefreshControl,
 } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -50,10 +51,15 @@ export default function CarterasScreen() {
   const [newDate, setNewDate] = useState("");
   const [newCurrency, setNewCurrency] = useState<"CLP" | "USD">("CLP");
 
-  const { data: portfolios, isLoading } = useQuery<PortfolioSummary[]>({
+  const { data: portfolios, isLoading, refetch } = useQuery<PortfolioSummary[]>({
     queryKey: ["/api/portfolios"],
     staleTime: 1000 * 30,
   });
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try { await refetch(); } finally { setRefreshing(false); }
+  }, [refetch]);
 
   const createMutation = useMutation({
     mutationFn: async (body: { name: string; description: string; inceptionDate: string | null; currency: string }) => {
@@ -164,6 +170,7 @@ export default function CarterasScreen() {
           contentContainerStyle={[styles.list, { paddingBottom: isWeb ? 34 + 84 : insets.bottom + 100 }]}
           ListEmptyComponent={EmptyState}
           scrollEnabled={!!(portfolios && portfolios.length > 0)}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
         />
       )}
 

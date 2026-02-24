@@ -10,6 +10,7 @@ import {
   Platform,
   useColorScheme,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather } from "@expo/vector-icons";
@@ -359,7 +360,12 @@ export default function DashboardScreen() {
   const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
 
-  const { fondosAgrupados, agfs, monedas, fechaReporte, fechaStats, totalFondosUnicos, totalAGFs, isLoading, isError } = useFondos();
+  const { fondosAgrupados, agfs, monedas, fechaReporte, fechaStats, totalFondosUnicos, totalAGFs, isLoading, isError, refetch } = useFondos();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try { await refetch(); } finally { setRefreshing(false); }
+  }, [refetch]);
 
   const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
   const monedaChips = useMemo(() => ["Todas", ...monedas.filter((m) => m === "CLP" || m === "USD")], [monedas]);
@@ -668,6 +674,7 @@ export default function DashboardScreen() {
         maxToRenderPerBatch={20}
         windowSize={10}
         keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Feather name="search" size={48} color={colors.textTertiary} />

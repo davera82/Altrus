@@ -12,6 +12,7 @@ import {
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
@@ -133,7 +134,12 @@ export default function ComparadorScreen() {
   const [filterMoneda, setFilterMoneda] = useState("Todas");
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
-  const { fondosAgrupados, agfs, monedas, compareList, addToCompare, removeFromCompare, fechaReporte, fechaStats } = useFondos();
+  const { fondosAgrupados, agfs, monedas, compareList, addToCompare, removeFromCompare, fechaReporte, fechaStats, refetch } = useFondos();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try { await refetch(); } finally { setRefreshing(false); }
+  }, [refetch]);
 
   const selected = compareList;
 
@@ -277,6 +283,7 @@ export default function ComparadorScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 }]}
         showsVerticalScrollIndicator={false}
         stickyHeaderIndices={selected.length >= 2 ? [1] : []}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
       >
         <View style={styles.selectionArea}>
           {[0, 1, 2].map((idx) => {

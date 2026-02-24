@@ -12,6 +12,7 @@ import {
   useColorScheme,
   Alert,
   FlatList,
+  RefreshControl,
 } from "react-native";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -116,11 +117,16 @@ export default function PortfolioDetailScreen() {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [txLoading, setTxLoading] = useState(false);
 
-  const { data, isLoading } = useQuery<PortfolioDetail>({
+  const { data, isLoading, refetch } = useQuery<PortfolioDetail>({
     queryKey: ["/api/portfolios", id],
     staleTime: 1000 * 15,
     enabled: !!id,
   });
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try { await refetch(); } finally { setRefreshing(false); }
+  }, [refetch]);
 
   const addHoldingMutation = useMutation({
     mutationFn: async (body: { foRun: number; serie: string; purchaseDate: string; amountInvested: number }) => {
@@ -395,7 +401,10 @@ export default function PortfolioDetailScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: isWeb ? 34 : insets.bottom + 20 }]}>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: isWeb ? 34 : insets.bottom + 20 }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
+      >
         <View style={styles.metricsRow}>
           <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Invertido ({displayCurrency})</Text>

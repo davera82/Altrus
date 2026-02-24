@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import {
   StyleSheet,
   Text,
@@ -9,6 +9,7 @@ import {
   Platform,
   useColorScheme,
   ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather } from "@expo/vector-icons";
@@ -202,7 +203,12 @@ export default function RankingScreen() {
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
   const [sortField, setSortField] = useState<SortField>("rar");
 
-  const { fondosAgrupados, isLoading, isError } = useFondos();
+  const { fondosAgrupados, isLoading, isError, refetch } = useFondos();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try { await refetch(); } finally { setRefreshing(false); }
+  }, [refetch]);
 
   const rankedFondos = useMemo(() => {
     let filtered = fondosAgrupados;
@@ -462,6 +468,7 @@ export default function RankingScreen() {
         initialNumToRender={20}
         maxToRenderPerBatch={25}
         windowSize={10}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Feather name="bar-chart-2" size={48} color={colors.textTertiary} />
