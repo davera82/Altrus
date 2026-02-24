@@ -20,6 +20,7 @@ interface NewsData {
 
 let cachedNews: NewsData | null = null;
 let lastFetchTime = 0;
+let needsFirstFetch = true;
 
 interface RSSSource {
   url: string;
@@ -30,44 +31,80 @@ interface RSSSource {
 
 const RSS_SOURCES: RSSSource[] = [
   {
-    url: "https://news.google.com/rss/search?q=bolsa+mercados+acciones+fondos+mutuos+inversiones+chile&hl=es-419&gl=CL&ceid=CL:es-419",
+    url: "https://news.google.com/rss/search?q=bolsa+mercados+acciones+fondos+mutuos+inversiones+chile+IPSA&hl=es-419&gl=CL&ceid=CL:es-419",
     name: "Google News Chile",
     icon: "GN",
-    category: "Mercados",
+    category: "Mercados Chile",
   },
   {
-    url: "https://news.google.com/rss/search?q=dolar+peso+inflacion+PIB+tasas+banco+central+chile&hl=es-419&gl=CL&ceid=CL:es-419",
+    url: "https://news.google.com/rss/search?q=dolar+peso+inflacion+banco+central+chile+TPM+economia+chilena&hl=es-419&gl=CL&ceid=CL:es-419",
     name: "Google News Chile",
     icon: "GN",
-    category: "Economia",
+    category: "Economía Chile",
+  },
+  {
+    url: "https://news.google.com/rss/search?q=mercados+globales+Wall+Street+S%26P+500+Nasdaq+Dow+Jones+bolsas+mundiales&hl=es-419&gl=CL&ceid=CL:es-419",
+    name: "Google News",
+    icon: "GN",
+    category: "Mercados Globales",
+  },
+  {
+    url: "https://news.google.com/rss/search?q=commodities+cobre+litio+petroleo+oro+materias+primas&hl=es-419&gl=CL&ceid=CL:es-419",
+    name: "Google News",
+    icon: "GN",
+    category: "Commodities",
+  },
+  {
+    url: "https://news.google.com/rss/search?q=dolar+tipo+cambio+divisa+moneda+forex+peso&hl=es-419&gl=CL&ceid=CL:es-419",
+    name: "Google News",
+    icon: "GN",
+    category: "Divisas",
+  },
+  {
+    url: "https://news.google.com/rss/search?q=empresas+latinoamericanas+Latam+Mercado+Libre+Falabella+Copec+SQM+BBVA&hl=es-419&gl=CL&ceid=CL:es-419",
+    name: "Google News",
+    icon: "GN",
+    category: "Empresas LatAm",
+  },
+  {
+    url: "https://news.google.com/rss/search?q=empresas+tecnologicas+Apple+Google+Microsoft+Nvidia+Amazon+Meta+Tesla&hl=es-419&gl=CL&ceid=CL:es-419",
+    name: "Google News",
+    icon: "GN",
+    category: "Tecnología",
+  },
+  {
+    url: "https://www.df.cl/mercados/rss",
+    name: "Diario Financiero",
+    icon: "DF",
+    category: "Mercados Chile",
   },
   {
     url: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada",
-    name: "El Pais Economia",
+    name: "El País Economía",
     icon: "EP",
     category: "Internacional",
   },
-  {
-    url: "https://es.investing.com/rss/news.rss",
-    name: "Investing.com",
-    icon: "IN",
-    category: "Mercados",
-  },
 ];
 
+const BLOCKED_SOURCES = ["investing.com", "investing"];
+
 const RELEVANCE_KEYWORDS = [
-  { pattern: /\b(chile|chileno|chilena|santiago|IPSA|peso chileno|CLP)\b/i, score: 5 },
-  { pattern: /\b(fondos?\s+mutuos?|AFP|AGF|SVS|CMF|superintendencia)\b/i, score: 5 },
-  { pattern: /\b(bolsa|acciones|renta\s+variable|renta\s+fija|bono|ETF)\b/i, score: 4 },
-  { pattern: /\b(banco\s+central|tasa\s+de\s+inter[eé]s|pol[ií]tica\s+monetaria|TPM)\b/i, score: 4 },
+  { pattern: /\b(chile|chileno|chilena|santiago|IPSA|peso chileno|CLP)\b/i, score: 6 },
+  { pattern: /\b(fondos?\s+mutuos?|AFP|AGF|SVS|CMF|superintendencia)\b/i, score: 6 },
+  { pattern: /\b(Falabella|SQM|Copec|LATAM|Cencosud|Enel Chile|BCI|Banco de Chile|Itaú)\b/i, score: 5 },
+  { pattern: /\b(bolsa|acciones|renta\s+variable|renta\s+fija|bono|ETF|índice|indice)\b/i, score: 4 },
+  { pattern: /\b(banco\s+central|tasa\s+de\s+inter[eé]s|pol[ií]tica\s+monetaria|TPM)\b/i, score: 5 },
   { pattern: /\b(inflaci[oó]n|IPC|PIB|crecimiento\s+econ[oó]mico|recesi[oó]n)\b/i, score: 3 },
-  { pattern: /\b(d[oó]lar|euro|divisa|tipo\s+de\s+cambio|forex)\b/i, score: 3 },
-  { pattern: /\b(cobre|litio|commodit|materias?\s+primas?|petr[oó]leo|oro)\b/i, score: 3 },
-  { pattern: /\b(bitcoin|cripto|ethereum|blockchain)\b/i, score: 2 },
-  { pattern: /\b(Wall\s+Street|S&P\s+500|Nasdaq|Fed|Reserva\s+Federal|BCE)\b/i, score: 2 },
+  { pattern: /\b(d[oó]lar|euro|divisa|tipo\s+de\s+cambio|forex|peso)\b/i, score: 4 },
+  { pattern: /\b(cobre|litio|commodit|materias?\s+primas?|petr[oó]leo|oro|plata)\b/i, score: 4 },
+  { pattern: /\b(Wall\s+Street|S&P\s+500|Nasdaq|Dow\s+Jones|Fed|Reserva\s+Federal|BCE)\b/i, score: 3 },
+  { pattern: /\b(Mercado\s+Libre|Nubank|Globant|BBVA|Santander|Bancolombia)\b/i, score: 3 },
+  { pattern: /\b(Apple|Google|Microsoft|Nvidia|Amazon|Meta|Tesla|Netflix|AMD|Intel)\b/i, score: 3 },
   { pattern: /\b(inversi[oó]n|inversionistas?|portafolio|rendimiento|rentabilidad|dividendo)\b/i, score: 3 },
   { pattern: /\b(mercados?\s+financieros?|econom[ií]a|finanzas)\b/i, score: 2 },
   { pattern: /\b(aranceles?|tarifa|comercio\s+internacional|exportaci[oó]n|importaci[oó]n)\b/i, score: 2 },
+  { pattern: /\b(bitcoin|cripto|ethereum|blockchain)\b/i, score: 2 },
+  { pattern: /\b(latinoam[eé]rica|M[eé]xico|Brasil|Colombia|Per[uú]|Argentina)\b/i, score: 2 },
 ];
 
 function fetchRaw(url: string): Promise<string> {
@@ -188,10 +225,12 @@ async function fetchFromSource(source: RSSSource): Promise<NewsItem[]> {
 export async function getFinancialNews(forceRefresh = false): Promise<NewsData> {
   const now = Date.now();
 
-  if (!forceRefresh && cachedNews && now - lastFetchTime < CACHE_TTL) {
+  if (!forceRefresh && !needsFirstFetch && cachedNews && now - lastFetchTime < CACHE_TTL) {
     return cachedNews;
   }
+  needsFirstFetch = false;
 
+  console.log(`[News] Fetching from ${RSS_SOURCES.length} sources...`);
   const results = await Promise.allSettled(RSS_SOURCES.map((s) => fetchFromSource(s)));
 
   let allArticles: NewsItem[] = [];
@@ -199,6 +238,17 @@ export async function getFinancialNews(forceRefresh = false): Promise<NewsData> 
     if (result.status === "fulfilled") {
       allArticles.push(...result.value);
     }
+  }
+
+  console.log(`[News] Raw articles before filtering: ${allArticles.length}`);
+
+  const beforeBlock = allArticles.length;
+  allArticles = allArticles.filter((a) => {
+    const srcLower = a.source.toLowerCase();
+    return !BLOCKED_SOURCES.some((b) => srcLower.includes(b));
+  });
+  if (beforeBlock !== allArticles.length) {
+    console.log(`[News] Blocked ${beforeBlock - allArticles.length} articles from excluded sources`);
   }
 
   const spanishPattern = /[áéíóúñü¿¡]/i;
@@ -229,26 +279,15 @@ export async function getFinancialNews(forceRefresh = false): Promise<NewsData> 
     for (const kw of RELEVANCE_KEYWORDS) {
       if (kw.pattern.test(text)) relevance += kw.score;
     }
-    const ageMs = Date.now() - (new Date(a.pubDate).getTime() || Date.now());
-    const ageHours = ageMs / 3600000;
-    if (ageHours < 2) relevance += 3;
-    else if (ageHours < 6) relevance += 2;
-    else if (ageHours < 12) relevance += 1;
-
-    return { article: a, relevance };
+    return { article: a, relevance, pubTime: new Date(a.pubDate).getTime() || 0 };
   });
 
-  scored.sort((a, b) => {
-    if (b.relevance !== a.relevance) return b.relevance - a.relevance;
-    const da = new Date(a.article.pubDate).getTime() || 0;
-    const db = new Date(b.article.pubDate).getTime() || 0;
-    return db - da;
-  });
+  scored.sort((a, b) => b.pubTime - a.pubTime);
 
   const MIN_RELEVANCE = 2;
   allArticles = scored
     .filter((s) => s.relevance >= MIN_RELEVANCE)
-    .slice(0, 15)
+    .slice(0, 25)
     .map((s) => s.article);
 
   if (allArticles.length === 0 && cachedNews) {

@@ -249,6 +249,11 @@ const NewsCard = React.memo(({ item, colors, isDark }: { item: NewsItem; colors:
           <Text style={[styles.sourceIcon, { color: colors.accent }]}>{item.sourceIcon}</Text>
         </View>
         <Text style={[styles.sourceName, { color: colors.textSecondary }]} numberOfLines={1}>{item.source}</Text>
+        {item.category ? (
+          <View style={[styles.categoryBadge, { backgroundColor: isDark ? "rgba(16,185,129,0.15)" : "rgba(16,185,129,0.1)" }]}>
+            <Text style={[styles.categoryText, { color: Colors.emerald }]}>{item.category}</Text>
+          </View>
+        ) : null}
         <Text style={[styles.newsTime, { color: colors.textTertiary }]}>{formatTimeAgo(item.pubDate)}</Text>
       </View>
       <Text style={[styles.newsTitle, { color: colors.text }]} numberOfLines={3}>{item.title}</Text>
@@ -617,7 +622,17 @@ const styles = StyleSheet.create({
   sourceName: {
     fontSize: 12,
     fontFamily: "Inter_500Medium",
-    flex: 1,
+    flexShrink: 1,
+  },
+  categoryBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginLeft: 4,
+  },
+  categoryText: {
+    fontSize: 10,
+    fontFamily: "Inter_600SemiBold",
   },
   newsTime: {
     fontSize: 11,
