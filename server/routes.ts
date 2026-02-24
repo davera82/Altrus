@@ -308,9 +308,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/portfolios", async (req, res) => {
     try {
-      const { name, description } = req.body;
+      const { name, description, inceptionDate, currency } = req.body;
       if (!name) return res.status(400).json({ error: "Nombre requerido" });
-      const created = await storage.createPortfolio({ name, description: description || null });
+      const created = await storage.createPortfolio({
+        name,
+        description: description || null,
+        inceptionDate: inceptionDate || null,
+        currency: currency || "CLP",
+      });
       res.json(created);
     } catch (err: any) {
       res.status(500).json({ error: "Error al crear cartera", message: err.message });

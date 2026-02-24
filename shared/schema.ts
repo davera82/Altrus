@@ -17,6 +17,8 @@ export const portfolios = pgTable("portfolios", {
     .default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   description: text("description"),
+  inceptionDate: date("inception_date"),
+  currency: text("currency").default("CLP").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -42,6 +44,8 @@ export const insertUserSchema = createInsertSchema(users).pick({
 export const insertPortfolioSchema = createInsertSchema(portfolios).pick({
   name: true,
   description: true,
+  inceptionDate: true,
+  currency: true,
 });
 
 export const insertHoldingSchema = createInsertSchema(portfolioHoldings).pick({

@@ -18,6 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { apiRequest } from "@/lib/query-client";
+import CalendarPicker from "@/components/CalendarPicker";
 
 interface PortfolioSummary {
   id: string;
@@ -46,6 +47,8 @@ export default function CarterasScreen() {
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
+  const [newDate, setNewDate] = useState("");
+  const [newCurrency, setNewCurrency] = useState<"CLP" | "USD">("CLP");
 
   const { data: portfolios, isLoading } = useQuery<PortfolioSummary[]>({
     queryKey: ["/api/portfolios"],
@@ -53,7 +56,7 @@ export default function CarterasScreen() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (body: { name: string; description: string }) => {
+    mutationFn: async (body: { name: string; description: string; inceptionDate: string | null; currency: string }) => {
       const res = await apiRequest("POST", "/api/portfolios", body);
       return res.json();
     },
@@ -62,6 +65,8 @@ export default function CarterasScreen() {
       setShowCreate(false);
       setNewName("");
       setNewDesc("");
+      setNewDate("");
+      setNewCurrency("CLP");
     },
   });
 
@@ -190,6 +195,28 @@ export default function CarterasScreen() {
               onChangeText={setNewDesc}
               multiline
             />
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Fecha de Creación</Text>
+            <CalendarPicker
+              value={newDate}
+              onChange={setNewDate}
+              placeholder="Seleccionar fecha"
+              maxDate={new Date().toISOString().split("T")[0]}
+            />
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary, marginTop: 12 }]}>Moneda de Valoración</Text>
+            <View style={styles.currencyRow}>
+              <TouchableOpacity
+                style={[styles.currencyOption, { backgroundColor: newCurrency === "CLP" ? Colors.emerald : colors.searchBg, borderColor: newCurrency === "CLP" ? Colors.emerald : colors.searchBorder }]}
+                onPress={() => setNewCurrency("CLP")}
+              >
+                <Text style={[styles.currencyOptionText, { color: newCurrency === "CLP" ? "#FFF" : colors.text }]}>CLP (Pesos)</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.currencyOption, { backgroundColor: newCurrency === "USD" ? Colors.emerald : colors.searchBg, borderColor: newCurrency === "USD" ? Colors.emerald : colors.searchBorder }]}
+                onPress={() => setNewCurrency("USD")}
+              >
+                <Text style={[styles.currencyOptionText, { color: newCurrency === "USD" ? "#FFF" : colors.text }]}>USD (Dólares)</Text>
+              </TouchableOpacity>
+            </View>
             <View style={styles.modalActions}>
               <TouchableOpacity
                 style={[styles.modalBtn, { backgroundColor: colors.searchBg }]}
@@ -199,7 +226,7 @@ export default function CarterasScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalBtn, { backgroundColor: Colors.emerald, opacity: newName.trim() ? 1 : 0.5 }]}
-                onPress={() => newName.trim() && createMutation.mutate({ name: newName.trim(), description: newDesc.trim() })}
+                onPress={() => newName.trim() && createMutation.mutate({ name: newName.trim(), description: newDesc.trim(), inceptionDate: newDate || null, currency: newCurrency })}
                 disabled={!newName.trim() || createMutation.isPending}
               >
                 {createMutation.isPending ? (
@@ -263,4 +290,8 @@ const styles = StyleSheet.create({
   modalActions: { flexDirection: "row", gap: 12, marginTop: 8 },
   modalBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: "center" },
   modalBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  fieldLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginBottom: 8 },
+  currencyRow: { flexDirection: "row", gap: 12, marginBottom: 12 },
+  currencyOption: { flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: "center", borderWidth: 1 },
+  currencyOptionText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });

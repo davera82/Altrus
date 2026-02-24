@@ -21,6 +21,7 @@ import Colors from "@/constants/colors";
 import { apiRequest } from "@/lib/query-client";
 import { useFondos } from "@/lib/fondos-context";
 import PieChart from "@/components/PieChart";
+import CalendarPicker from "@/components/CalendarPicker";
 import { generatePortfolioReportHTML } from "@/lib/portfolio-report";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -69,13 +70,6 @@ function fmtPct(val: number | null): string {
   return `${sign}${val.toFixed(2)}%`;
 }
 
-function ageDaysLabel(days: number): string {
-  if (days < 30) return `${days} días`;
-  if (days < 365) return `${Math.floor(days / 30)} meses`;
-  const y = Math.floor(days / 365);
-  const m = Math.floor((days % 365) / 30);
-  return m > 0 ? `${y}a ${m}m` : `${y} año${y > 1 ? "s" : ""}`;
-}
 
 export default function PortfolioDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -165,10 +159,6 @@ export default function PortfolioDetailScreen() {
 
   const handleAddFund = useCallback(() => {
     if (!selectedFoRun || !selectedSerie || !purchaseDate || !amount) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate)) {
-      Alert.alert("Formato de fecha", "Use el formato AAAA-MM-DD");
-      return;
-    }
     addHoldingMutation.mutate({
       foRun: selectedFoRun,
       serie: selectedSerie,
@@ -179,10 +169,6 @@ export default function PortfolioDetailScreen() {
 
   const handleCustomReturns = useCallback(async () => {
     if (!customFrom || !customTo || !id) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(customFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(customTo)) {
-      Alert.alert("Formato de fecha", "Use el formato AAAA-MM-DD");
-      return;
-    }
     setCustomLoading(true);
     try {
       const res = await apiRequest("POST", "/api/portfolio-custom-returns", {
@@ -291,7 +277,7 @@ export default function PortfolioDetailScreen() {
           <View style={styles.headerTitleWrap}>
             <Text style={styles.headerTitle} numberOfLines={1}>{portfolio.name}</Text>
             <Text style={styles.headerSub}>
-              {ageDaysLabel(metrics.portfolioAgeDays)} · {metrics.holdingsCount} fondo{metrics.holdingsCount !== 1 ? "s" : ""}
+              {metrics.holdingsCount} fondo{metrics.holdingsCount !== 1 ? "s" : ""}
               {metrics.dolarObservado ? ` · USD ${metrics.dolarObservado.toFixed(0)}` : ""}
             </Text>
           </View>
@@ -358,24 +344,21 @@ export default function PortfolioDetailScreen() {
           <View style={styles.customDateRow}>
             <View style={styles.customDateField}>
               <Text style={[styles.customDateLabel, { color: colors.textSecondary }]}>Desde</Text>
-              <TextInput
-                style={[styles.customDateInput, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
-                placeholder="AAAA-MM-DD"
-                placeholderTextColor={colors.textTertiary}
+              <CalendarPicker
                 value={customFrom}
-                onChangeText={setCustomFrom}
-                keyboardType="numbers-and-punctuation"
+                onChange={setCustomFrom}
+                placeholder="Seleccionar"
+                maxDate={customTo || new Date().toISOString().split("T")[0]}
               />
             </View>
             <View style={styles.customDateField}>
               <Text style={[styles.customDateLabel, { color: colors.textSecondary }]}>Hasta</Text>
-              <TextInput
-                style={[styles.customDateInput, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
-                placeholder="AAAA-MM-DD"
-                placeholderTextColor={colors.textTertiary}
+              <CalendarPicker
                 value={customTo}
-                onChangeText={setCustomTo}
-                keyboardType="numbers-and-punctuation"
+                onChange={setCustomTo}
+                placeholder="Seleccionar"
+                minDate={customFrom}
+                maxDate={new Date().toISOString().split("T")[0]}
               />
             </View>
             <TouchableOpacity
@@ -490,12 +473,6 @@ export default function PortfolioDetailScreen() {
                 {metrics.currencyDistribution.map(c => c.currency).join("/")}
               </Text>
             </View>
-            <View style={styles.riskItem}>
-              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>Antigüedad</Text>
-              <Text style={[styles.riskValue, { color: colors.text }]}>
-                {ageDaysLabel(metrics.portfolioAgeDays)}
-              </Text>
-            </View>
           </View>
         </SectionCard>
 
@@ -528,11 +505,6 @@ export default function PortfolioDetailScreen() {
         {metrics.instrumentDistribution.length > 0 && sumsTo100(metrics.instrumentDistribution) && (
           <SectionCard icon="layers" title="Tipo de Instrumento">
             <PieChart data={metrics.instrumentDistribution} size={130} isDark={isDark} colors={ALLOC_COLORS} />
-            <View style={{ marginTop: 12 }}>
-              {metrics.instrumentDistribution.map((inst, i) => (
-                <HBar key={inst.label} label={inst.label} pct={inst.pct} color={ALLOC_COLORS[i % ALLOC_COLORS.length]} />
-              ))}
-            </View>
           </SectionCard>
         )}
 
@@ -686,7 +658,6 @@ export default function PortfolioDetailScreen() {
         <SectionCard icon="file-text" title="Resumen de la Cartera">
           <InfoRow label="Nombre" value={portfolio.name} />
           <InfoRow label="Creada" value={new Date(portfolio.createdAt).toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
-          <InfoRow label="Antigüedad" value={ageDaysLabel(metrics.portfolioAgeDays)} />
           <InfoRow label="Fondos" value={String(metrics.holdingsCount)} />
           <InfoRow label={`Total Invertido (${displayCurrency})`} value={fmtCurrency(displayAmount)} />
           {hasUSDFunds && hasCLPFunds && metrics.dolarObservado && (
@@ -780,14 +751,14 @@ export default function PortfolioDetailScreen() {
                 </View>
 
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Fecha de Compra</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
-                  placeholder="AAAA-MM-DD"
-                  placeholderTextColor={colors.textTertiary}
-                  value={purchaseDate}
-                  onChangeText={setPurchaseDate}
-                  keyboardType="numbers-and-punctuation"
-                />
+                <View style={{ marginBottom: 12 }}>
+                  <CalendarPicker
+                    value={purchaseDate}
+                    onChange={setPurchaseDate}
+                    placeholder="Seleccionar fecha"
+                    maxDate={new Date().toISOString().split("T")[0]}
+                  />
+                </View>
 
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                   Monto Invertido ({selectedSerie && selectedFund ? (selectedFund.series.find(s => s.serie === selectedSerie)?.moneda || "CLP") : "CLP"})
