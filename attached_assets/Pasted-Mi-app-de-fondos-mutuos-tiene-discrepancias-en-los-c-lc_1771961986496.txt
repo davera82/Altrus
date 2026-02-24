@@ -1,0 +1,17 @@
+Mi app de fondos mutuos tiene discrepancias en los cálculos y faltan funciones operativas críticas. Necesito una corrección integral centrada en la consistencia de los datos.
+1. Unificación de la "Fuente de Verdad" (Cálculos de Rentabilidad):
+• Error detectado: Las secciones "Rentabilidad Consolidada" (3M, YTD), "Rentabilidad TWR" y "Rentabilidad por Periodo Personalizado" muestran valores distintos.
+• Solución: Crea una única función central de cálculo de rentabilidad basada en el Time-Weighted Return (TWR) y el Valor Cuota. Todas las secciones del reporte deben consumir esta misma función para garantizar que los datos cuadren al 100%.
+2. Actualización del Módulo de Transacciones (Aportes y Rescates):
+• Aportes Multimoneda: Permite ingresar aportes en la moneda original del fondo (CLP o USD), independiente de la moneda de valorización de la cartera. El sistema debe registrar el tipo de cambio del día para la contabilidad interna de la cartera.
+• Gestión de Rescates: Implementar la funcionalidad de "Rescate". El usuario debe poder retirar montos de fondos ya invertidos. Esto debe disminuir la cantidad de cuotas de la cartera basándose en el Valor Cuota vigente, sin alterar la rentabilidad porcentual histórica.
+3. Correcciones en la Sección de Indicadores de Riesgo:
+• Volatilidad: Mostrar la Volatilidad Real de la Cartera Anualizada, calculada como la desviación estándar de los retornos diarios del Valor Cuota de la cartera \times \sqrt{252}.
+• Renombramiento: Cambiar el título de la sección de "Moneda" a "Exposición a Monedas".
+4. Ajustes en Análisis de Contribución y Composición:
+• Gráfico de Contribución: El gráfico de barras debe mostrar dos componentes por cada fondo: la contribución del Activo (retorno local) y la contribución del Tipo de Cambio (FX). La suma de ambas debe representar el aporte total del fondo a la cartera.
+• Tabla de Rentabilidad por Fondo: Añadir una columna que detalle específicamente el Efecto del Tipo de Cambio en la rentabilidad de cada fondo.
+• Limpieza: Eliminar definitivamente el gráfico de torta de SRRI (RSSI) de la sección de composición.
+5. Reestructuración del Reporte:
+• Prioridad: Mueve la sección "Resumen de Cartera" (Nombre, Fecha Inicio, N° de fondos y Monto Actual) al inicio absoluto del reporte. Asegúrate de que los datos de esta sección estén actualizados en tiempo real con las últimas transacciones.
+Instrucción técnica: Antes de aplicar los cambios, verifica que la variable de "Valor Cuota" sea la columna vertebral de todos los cálculos de rendimiento en el código para evitar nuevas inconsistencias.

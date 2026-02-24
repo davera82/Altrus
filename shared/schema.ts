@@ -48,6 +48,8 @@ export const portfolioTransactions = pgTable("portfolio_transactions", {
   serie: text("serie").notNull(),
   date: date("date").notNull(),
   amount: decimal("amount", { precision: 18, scale: 2 }).notNull(),
+  currency: text("currency"),
+  exchangeRate: decimal("exchange_rate", { precision: 12, scale: 4 }),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -81,6 +83,8 @@ export const insertTransactionSchema = createInsertSchema(portfolioTransactions)
   serie: true,
   date: true,
   amount: true,
+  currency: true,
+  exchangeRate: true,
   notes: true,
 });
 

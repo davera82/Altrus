@@ -706,9 +706,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } catch {}
       }
 
+      if (dolarObservado) {
+        const purchaseDatesUSD = holdings
+          .filter((h, i) => (enrichedHoldings[i] as any).monedaSerie === "USD")
+          .map(h => h.purchaseDate);
+        if (purchaseDatesUSD.length > 0) {
+          try {
+            const dolarPurchaseMap = await getDolarForDates(purchaseDatesUSD);
+            for (let i = 0; i < enrichedHoldings.length; i++) {
+              const eh = enrichedHoldings[i] as any;
+              if (eh.monedaSerie === "USD") {
+                const dolarAtPurchase = dolarPurchaseMap.get(holdings[i].purchaseDate);
+                if (dolarAtPurchase && dolarAtPurchase > 0) {
+                  eh.fxEffect = Math.round(((dolarObservado / dolarAtPurchase) - 1) * 10000) / 100;
+                }
+              }
+            }
+          } catch {}
+        }
+      }
+
+      let twr: any = null;
+      try {
+        twr = await calculateTWR(portfolio.id, fundMap, foRunCurrencies);
+      } catch (twrErr: any) {
+        console.error("TWR calculation failed in main endpoint:", twrErr.message);
+      }
+
+      let twrResponse: any = null;
+      if (twr) {
+        const maxChartPoints = 250;
+        let chartValues = twr.dailyValues.map((d: any) => ({ date: d.date, cuota: d.cuota }));
+        if (chartValues.length > maxChartPoints) {
+          const step = chartValues.length / maxChartPoints;
+          const sampled: typeof chartValues = [];
+          for (let i = 0; i < maxChartPoints - 1; i++) {
+            sampled.push(chartValues[Math.floor(i * step)]);
+          }
+          sampled.push(chartValues[chartValues.length - 1]);
+          chartValues = sampled;
+        }
+        twrResponse = {
+          available: true,
+          currentCuota: twr.currentCuota,
+          returns: {
+            sinceInception: twr.sinceInception,
+            mtd: twr.mtd,
+            ytd: twr.ytd,
+            m3: twr.m3,
+            m6: twr.m6,
+            y1: twr.y1,
+            y3: twr.y3,
+            y5: twr.y5,
+          },
+          portfolioVolatility: twr.portfolioVolatility,
+          dataPoints: twr.dailyValues.length,
+          chartValues,
+          auditLog: twr.auditLog,
+        };
+      }
+
       res.json({
         portfolio,
         holdings: enrichedHoldings,
+        twr: twrResponse || { available: false },
         metrics: {
           totalInvested,
           totalInvestedCLP,
@@ -831,6 +892,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "foRun, serie, purchaseDate y amountInvested son requeridos" });
       }
       const parsedFoRun = parseInt(foRun, 10);
+
+      let fundCurrency = "CLP";
+      try {
+        let data;
+        try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+        const fundKey = `${parsedFoRun}-${serie}`;
+        const fund = data.find((f: any) => `${f.foRun}-${f.serie}` === fundKey);
+        if (fund) fundCurrency = fund.moneda || "CLP";
+      } catch {}
+
+      let exchangeRate: string | null = null;
+      if (fundCurrency === "USD") {
+        try {
+          const dolarMap = await getDolarForDates([purchaseDate]);
+          const dolarAtDate = dolarMap.get(purchaseDate);
+          if (dolarAtDate && dolarAtDate > 0) {
+            exchangeRate = String(dolarAtDate);
+          }
+        } catch {}
+      }
+
       const holding = await storage.addHolding({
         portfolioId: req.params.id,
         foRun: parsedFoRun,
@@ -847,6 +929,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         serie,
         date: purchaseDate,
         amount: String(amountInvested),
+        currency: fundCurrency,
+        exchangeRate,
         notes: notes || null,
       });
       res.json(holding);
@@ -884,6 +968,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const newAmount = currentAmt - redeemAmount;
 
+      let fundCurrency = "CLP";
+      let exchangeRate: string | null = null;
+      try {
+        let fdata;
+        try { fdata = await getAAFMData(); } catch { fdata = await getCMFData(); }
+        const fund = fdata.find((f: any) => f.foRun === holding.foRun && f.serie === holding.serie);
+        if (fund) fundCurrency = fund.moneda || "CLP";
+        if (fundCurrency === "USD") {
+          const dolarMap = await getDolarForDates([date]);
+          const dolarAtDate = dolarMap.get(date);
+          if (dolarAtDate && dolarAtDate > 0) exchangeRate = String(dolarAtDate);
+        }
+      } catch {}
+
       await storage.addTransaction({
         portfolioId: req.params.id,
         holdingId: holding.id,
@@ -892,6 +990,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         serie: holding.serie,
         date,
         amount: String(redeemAmount),
+        currency: fundCurrency,
+        exchangeRate,
         notes: notes || null,
       });
 

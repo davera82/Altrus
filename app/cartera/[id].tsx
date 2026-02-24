@@ -28,9 +28,20 @@ import { generatePortfolioReportHTML } from "@/lib/portfolio-report";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
+interface TWRData {
+  available: boolean;
+  currentCuota?: number;
+  returns?: Record<string, number | null>;
+  portfolioVolatility?: number | null;
+  dataPoints?: number;
+  chartValues?: { date: string; cuota: number }[];
+  auditLog?: string[];
+}
+
 interface PortfolioDetail {
   portfolio: { id: string; name: string; description: string | null; createdAt: string; inceptionDate: string | null; currency: string };
   holdings: any[];
+  twr: TWRData;
   metrics: {
     totalInvested: number;
     totalInvestedCLP: number;
@@ -127,22 +138,7 @@ export default function PortfolioDetailScreen() {
     enabled: !!id,
   });
 
-  const { data: twrData } = useQuery<{
-    available: boolean;
-    currentCuota: number | null;
-    returns: Record<string, number | null>;
-    portfolioVolatility: number | null;
-    dataPoints: number;
-    chartValues: { date: string; cuota: number }[];
-  }>({
-    queryKey: ["/api/portfolios", id, "twr"],
-    queryFn: async () => {
-      const res = await apiRequest("GET", `/api/portfolios/${id}/twr`);
-      return res.json();
-    },
-    staleTime: 1000 * 60 * 5,
-    enabled: !!id && !!data,
-  });
+  const twrData = data?.twr;
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -281,10 +277,10 @@ export default function PortfolioDetailScreen() {
           srriDistribution: data.metrics.srriDistribution ?? [],
           twr: twrData?.available ? {
             available: true,
-            currentCuota: twrData.currentCuota,
-            returns: twrData.returns,
-            portfolioVolatility: twrData.portfolioVolatility,
-            dataPoints: twrData.dataPoints,
+            currentCuota: twrData.currentCuota ?? null,
+            returns: twrData.returns ?? {},
+            portfolioVolatility: twrData.portfolioVolatility ?? null,
+            dataPoints: twrData.dataPoints ?? 0,
           } : undefined,
         },
       };
@@ -357,8 +353,20 @@ export default function PortfolioDetailScreen() {
   }
 
   const { portfolio, holdings, metrics } = data;
-  const activeReturns = showCLP && metrics.weightedReturnsCLP ? metrics.weightedReturnsCLP : metrics.weightedReturns;
-  const activeInception = showCLP && metrics.sinceInceptionReturnCLP != null ? metrics.sinceInceptionReturnCLP : metrics.sinceInceptionReturn;
+
+  const twrReturnPeriods = [
+    { key: "mtd", label: "MTD" },
+    { key: "m3", label: "3M" },
+    { key: "m6", label: "6M" },
+    { key: "ytd", label: "YTD" },
+    { key: "y1", label: "1A" },
+    { key: "sinceInception", label: "Inicio" },
+  ];
+  const useTWR = twrData?.available && twrData.returns;
+  const activeReturns = useTWR ? twrData.returns! : (showCLP && metrics.weightedReturnsCLP ? metrics.weightedReturnsCLP : metrics.weightedReturns);
+  const activeReturnPeriods = useTWR ? twrReturnPeriods.filter(p => twrData.returns![p.key] != null) : metrics.applicableReturnPeriods;
+  const activeInception = useTWR && twrData.returns!.sinceInception != null ? twrData.returns!.sinceInception : (showCLP && metrics.sinceInceptionReturnCLP != null ? metrics.sinceInceptionReturnCLP : metrics.sinceInceptionReturn);
+  const realVolatility = twrData?.portfolioVolatility ?? metrics.consolidatedVol;
 
   const hasUSDFunds = metrics.currencyDistribution.some(c => c.currency === "USD");
   const allFundsUSD = metrics.currencyDistribution.length === 1 && metrics.currencyDistribution[0].currency === "USD";
@@ -441,24 +449,27 @@ export default function PortfolioDetailScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: isWeb ? 34 : insets.bottom + 20 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
       >
+        <SectionCard icon="file-text" title="Resumen de la Cartera">
+          <InfoRow label="Nombre" value={portfolio.name} />
+          {portfolio.inceptionDate && (
+            <InfoRow label="Fecha de Inicio" value={new Date(portfolio.inceptionDate + "T12:00:00").toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
+          )}
+          <InfoRow label="Fondos Activos" value={String(metrics.holdingsCount)} />
+          <InfoRow label={`AUM (${displayCurrency})`} value={fmtCurrency(displayAmount)} />
+          {hasUSDFunds && hasCLPFunds && metrics.dolarObservado && (
+            <InfoRow label="AUM en CLP" value={fmtCurrency(metrics.totalInvestedCLP)} />
+          )}
+          {metrics.dolarObservado && (
+            <InfoRow label="Dólar Observado" value={`$${metrics.dolarObservado.toFixed(2)}`} />
+          )}
+        </SectionCard>
+
         <SectionCard
           icon="bar-chart-2"
-          title="Rentabilidad Consolidada"
-          right={
-            hasUSDFunds ? (
-              <TouchableOpacity
-                onPress={() => setShowCLP(!showCLP)}
-                style={[styles.currToggle, { backgroundColor: showCLP ? Colors.emerald : colors.chipBg }]}
-              >
-                <Text style={[styles.currToggleText, { color: showCLP ? "#FFF" : colors.chipText }]}>
-                  {showCLP ? "En CLP" : "Original"}
-                </Text>
-              </TouchableOpacity>
-            ) : undefined
-          }
+          title="Rentabilidad Consolidada (TWR)"
         >
           <View style={styles.returnsGrid}>
-            {metrics.applicableReturnPeriods.map((p) => {
+            {activeReturnPeriods.map((p) => {
               const val = activeReturns[p.key];
               return (
                 <View key={p.key} style={[styles.returnCell, { borderColor: colors.separator }]}>
@@ -484,17 +495,48 @@ export default function PortfolioDetailScreen() {
           {twrData?.available && twrData.currentCuota != null && (
             <View style={[styles.twrRow, { backgroundColor: isDark ? "rgba(16,185,129,0.06)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
               <View style={styles.fxYtdLeft}>
-                <Ionicons name="analytics-outline" size={16} color={Colors.emerald} />
-                <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Valor Cuota TWR</Text>
+                <Feather name="activity" size={16} color={Colors.emerald} />
+                <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Valor Cuota</Text>
               </View>
               <Text style={[styles.fxYtdValue, { color: Colors.emerald }]}>
                 {twrData.currentCuota.toFixed(2)}
               </Text>
             </View>
           )}
+          {realVolatility != null && (
+            <View style={[styles.fxYtdRow, { backgroundColor: isDark ? "rgba(245,158,11,0.08)" : "#FFFBEB", borderColor: isDark ? "rgba(245,158,11,0.2)" : "#FDE68A" }]}>
+              <View style={styles.fxYtdLeft}>
+                <Ionicons name="pulse-outline" size={16} color="#F59E0B" />
+                <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Volatilidad Real Anualizada</Text>
+              </View>
+              <Text style={[styles.fxYtdValue, { color: "#F59E0B" }]}>
+                {realVolatility.toFixed(2)}%
+              </Text>
+            </View>
+          )}
+          {twrData?.available && twrData.dataPoints != null && (
+            <Text style={[styles.twrNote, { color: colors.textTertiary, marginTop: 6 }]}>
+              Basado en {twrData.dataPoints} observaciones diarias
+            </Text>
+          )}
+          {twrData?.auditLog && twrData.auditLog.length > 0 && (
+            <View style={{ marginTop: 8 }}>
+              <TouchableOpacity onPress={() => setShowAuditLog(!showAuditLog)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}>
+                <Feather name={showAuditLog ? "chevron-down" : "chevron-right"} size={14} color={colors.textTertiary} />
+                <Text style={{ fontSize: 11, color: colors.textTertiary }}>Pasos de cálculo ({twrData.auditLog.length} líneas)</Text>
+              </TouchableOpacity>
+              {showAuditLog && (
+                <ScrollView style={{ maxHeight: 300, backgroundColor: isDark ? "#0D1117" : "#F8FAFC", borderRadius: 8, padding: 8, marginTop: 4 }} nestedScrollEnabled>
+                  {twrData.auditLog.map((line: string, idx: number) => (
+                    <Text key={idx} style={{ fontSize: 9, fontFamily: "monospace", color: colors.textSecondary, lineHeight: 14 }}>{line}</Text>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          )}
         </SectionCard>
 
-        {twrData?.available && twrData.chartValues?.length > 1 && (
+        {twrData?.available && twrData.chartValues && twrData.chartValues.length > 1 && (
           <SectionCard icon="activity" title="Evolución Valor Cuota">
             <LineChart
               data={twrData.chartValues}
@@ -506,60 +548,6 @@ export default function PortfolioDetailScreen() {
             <Text style={[styles.twrNote, { color: colors.textTertiary, marginTop: 6 }]}>
               Valor cuota desde inicio (base 100). {twrData.dataPoints} observaciones diarias.
             </Text>
-          </SectionCard>
-        )}
-
-        {twrData?.available && (
-          <SectionCard icon="trending-up" title="Rentabilidad TWR (Time-Weighted)">
-            <View style={styles.returnsGrid}>
-              {[
-                { key: "mtd", label: "MTD" },
-                { key: "m3", label: "3M" },
-                { key: "m6", label: "6M" },
-                { key: "ytd", label: "YTD" },
-                { key: "y1", label: "1A" },
-                { key: "sinceInception", label: "Inicio" },
-              ].filter(p => twrData.returns[p.key] != null).map((p) => {
-                const val = twrData.returns[p.key];
-                return (
-                  <View key={p.key} style={[styles.returnCell, { borderColor: colors.separator }]}>
-                    <Text style={[styles.returnLabel, { color: colors.textSecondary }]}>{p.label}</Text>
-                    <Text style={[styles.returnValue, { color: val != null ? (val >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
-                      {fmtPct(val)}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-            {twrData.portfolioVolatility != null && (
-              <View style={[styles.fxYtdRow, { backgroundColor: isDark ? "rgba(245,158,11,0.08)" : "#FFFBEB", borderColor: isDark ? "rgba(245,158,11,0.2)" : "#FDE68A" }]}>
-                <View style={styles.fxYtdLeft}>
-                  <Ionicons name="pulse-outline" size={16} color="#F59E0B" />
-                  <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Vol. Real Cartera (anualizada)</Text>
-                </View>
-                <Text style={[styles.fxYtdValue, { color: "#F59E0B" }]}>
-                  {twrData.portfolioVolatility.toFixed(2)}%
-                </Text>
-              </View>
-            )}
-            <Text style={[styles.twrNote, { color: colors.textTertiary }]}>
-              Basado en {twrData.dataPoints} observaciones diarias · VC actual: {twrData.currentCuota?.toFixed(2)}
-            </Text>
-            {twrData.auditLog && twrData.auditLog.length > 0 && (
-              <View style={{ marginTop: 8 }}>
-                <TouchableOpacity onPress={() => setShowAuditLog(!showAuditLog)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}>
-                  <Feather name={showAuditLog ? "chevron-down" : "chevron-right"} size={14} color={colors.textTertiary} />
-                  <Text style={{ fontSize: 11, color: colors.textTertiary }}>Pasos de cálculo TWR ({twrData.auditLog.length} líneas)</Text>
-                </TouchableOpacity>
-                {showAuditLog && (
-                  <ScrollView style={{ maxHeight: 300, backgroundColor: isDark ? "#0D1117" : "#F8FAFC", borderRadius: 8, padding: 8, marginTop: 4 }} nestedScrollEnabled>
-                    {twrData.auditLog.map((line: string, idx: number) => (
-                      <Text key={idx} style={{ fontSize: 9, fontFamily: "monospace", color: colors.textSecondary, lineHeight: 14 }}>{line}</Text>
-                    ))}
-                  </ScrollView>
-                )}
-              </View>
-            )}
           </SectionCard>
         )}
 
@@ -851,7 +839,7 @@ export default function PortfolioDetailScreen() {
             )}
             {currencySlices.length > 0 && sumsTo100(currencySlices) && (
               <View style={styles.chartWrap}>
-                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>Moneda</Text>
+                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>Exposición a Monedas</Text>
                 <PieChart data={currencySlices} size={110} isDark={isDark} compact colors={["#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6"]} />
               </View>
             )}
@@ -861,18 +849,6 @@ export default function PortfolioDetailScreen() {
               <View style={styles.chartWrap}>
                 <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>AGF</Text>
                 <PieChart data={metrics.agfDistribution} size={110} isDark={isDark} compact colors={ALLOC_COLORS} />
-              </View>
-            )}
-            {metrics.srriDistribution && metrics.srriDistribution.length > 0 && sumsTo100(metrics.srriDistribution) && (
-              <View style={styles.chartWrap}>
-                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>SRRI</Text>
-                <PieChart
-                  data={metrics.srriDistribution}
-                  size={110}
-                  isDark={isDark}
-                  compact
-                  colors={["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#EF4444", "#94A3B8"]}
-                />
               </View>
             )}
           </View>
@@ -886,6 +862,17 @@ export default function PortfolioDetailScreen() {
             </View>
           )}
         </SectionCard>
+
+        {metrics.srriDistribution && metrics.srriDistribution.length > 0 && sumsTo100(metrics.srriDistribution) && (
+          <SectionCard icon="shield" title="Distribución SRRI">
+            <PieChart
+              data={metrics.srriDistribution}
+              size={130}
+              isDark={isDark}
+              colors={["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#F97316", "#EF4444"]}
+            />
+          </SectionCard>
+        )}
 
         {metrics.instrumentDistribution.length > 0 && sumsTo100(metrics.instrumentDistribution) && (
           <SectionCard icon="layers" title="Tipo de Instrumento">
@@ -948,9 +935,6 @@ export default function PortfolioDetailScreen() {
                 <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>Vol</Text>
               </View>
               {holdings.map((h: any) => {
-                const fxDiff = h.moneda === "USD" && h.applicableReturn?.value != null && h.amountInCLP != null
-                  ? null
-                  : null;
                 return (
                   <View key={h.id} style={[styles.tableRow, { borderBottomColor: colors.separator }]}>
                     <TouchableOpacity onPress={() => router.push(`/fondo/${h.foRun}`)} style={styles.tableFundCol}>
@@ -970,8 +954,8 @@ export default function PortfolioDetailScreen() {
                       );
                     })}
                     {hasUSDFunds && (
-                      <Text style={[styles.tableCell, styles.tableCol, { color: colors.textTertiary }]}>
-                        {h.moneda === "USD" && showCLP && metrics.weightedReturnsCLP ? "—" : "—"}
+                      <Text style={[styles.tableCell, styles.tableCol, { color: h.fxEffect != null ? (h.fxEffect >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
+                        {h.fxEffect != null ? fmtPct(h.fxEffect) : "—"}
                       </Text>
                     )}
                     <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning }]}>{h.tac != null ? `${h.tac.toFixed(2)}%` : "—"}</Text>
@@ -981,12 +965,14 @@ export default function PortfolioDetailScreen() {
                 );
               })}
               <View style={[styles.tableRow, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderBottomColor: colors.separator }]}>
-                <Text style={[styles.tableCell, styles.tableFundCol, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>Consolidado</Text>
+                <Text style={[styles.tableCell, styles.tableFundCol, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>Consolidado (TWR)</Text>
                 <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textTertiary }]}>—</Text>
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.textTertiary }]}>—</Text>
                 <Text style={[styles.tableCell, styles.tableColSm, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>100%</Text>
                 {metrics.applicableReturnPeriods.map((p) => {
-                  const val = activeReturns[p.key];
+                  const twrKeyMap: Record<string, string> = { rentMtd: "mtd", rent3m: "m3", rent6m: "m6", rentYtd: "ytd", rentNominal1a: "y1", rentNominal3a: "y3", rentNominal5a: "y5" };
+                  const twrKey = twrKeyMap[p.key];
+                  const val = useTWR && twrKey ? (twrData.returns![twrKey] ?? null) : activeReturns[p.key];
                   return (
                     <Text key={p.key} style={[styles.tableCell, styles.tableCol, { color: val != null ? (val >= 0 ? colors.positive : colors.negative) : colors.textTertiary, fontFamily: "Inter_700Bold" }]}>
                       {fmtPct(val)}
@@ -1132,31 +1118,6 @@ export default function PortfolioDetailScreen() {
             <Text style={[styles.emptySearch, { color: colors.textTertiary, marginTop: 12 }]}>
               Presiona buscar para ver transacciones
             </Text>
-          )}
-        </SectionCard>
-
-        <SectionCard icon="file-text" title="Resumen de la Cartera">
-          <InfoRow label="Nombre" value={portfolio.name} />
-          {portfolio.inceptionDate && (
-            <InfoRow label="Fecha de Inicio" value={new Date(portfolio.inceptionDate + "T12:00:00").toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
-          )}
-          <InfoRow label="Creada" value={new Date(portfolio.createdAt).toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
-          <InfoRow label="Fondos Activos" value={String(metrics.holdingsCount)} />
-          <InfoRow label={`AUM (${displayCurrency})`} value={fmtCurrency(displayAmount)} />
-          {hasUSDFunds && hasCLPFunds && metrics.dolarObservado && (
-            <InfoRow label="AUM en CLP" value={fmtCurrency(metrics.totalInvestedCLP)} />
-          )}
-          <InfoRow label="TAC Ponderado" value={metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"} valueColor={colors.warning} />
-          <InfoRow label="Volatilidad Pond." value={metrics.consolidatedVol != null ? `${metrics.consolidatedVol.toFixed(2)}%` : "—"} />
-          <InfoRow label="SRRI Ponderado" value={metrics.weightedSrri != null ? `${metrics.weightedSrri.toFixed(1)}/7` : "—"} />
-          <InfoRow label="RAR Ponderado" value={metrics.consolidatedRar != null ? `${metrics.consolidatedRar.toFixed(2)}` : "—"} />
-          <InfoRow
-            label={`Rent. Desde Inicio${showCLP ? " (CLP)" : ""}`}
-            value={fmtPct(activeInception)}
-            valueColor={activeInception != null ? (activeInception >= 0 ? colors.positive : colors.negative) : undefined}
-          />
-          {metrics.dolarObservado && (
-            <InfoRow label="Dólar Observado" value={`$${metrics.dolarObservado.toFixed(2)}`} />
           )}
         </SectionCard>
 
