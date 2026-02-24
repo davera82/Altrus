@@ -9,7 +9,6 @@ const CACHE_JSON = path.join("/tmp", "aafm_fondos_parsed.json");
 const STATS_CACHE_JSON = path.join("/tmp", "aafm_stats_cache.json");
 const CMF_TAC_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91847_document_2.xlsx";
 const CMF_TAC_CACHE = path.join("/tmp", "cmf_tac_fallback.xlsx");
-const CACHE_TTL = 6 * 60 * 60 * 1000;
 const BATCH_SIZE = 10;
 const REQUEST_DELAY = 100;
 
@@ -422,30 +421,35 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
   return fondos;
 }
 
-export async function getAAFMData(forceRefresh = false): Promise<CMFFondo[]> {
-  const now = Date.now();
+function isWithinActiveWindow(): boolean {
+  const chile = getChileTime();
+  const h = chile.getHours();
+  return h >= PEAK_START && h < MIDDAY_END;
+}
 
-  if (!forceRefresh && cachedData && now - lastFetchTime < CACHE_TTL) {
+export async function getAAFMData(forceRefresh = false): Promise<CMFFondo[]> {
+  if (!forceRefresh && cachedData) {
     return cachedData;
   }
 
-  if (!forceRefresh && fs.existsSync(CACHE_JSON)) {
+  if (fs.existsSync(CACHE_JSON)) {
     try {
-      const stat = fs.statSync(CACHE_JSON);
-      if (now - stat.mtimeMs < CACHE_TTL) {
-        const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
-        cachedData = JSON.parse(jsonData);
-        lastFetchTime = now;
-        console.log(`[AAFM] Loaded ${cachedData!.length} entries from cache`);
-        return cachedData!;
-      }
+      const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
+      cachedData = JSON.parse(jsonData);
+      lastFetchTime = Date.now();
+      console.log(`[AAFM] Loaded ${cachedData!.length} entries from cache`);
+      return cachedData!;
     } catch {}
+  }
+
+  if (!isWithinActiveWindow() && !forceRefresh) {
+    console.log("[AAFM] Outside active window (9-13) and no cache available, fetching once...");
   }
 
   try {
     cachedData = await fetchAllFundsData();
     fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
-    lastFetchTime = now;
+    lastFetchTime = Date.now();
     console.log(`[AAFM] Fetched and cached ${cachedData.length} fund entries`);
     return cachedData;
   } catch (err) {
@@ -454,7 +458,7 @@ export async function getAAFMData(forceRefresh = false): Promise<CMFFondo[]> {
     if (fs.existsSync(CACHE_JSON)) {
       const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
       cachedData = JSON.parse(jsonData);
-      lastFetchTime = now;
+      lastFetchTime = Date.now();
       return cachedData!;
     }
 
@@ -468,10 +472,11 @@ function getChileTime(): Date {
   return new Date(chileStr);
 }
 
-const MORNING_START = 9;
-const MORNING_END = 11;
-const MORNING_INTERVAL = 15 * 60 * 1000;
-const NORMAL_INTERVAL = CACHE_TTL;
+const PEAK_START = 9;
+const PEAK_END = 11;
+const MIDDAY_END = 13;
+const PEAK_INTERVAL = 1 * 60 * 1000;
+const MIDDAY_INTERVAL = 30 * 60 * 1000;
 
 async function scheduledRefresh() {
   const chile = getChileTime();
@@ -497,27 +502,23 @@ function scheduleNext() {
   let delayMs: number;
   let label: string;
 
-  if (h >= MORNING_START && h < MORNING_END) {
-    delayMs = MORNING_INTERVAL;
-    label = "15min (horario matinal 9-11)";
-  } else if (h < MORNING_START) {
+  if (h >= PEAK_START && h < PEAK_END) {
+    delayMs = PEAK_INTERVAL;
+    label = "1min (horario pico 9:00-11:00)";
+  } else if (h >= PEAK_END && h < MIDDAY_END) {
+    delayMs = MIDDAY_INTERVAL;
+    label = "30min (horario medio 11:00-13:00)";
+  } else if (h < PEAK_START) {
     const target = new Date(chile);
-    target.setHours(MORNING_START, 0, 0, 0);
+    target.setHours(PEAK_START, 0, 0, 0);
     delayMs = target.getTime() - chile.getTime();
-    label = `${(delayMs / 60000).toFixed(0)}min (hasta las 9:00)`;
+    label = `${(delayMs / 60000).toFixed(0)}min (esperando hasta las 9:00)`;
   } else {
     const nextMorning = new Date(chile);
     nextMorning.setDate(nextMorning.getDate() + 1);
-    nextMorning.setHours(MORNING_START, 0, 0, 0);
-    const msToNextMorning = nextMorning.getTime() - chile.getTime();
-
-    if (NORMAL_INTERVAL < msToNextMorning) {
-      delayMs = NORMAL_INTERVAL;
-      label = "6h (horario normal)";
-    } else {
-      delayMs = msToNextMorning;
-      label = `${(delayMs / 3600000).toFixed(1)}h (hasta mañana 9:00)`;
-    }
+    nextMorning.setHours(PEAK_START, 0, 0, 0);
+    delayMs = nextMorning.getTime() - chile.getTime();
+    label = `${(delayMs / 3600000).toFixed(1)}h (sin llamadas hasta mañana 9:00)`;
   }
 
   console.log(`[AAFM-Scheduler] Next refresh in ${label} (Chile: ${h}:${String(m).padStart(2, "0")})`);
@@ -529,10 +530,11 @@ export function startScheduler() {
   const h = chile.getHours();
   console.log(`[AAFM-Scheduler] Started. Chile time: ${chile.toLocaleString("es-CL")}`);
 
-  if (h >= MORNING_START && h < MORNING_END) {
-    console.log(`[AAFM-Scheduler] Within morning window (9-11), refreshing now...`);
+  if (h >= PEAK_START && h < MIDDAY_END) {
+    console.log(`[AAFM-Scheduler] Within active window (9-13), refreshing now...`);
     scheduledRefresh();
   } else {
+    console.log(`[AAFM-Scheduler] Outside active window, using cached data until 9:00`);
     scheduleNext();
   }
 }
