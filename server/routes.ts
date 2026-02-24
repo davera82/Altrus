@@ -516,13 +516,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       let sinceInceptionReturn: number | null = null;
-      if (portfolioAgeDays > 0) {
-        if (portfolioAgeDays <= 30 && weightedReturns.rentMtd != null) sinceInceptionReturn = weightedReturns.rentMtd;
-        else if (portfolioAgeDays <= 90 && weightedReturns.rent3m != null) sinceInceptionReturn = weightedReturns.rent3m;
-        else if (portfolioAgeDays <= 180 && weightedReturns.rent6m != null) sinceInceptionReturn = weightedReturns.rent6m;
-        else if (portfolioAgeDays <= 365 && weightedReturns.rentNominal1a != null) sinceInceptionReturn = weightedReturns.rentNominal1a;
-        else if (portfolioAgeDays <= 1095 && weightedReturns.rentNominal3a != null) sinceInceptionReturn = weightedReturns.rentNominal3a;
-        else if (weightedReturns.rentNominal5a != null) sinceInceptionReturn = weightedReturns.rentNominal5a;
+      let sinceInceptionReturnCLP: number | null = null;
+      const today = new Date().toISOString().split("T")[0];
+      {
+        const inceptionPromises = holdings.map(async (h, i) => {
+          try {
+            const result = await getCustomReturn(h.foRun, h.serie, h.purchaseDate, today);
+            return result ? { returnPct: result.returnPct, amount: amounts[i], moneda: (enrichedHoldings[i] as any).moneda || "CLP", purchaseDate: h.purchaseDate } : null;
+          } catch { return null; }
+        });
+        const inceptionResults = await Promise.all(inceptionPromises);
+
+        let wSum = 0, wTotal = 0;
+        for (const r of inceptionResults) {
+          if (r && r.returnPct != null) {
+            wSum += r.returnPct * r.amount;
+            wTotal += r.amount;
+          }
+        }
+        sinceInceptionReturn = wTotal > 0 ? Math.round((wSum / wTotal) * 100) / 100 : null;
+
+        if (dolarObservado && currencyAmounts.has("USD")) {
+          const purchaseDates = inceptionResults
+            .filter(r => r && r.moneda === "USD")
+            .map(r => r!.purchaseDate);
+          let dolarMap = new Map<string, number>();
+          if (purchaseDates.length > 0) {
+            try { dolarMap = await getDolarForDates(purchaseDates); } catch {}
+          }
+
+          let wSumCLP = 0, wTotalCLP = 0;
+          for (const r of inceptionResults) {
+            if (r && r.returnPct != null) {
+              if (r.moneda === "USD" && dolarObservado) {
+                const dolarStart = dolarMap.get(r.purchaseDate);
+                if (dolarStart && dolarStart > 0) {
+                  const clpReturn = ((1 + r.returnPct / 100) * (dolarObservado / dolarStart) - 1) * 100;
+                  const clpAmt = r.amount * dolarObservado;
+                  wSumCLP += clpReturn * clpAmt;
+                  wTotalCLP += clpAmt;
+                } else {
+                  const clpAmt = r.amount * dolarObservado;
+                  wSumCLP += r.returnPct * clpAmt;
+                  wTotalCLP += clpAmt;
+                }
+              } else {
+                wSumCLP += r.returnPct * r.amount;
+                wTotalCLP += r.amount;
+              }
+            }
+          }
+          sinceInceptionReturnCLP = wTotalCLP > 0 ? Math.round((wSumCLP / wTotalCLP) * 100) / 100 : null;
+        }
       }
 
       const applicableReturnPeriods = getApplicableReturnPeriods(portfolioAgeDays);
@@ -534,12 +579,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const weightedReturnsCLP: Record<string, number | null> = {};
       if (dolarObservado && currencyAmounts.has("USD")) {
+        const periodStartDates: Record<string, string> = {};
+        const now = new Date();
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        periodStartDates["rentMtd"] = monthStart.toISOString().split("T")[0];
+        const d3m = new Date(now); d3m.setMonth(d3m.getMonth() - 3);
+        periodStartDates["rent3m"] = d3m.toISOString().split("T")[0];
+        const d6m = new Date(now); d6m.setMonth(d6m.getMonth() - 6);
+        periodStartDates["rent6m"] = d6m.toISOString().split("T")[0];
+        periodStartDates["rentYtd"] = `${now.getFullYear()}-01-01`;
+        const d1a = new Date(now); d1a.setFullYear(d1a.getFullYear() - 1);
+        periodStartDates["rentNominal1a"] = d1a.toISOString().split("T")[0];
+        const d3a = new Date(now); d3a.setFullYear(d3a.getFullYear() - 3);
+        periodStartDates["rentNominal3a"] = d3a.toISOString().split("T")[0];
+        const d5a = new Date(now); d5a.setFullYear(d5a.getFullYear() - 5);
+        periodStartDates["rentNominal5a"] = d5a.toISOString().split("T")[0];
+
+        const allDates = Object.values(periodStartDates);
+        let dolarPeriodMap = new Map<string, number>();
+        try { dolarPeriodMap = await getDolarForDates(allDates); } catch {}
+
         for (const period of returnFields) {
           let wSum = 0, wTotal = 0;
+          const periodDate = periodStartDates[period];
+          const dolarAtStart = periodDate ? dolarPeriodMap.get(periodDate) : null;
+
           for (let i = 0; i < enrichedHoldings.length; i++) {
-            const val = (enrichedHoldings[i] as any)[period];
-            const clpAmt = (enrichedHoldings[i] as any).amountInCLP || amounts[i];
-            if (val != null) { wSum += val * clpAmt; wTotal += clpAmt; }
+            const eh = enrichedHoldings[i] as any;
+            const val = eh[period];
+            if (val == null) continue;
+
+            if (eh.moneda === "USD" && dolarAtStart && dolarAtStart > 0 && dolarObservado) {
+              const clpReturn = ((1 + val / 100) * (dolarObservado / dolarAtStart) - 1) * 100;
+              const clpAmt = amounts[i] * dolarObservado;
+              wSum += clpReturn * clpAmt;
+              wTotal += clpAmt;
+            } else {
+              wSum += val * amounts[i];
+              wTotal += amounts[i];
+            }
           }
           weightedReturnsCLP[period] = wTotal > 0 ? Math.round((wSum / wTotal) * 100) / 100 : null;
         }
@@ -553,6 +631,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalInvestedCLP,
           holdingsCount: enrichedHoldings.length,
           sinceInceptionReturn,
+          sinceInceptionReturnCLP,
           portfolioAgeDays,
           oldestPurchaseDate,
           consolidatedVol,

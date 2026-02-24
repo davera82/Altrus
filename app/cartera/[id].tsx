@@ -33,6 +33,7 @@ interface PortfolioDetail {
     totalInvestedCLP: number;
     holdingsCount: number;
     sinceInceptionReturn: number | null;
+    sinceInceptionReturnCLP: number | null;
     portfolioAgeDays: number;
     oldestPurchaseDate: string | null;
     consolidatedVol: number | null;
@@ -224,6 +225,7 @@ export default function PortfolioDetailScreen() {
 
   const { portfolio, holdings, metrics } = data;
   const activeReturns = showCLP && metrics.weightedReturnsCLP ? metrics.weightedReturnsCLP : metrics.weightedReturns;
+  const activeInception = showCLP && metrics.sinceInceptionReturnCLP != null ? metrics.sinceInceptionReturnCLP : metrics.sinceInceptionReturn;
 
   const hasUSDFunds = metrics.currencyDistribution.some(c => c.currency === "USD");
   const allFundsUSD = metrics.currencyDistribution.length === 1 && metrics.currencyDistribution[0].currency === "USD";
@@ -306,9 +308,11 @@ export default function PortfolioDetailScreen() {
             <Text style={[styles.metricValue, { color: colors.text }]}>{fmtCurrency(displayAmount)}</Text>
           </View>
           <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Desde Inicio</Text>
-            <Text style={[styles.metricValue, { color: metrics.sinceInceptionReturn != null ? (metrics.sinceInceptionReturn >= 0 ? colors.positive : colors.negative) : colors.text }]}>
-              {fmtPct(metrics.sinceInceptionReturn)}
+            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
+              Desde Inicio{showCLP ? " (CLP)" : ""}
+            </Text>
+            <Text style={[styles.metricValue, { color: activeInception != null ? (activeInception >= 0 ? colors.positive : colors.negative) : colors.text }]}>
+              {fmtPct(activeInception)}
             </Text>
           </View>
           <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -693,9 +697,9 @@ export default function PortfolioDetailScreen() {
           <InfoRow label="SRRI Ponderado" value={metrics.weightedSrri != null ? `${metrics.weightedSrri.toFixed(1)}/7` : "—"} />
           <InfoRow label="RAR Ponderado" value={metrics.consolidatedRar != null ? `${metrics.consolidatedRar.toFixed(2)}` : "—"} />
           <InfoRow
-            label="Rent. Desde Inicio"
-            value={fmtPct(metrics.sinceInceptionReturn)}
-            valueColor={metrics.sinceInceptionReturn != null ? (metrics.sinceInceptionReturn >= 0 ? colors.positive : colors.negative) : undefined}
+            label={`Rent. Desde Inicio${showCLP ? " (CLP)" : ""}`}
+            value={fmtPct(activeInception)}
+            valueColor={activeInception != null ? (activeInception >= 0 ? colors.positive : colors.negative) : undefined}
           />
           {metrics.dolarObservado && (
             <InfoRow label="Dólar Observado" value={`$${metrics.dolarObservado.toFixed(2)}`} />
