@@ -130,15 +130,42 @@ function selectApplicableReturn(fund: any, purchaseDate: string): { period: stri
   return null;
 }
 
-function getApplicableReturnPeriods(ageDays: number): { key: string; label: string }[] {
+function getApplicableReturnPeriods(ageDays: number, oldestPurchaseDate?: string | null): { key: string; label: string }[] {
   const periods: { key: string; label: string }[] = [];
-  periods.push({ key: "rentMtd", label: "MTD" });
-  if (ageDays >= 90) periods.push({ key: "rent3m", label: "3M" });
-  if (ageDays >= 180) periods.push({ key: "rent6m", label: "6M" });
-  periods.push({ key: "rentYtd", label: "YTD" });
-  if (ageDays >= 365) periods.push({ key: "rentNominal1a", label: "1 Año" });
-  if (ageDays >= 1095) periods.push({ key: "rentNominal3a", label: "3 Años" });
-  if (ageDays >= 1825) periods.push({ key: "rentNominal5a", label: "5 Años" });
+  const now = new Date();
+  const purchase = oldestPurchaseDate ? new Date(oldestPurchaseDate + "T00:00:00") : null;
+
+  const purchaseBeforeDate = (target: Date) => !purchase || purchase <= target;
+
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (purchaseBeforeDate(monthStart)) {
+    periods.push({ key: "rentMtd", label: "MTD" });
+  }
+
+  const d3m = new Date(now); d3m.setMonth(d3m.getMonth() - 3);
+  if (ageDays >= 90 && purchaseBeforeDate(d3m)) periods.push({ key: "rent3m", label: "3M" });
+
+  const d6m = new Date(now); d6m.setMonth(d6m.getMonth() - 6);
+  if (ageDays >= 180 && purchaseBeforeDate(d6m)) periods.push({ key: "rent6m", label: "6M" });
+
+  const yearStart = new Date(now.getFullYear(), 0, 1);
+  if (purchaseBeforeDate(yearStart)) {
+    periods.push({ key: "rentYtd", label: "YTD" });
+  }
+
+  const d1a = new Date(now); d1a.setFullYear(d1a.getFullYear() - 1);
+  if (ageDays >= 365 && purchaseBeforeDate(d1a)) periods.push({ key: "rentNominal1a", label: "1 Año" });
+
+  const d3a = new Date(now); d3a.setFullYear(d3a.getFullYear() - 3);
+  if (ageDays >= 1095 && purchaseBeforeDate(d3a)) periods.push({ key: "rentNominal3a", label: "3 Años" });
+
+  const d5a = new Date(now); d5a.setFullYear(d5a.getFullYear() - 5);
+  if (ageDays >= 1825 && purchaseBeforeDate(d5a)) periods.push({ key: "rentNominal5a", label: "5 Años" });
+
+  if (periods.length === 0) {
+    periods.push({ key: "rentMtd", label: "MTD" });
+  }
+
   return periods;
 }
 
@@ -580,7 +607,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      const applicableReturnPeriods = getApplicableReturnPeriods(portfolioAgeDays);
+      const applicableReturnPeriods = getApplicableReturnPeriods(portfolioAgeDays, oldestPurchaseDate);
 
       let totalInvestedCLP = 0;
       for (const eh of enrichedHoldings) {
