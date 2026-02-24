@@ -38,14 +38,14 @@ interface PortfolioDetail {
     consolidatedVol: number | null;
     consolidatedRar: number | null;
     weightedTac: number | null;
-    tacRange: { min: number; max: number } | null;
-    srriRange: { min: number; max: number } | null;
+    weightedSrri: number | null;
     allocation: { rentaVariable: number; rentaFija: number; otros: number };
     currencyDistribution: { currency: string; amount: number; pct: number }[];
     categoryDistribution: { label: string; value: number; pct: number }[];
     agfDistribution: { label: string; value: number; pct: number }[];
     instrumentDistribution: { label: string; value: number; pct: number }[];
     riskDistribution: { label: string; value: number; pct: number }[];
+    paisDistribution: { label: string; value: number; pct: number }[];
     consolidatedTopHoldings: { nombre: string; pct: number }[];
     weightedReturns: Record<string, number | null>;
     weightedReturnsCLP: Record<string, number | null> | null;
@@ -225,6 +225,15 @@ export default function PortfolioDetailScreen() {
   const { portfolio, holdings, metrics } = data;
   const activeReturns = showCLP && metrics.weightedReturnsCLP ? metrics.weightedReturnsCLP : metrics.weightedReturns;
 
+  const hasUSDFunds = metrics.currencyDistribution.some(c => c.currency === "USD");
+  const allFundsUSD = metrics.currencyDistribution.length === 1 && metrics.currencyDistribution[0].currency === "USD";
+  const hasCLPFunds = metrics.currencyDistribution.some(c => c.currency === "CLP");
+
+  const sumsTo100 = (slices: { pct: number }[]) => {
+    const total = slices.reduce((s, v) => s + v.pct, 0);
+    return total >= 95 && total <= 105;
+  };
+
   const allocationSlices = [
     { label: "Renta Variable", value: metrics.allocation.rentaVariable * 100, pct: Math.round(metrics.allocation.rentaVariable * 100) },
     { label: "Renta Fija", value: metrics.allocation.rentaFija * 100, pct: Math.round(metrics.allocation.rentaFija * 100) },
@@ -234,6 +243,9 @@ export default function PortfolioDetailScreen() {
   const currencySlices = metrics.currencyDistribution.map((c) => ({
     label: c.currency, value: c.amount, pct: c.pct,
   }));
+
+  const displayAmount = allFundsUSD ? metrics.totalInvested : (hasCLPFunds ? metrics.totalInvestedCLP : metrics.totalInvested);
+  const displayCurrency = allFundsUSD ? "USD" : "CLP";
 
   const SectionCard = ({ icon, title, children, right }: { icon: string; title: string; children: React.ReactNode; right?: React.ReactNode }) => (
     <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -290,8 +302,8 @@ export default function PortfolioDetailScreen() {
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: isWeb ? 34 : insets.bottom + 20 }]}>
         <View style={styles.metricsRow}>
           <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Invertido</Text>
-            <Text style={[styles.metricValue, { color: colors.text }]}>{fmtCurrency(metrics.totalInvested)}</Text>
+            <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Invertido ({displayCurrency})</Text>
+            <Text style={[styles.metricValue, { color: colors.text }]}>{fmtCurrency(displayAmount)}</Text>
           </View>
           <View style={[styles.metricCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>Desde Inicio</Text>
@@ -311,7 +323,7 @@ export default function PortfolioDetailScreen() {
           icon="bar-chart-2"
           title="Rentabilidad Consolidada"
           right={
-            metrics.hasMixedCurrencies ? (
+            hasUSDFunds ? (
               <TouchableOpacity
                 onPress={() => setShowCLP(!showCLP)}
                 style={[styles.currToggle, { backgroundColor: showCLP ? Colors.emerald : colors.chipBg }]}
@@ -463,15 +475,15 @@ export default function PortfolioDetailScreen() {
           </View>
           <View style={[styles.riskGrid, { marginTop: 12 }]}>
             <View style={styles.riskItem}>
-              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>SRRI</Text>
+              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>SRRI Pond.</Text>
               <Text style={[styles.riskValue, { color: colors.text }]}>
-                {metrics.srriRange ? (metrics.srriRange.min === metrics.srriRange.max ? `${metrics.srriRange.min}/7` : `${metrics.srriRange.min}–${metrics.srriRange.max}/7`) : "—"}
+                {metrics.weightedSrri != null ? `${metrics.weightedSrri.toFixed(1)}/7` : "—"}
               </Text>
             </View>
             <View style={styles.riskItem}>
-              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>TAC Rango</Text>
+              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>Moneda</Text>
               <Text style={[styles.riskValue, { color: colors.text }]}>
-                {metrics.tacRange ? `${metrics.tacRange.min.toFixed(2)}–${metrics.tacRange.max.toFixed(2)}%` : "—"}
+                {metrics.currencyDistribution.map(c => c.currency).join("/")}
               </Text>
             </View>
             <View style={styles.riskItem}>
@@ -485,26 +497,19 @@ export default function PortfolioDetailScreen() {
 
         <SectionCard icon="pie-chart" title="Composición del Portafolio">
           <View style={styles.chartsRow}>
-            {allocationSlices.length > 0 && (
+            {metrics.categoryDistribution.length > 0 && sumsTo100(metrics.categoryDistribution) && (
               <View style={styles.chartWrap}>
                 <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>Tipo Activo</Text>
-                <PieChart data={allocationSlices} size={110} isDark={isDark} compact colors={["#3B82F6", "#10B981", "#F59E0B"]} />
+                <PieChart data={metrics.categoryDistribution} size={110} isDark={isDark} compact colors={ALLOC_COLORS} />
               </View>
             )}
-            {currencySlices.length > 0 && (
+            {currencySlices.length > 0 && sumsTo100(currencySlices) && (
               <View style={styles.chartWrap}>
                 <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>Moneda</Text>
                 <PieChart data={currencySlices} size={110} isDark={isDark} compact colors={["#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6"]} />
               </View>
             )}
           </View>
-
-          {metrics.categoryDistribution.length > 1 && (
-            <View style={{ marginTop: 16 }}>
-              <Text style={[styles.chartLabel, { color: colors.textSecondary, marginBottom: 8 }]}>Por Categoría</Text>
-              <PieChart data={metrics.categoryDistribution} size={130} isDark={isDark} colors={ALLOC_COLORS} />
-            </View>
-          )}
 
           {metrics.agfDistribution.length > 1 && (
             <View style={{ marginTop: 16 }}>
@@ -516,7 +521,7 @@ export default function PortfolioDetailScreen() {
           )}
         </SectionCard>
 
-        {metrics.instrumentDistribution.length > 0 && (
+        {metrics.instrumentDistribution.length > 0 && sumsTo100(metrics.instrumentDistribution) && (
           <SectionCard icon="layers" title="Tipo de Instrumento">
             <PieChart data={metrics.instrumentDistribution} size={130} isDark={isDark} colors={ALLOC_COLORS} />
             <View style={{ marginTop: 12 }}>
@@ -527,7 +532,7 @@ export default function PortfolioDetailScreen() {
           </SectionCard>
         )}
 
-        {metrics.riskDistribution.length > 0 && (
+        {metrics.riskDistribution.length > 0 && sumsTo100(metrics.riskDistribution) && (
           <SectionCard icon="alert-triangle" title="Clasificación de Riesgo">
             <PieChart
               data={metrics.riskDistribution}
@@ -535,6 +540,17 @@ export default function PortfolioDetailScreen() {
               isDark={isDark}
               colors={["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#EF4444", "#94A3B8"]}
             />
+          </SectionCard>
+        )}
+
+        {metrics.paisDistribution && metrics.paisDistribution.length > 0 && sumsTo100(metrics.paisDistribution) && (
+          <SectionCard icon="globe" title="País Emisor">
+            <PieChart data={metrics.paisDistribution} size={130} isDark={isDark} colors={ALLOC_COLORS} />
+            <View style={{ marginTop: 12 }}>
+              {metrics.paisDistribution.map((p, i) => (
+                <HBar key={p.label} label={p.label} pct={p.pct} color={ALLOC_COLORS[i % ALLOC_COLORS.length]} />
+              ))}
+            </View>
           </SectionCard>
         )}
 
@@ -638,7 +654,7 @@ export default function PortfolioDetailScreen() {
                 </View>
                 <View style={styles.holdingStats}>
                   <View style={styles.holdingStat}>
-                    <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>Monto</Text>
+                    <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>Monto ({h.moneda || "CLP"})</Text>
                     <Text style={[styles.holdingStatVal, { color: colors.text }]}>{fmtCurrency(parseFloat(h.amountInvested))}</Text>
                   </View>
                   <View style={styles.holdingStat}>
@@ -668,12 +684,13 @@ export default function PortfolioDetailScreen() {
           <InfoRow label="Creada" value={new Date(portfolio.createdAt).toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
           <InfoRow label="Antigüedad" value={ageDaysLabel(metrics.portfolioAgeDays)} />
           <InfoRow label="Fondos" value={String(metrics.holdingsCount)} />
-          <InfoRow label="Total Invertido" value={fmtCurrency(metrics.totalInvested)} />
-          {metrics.hasMixedCurrencies && metrics.dolarObservado && (
+          <InfoRow label={`Total Invertido (${displayCurrency})`} value={fmtCurrency(displayAmount)} />
+          {hasUSDFunds && hasCLPFunds && metrics.dolarObservado && (
             <InfoRow label="Total en CLP" value={fmtCurrency(metrics.totalInvestedCLP)} />
           )}
           <InfoRow label="TAC Ponderado" value={metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"} valueColor={colors.warning} />
           <InfoRow label="Volatilidad Pond." value={metrics.consolidatedVol != null ? `${metrics.consolidatedVol.toFixed(2)}%` : "—"} />
+          <InfoRow label="SRRI Ponderado" value={metrics.weightedSrri != null ? `${metrics.weightedSrri.toFixed(1)}/7` : "—"} />
           <InfoRow label="RAR Ponderado" value={metrics.consolidatedRar != null ? `${metrics.consolidatedRar.toFixed(2)}` : "—"} />
           <InfoRow
             label="Rent. Desde Inicio"
@@ -768,10 +785,12 @@ export default function PortfolioDetailScreen() {
                   keyboardType="numbers-and-punctuation"
                 />
 
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Monto Invertido (CLP)</Text>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  Monto Invertido ({selectedSerie && selectedFund ? (selectedFund.series.find(s => s.serie === selectedSerie)?.moneda || "CLP") : "CLP"})
+                </Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
-                  placeholder="1000000"
+                  placeholder={selectedSerie && selectedFund && (selectedFund.series.find(s => s.serie === selectedSerie)?.moneda === "USD") ? "10000" : "1000000"}
                   placeholderTextColor={colors.textTertiary}
                   value={amount}
                   onChangeText={setAmount}

@@ -348,8 +348,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let weightedVolSum = 0, weightedVolTotal = 0;
       let weightedRarSum = 0, weightedRarTotal = 0;
       let weightedSrriSum = 0, weightedSrriTotal = 0;
+      const allocationRV: number[] = [];
+      const allocationRF: number[] = [];
+      const allocationOtros: number[] = [];
       const currencyAmounts = new Map<string, number>();
       const amounts: number[] = [];
+      const allPaisSlices = new Map<string, number>();
       const categoryAmounts = new Map<string, number>();
       const agfAmounts = new Map<string, number>();
       const allInstrumentSlices = new Map<string, number>();
@@ -374,10 +378,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         amounts.push(amt);
 
         if (fund) {
-          if (fund.tac != null) { weightedTacSum += fund.tac * amt; weightedTacTotal += amt; tacValues.push(fund.tac); }
+          if (fund.tac != null) { weightedTacSum += fund.tac * amt; weightedTacTotal += amt; }
           if (fund.volatilidad != null) { weightedVolSum += fund.volatilidad * amt; weightedVolTotal += amt; }
           if (fund.indRarPond != null) { weightedRarSum += fund.indRarPond * amt; weightedRarTotal += amt; }
-          if (fund.srri != null) srriValues.push(fund.srri);
+          if (fund.srri != null) { weightedSrriSum += fund.srri * amt; weightedSrriTotal += amt; }
           currencyAmounts.set(fund.moneda, (currencyAmounts.get(fund.moneda) || 0) + amt);
           categoryAmounts.set(fund.categoria, (categoryAmounts.get(fund.categoria) || 0) + amt);
           agfAmounts.set(fund.agf, (agfAmounts.get(fund.agf) || 0) + amt);
@@ -393,6 +397,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
             for (const s of (cartera.riesgoBreakdown || [])) {
               allRiskSlices.set(s.label, (allRiskSlices.get(s.label) || 0) + (s.pct / 100) * amt);
+            }
+            for (const s of ((cartera as any).paisBreakdown || [])) {
+              allPaisSlices.set(s.label, (allPaisSlices.get(s.label) || 0) + (s.pct / 100) * amt);
             }
             for (const th of (cartera.topHoldings || [])) {
               allTopHoldings.push({ ...th, fundWeight: amt });
@@ -444,6 +451,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const weightedTac = weightedTacTotal > 0 ? Math.round((weightedTacSum / weightedTacTotal) * 100) / 100 : null;
       const consolidatedVol = weightedVolTotal > 0 ? Math.round((weightedVolSum / weightedVolTotal) * 100) / 100 : null;
       const consolidatedRar = weightedRarTotal > 0 ? Math.round((weightedRarSum / weightedRarTotal) * 100) / 100 : null;
+      const weightedSrri = weightedSrriTotal > 0 ? Math.round((weightedSrriSum / weightedSrriTotal) * 10) / 10 : null;
       const allocationTotal = totalInvested || 1;
       const allocation = {
         rentaVariable: allocationRV.reduce((s, v) => s + v, 0) / allocationTotal,
@@ -473,6 +481,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       })).sort((a, b) => b.value - a.value);
 
       const riskDistribution = Array.from(allRiskSlices.entries()).map(([label, wAmt]) => ({
+        label, value: wAmt,
+        pct: totalInvested > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
+      })).sort((a, b) => b.value - a.value);
+
+      const paisDistribution = Array.from(allPaisSlices.entries()).map(([label, wAmt]) => ({
         label, value: wAmt,
         pct: totalInvested > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
       })).sort((a, b) => b.value - a.value);
@@ -545,14 +558,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           consolidatedVol,
           consolidatedRar,
           weightedTac,
-          tacRange: tacValues.length > 0 ? { min: Math.min(...tacValues), max: Math.max(...tacValues) } : null,
-          srriRange: srriValues.length > 0 ? { min: Math.min(...srriValues), max: Math.max(...srriValues) } : null,
+          weightedSrri,
           allocation,
           currencyDistribution,
           categoryDistribution,
           agfDistribution,
           instrumentDistribution,
           riskDistribution,
+          paisDistribution,
           consolidatedTopHoldings,
           weightedReturns,
           weightedReturnsCLP: Object.keys(weightedReturnsCLP).length > 0 ? weightedReturnsCLP : null,
