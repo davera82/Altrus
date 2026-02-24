@@ -258,6 +258,21 @@ export async function getFinancialNews(forceRefresh = false): Promise<NewsData> 
     return spanishPattern.test(text) || commonSpanishWords.test(text);
   });
 
+  const SPAIN_MARKET_PATTERNS = /\b(ibex\s*35|ibex35|mercado\s+español|bolsa\s+(de\s+)?madrid|bolsa\s+española|mercado\s+bursátil\s+español|selectivo\s+español|parqué\s+madrileño|renta\s+variable\s+española|deuda\s+española|bono[s]?\s+español(es)?|prima\s+de\s+riesgo\s+española|tesoro\s+español|letras\s+del\s+tesoro\s+español|productos?\s+español(es)?|economía\s+española|pib\s+español|hacienda\s+española|vivienda.{0,30}españa|hipoteca[s]?\s+español|salario[s]?\s+español|empleo\s+español|paro\s+español|inflación\s+española|poder\s+adquisitivo.{0,20}españa)\b/i;
+  const SPAIN_COMPANY_PATTERNS = /\b(telefónica|telefonica|bankinter|caixabank|banco\s+sabadell|sabadell|repsol|iberdrola|endesa|naturgy|inditex|mercadona|mapfre|aena|ferrovial|acciona|amadeus\s+it|sacyr|solaria|cellnex|grifols|fluidra|colonial|merlín\s+properties|logista|redeia|enagás|indra|amancio\s+ortega|ana\s+botín)\b/i;
+  const SPAIN_CONTEXT = /\b(españa|español[aes]*|madrid|barcelona|gobierno\s+español|banco\s+de\s+españa|cnmv|ministerio|hacienda|euros?\s+(al\s+)?(año|mes)|seguridad\s+social|autónomos|comunidades\s+autónomas)\b/i;
+  const beforeSpain = allArticles.length;
+  allArticles = allArticles.filter((a) => {
+    const text = a.title + " " + a.description;
+    if (SPAIN_MARKET_PATTERNS.test(text)) return false;
+    if (SPAIN_COMPANY_PATTERNS.test(text)) return false;
+    if (SPAIN_CONTEXT.test(text) && /\b(bolsa|acciones|mercado|inversión|cotiza|bursátil|financier[oa]|ahorro|tributar|fiscal|impuesto|hipoteca|vivienda|salario|empleo|paro|pensión|deuda|déficit)\b/i.test(text)) return false;
+    return true;
+  });
+  if (beforeSpain !== allArticles.length) {
+    console.log(`[News] Filtered ${beforeSpain - allArticles.length} Spanish market/company articles`);
+  }
+
   const seen = new Set<string>();
   allArticles = allArticles.filter((a) => {
     const key = a.title.toLowerCase().slice(0, 50);
