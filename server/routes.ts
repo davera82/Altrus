@@ -359,8 +359,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try { data = await getAAFMData(); } catch { data = await getCMFData(); }
 
       const fundMap = new Map<string, any>();
+      const foRunCurrencies = new Map<number, Set<string>>();
       for (const f of data) {
         fundMap.set(`${f.foRun}-${f.serie}`, f);
+        if (!foRunCurrencies.has(f.foRun)) foRunCurrencies.set(f.foRun, new Set());
+        foRunCurrencies.get(f.foRun)!.add(f.moneda || "CLP");
       }
 
       let dolarObservado: number | null = null;
@@ -410,11 +413,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         amounts.push(amt);
 
         if (fund) {
+          const serieMoneda = fund.moneda;
+          const fundCurrencies = foRunCurrencies.get(h.foRun);
+          const monedaFondo = (serieMoneda === "CLP" && fundCurrencies && fundCurrencies.has("USD")) ? "USD" : serieMoneda;
+
           if (fund.tac != null) { weightedTacSum += fund.tac * amt; weightedTacTotal += amt; }
           if (fund.volatilidad != null) { weightedVolSum += fund.volatilidad * amt; weightedVolTotal += amt; }
           if (fund.indRarPond != null) { weightedRarSum += fund.indRarPond * amt; weightedRarTotal += amt; }
           if (fund.srri != null) { weightedSrriSum += fund.srri * amt; weightedSrriTotal += amt; }
-          currencyAmounts.set(fund.moneda, (currencyAmounts.get(fund.moneda) || 0) + amt);
+          currencyAmounts.set(monedaFondo, (currencyAmounts.get(monedaFondo) || 0) + amt);
           categoryAmounts.set(fund.categoria, (categoryAmounts.get(fund.categoria) || 0) + amt);
           agfAmounts.set(fund.agf, (agfAmounts.get(fund.agf) || 0) + amt);
 
@@ -441,7 +448,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const applicableReturn = selectApplicableReturn(fund, h.purchaseDate);
 
           let amountInCLP = amt;
-          if (fund.moneda === "USD" && dolarObservado) {
+          if (serieMoneda === "USD" && dolarObservado) {
             amountInCLP = amt * dolarObservado;
           }
 
@@ -450,7 +457,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             nombre: fund.nombre,
             agf: fund.agf,
             categoria: fund.categoria,
-            moneda: fund.moneda,
+            moneda: monedaFondo,
+            monedaSerie: serieMoneda,
             tipoInversion: fund.tipoInversion,
             rentMtd: fund.rentMtd,
             rent3m: fund.rent3m,
@@ -559,7 +567,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const inceptionPromises = holdings.map(async (h, i) => {
           try {
             const result = await getCustomReturn(h.foRun, h.serie, h.purchaseDate, today);
-            return result ? { returnPct: result.returnPct, amount: amounts[i], moneda: (enrichedHoldings[i] as any).moneda || "CLP", purchaseDate: h.purchaseDate } : null;
+            return result ? { returnPct: result.returnPct, amount: amounts[i], moneda: (enrichedHoldings[i] as any).moneda || "CLP", monedaSerie: (enrichedHoldings[i] as any).monedaSerie || (enrichedHoldings[i] as any).moneda || "CLP", purchaseDate: h.purchaseDate } : null;
           } catch { return null; }
         });
         const inceptionResults = await Promise.all(inceptionPromises);
@@ -575,7 +583,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         if (dolarObservado && currencyAmounts.has("USD")) {
           const purchaseDates = inceptionResults
-            .filter(r => r && r.moneda === "USD")
+            .filter(r => r && r.monedaSerie === "USD")
             .map(r => r!.purchaseDate);
           let dolarMap = new Map<string, number>();
           if (purchaseDates.length > 0) {
@@ -585,7 +593,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           let wSumCLP = 0, wTotalCLP = 0;
           for (const r of inceptionResults) {
             if (r && r.returnPct != null) {
-              if (r.moneda === "USD" && dolarObservado) {
+              if (r.monedaSerie === "USD" && dolarObservado) {
                 const dolarStart = dolarMap.get(r.purchaseDate);
                 if (dolarStart && dolarStart > 0) {
                   const clpReturn = ((1 + r.returnPct / 100) * (dolarObservado / dolarStart) - 1) * 100;
@@ -646,7 +654,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const val = eh[period];
             if (val == null) continue;
 
-            if (eh.moneda === "USD" && dolarAtStart && dolarAtStart > 0 && dolarObservado) {
+            if (eh.monedaSerie === "USD" && dolarAtStart && dolarAtStart > 0 && dolarObservado) {
               const clpReturn = ((1 + val / 100) * (dolarObservado / dolarAtStart) - 1) * 100;
               const clpAmt = amounts[i] * dolarObservado;
               wSum += clpReturn * clpAmt;
@@ -909,8 +917,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let data;
       try { data = await getAAFMData(); } catch { data = await getCMFData(); }
       const fundMap = new Map<string, any>();
+      const foRunCurrencies2 = new Map<number, Set<string>>();
       for (const f of data) {
         fundMap.set(`${f.foRun}-${f.serie}`, f);
+        if (!foRunCurrencies2.has(f.foRun)) foRunCurrencies2.set(f.foRun, new Set());
+        foRunCurrencies2.get(f.foRun)!.add(f.moneda || "CLP");
       }
 
       const dolarData = await getDolarHistorico(fromDate, toDate);
@@ -930,13 +941,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const amt = parseFloat(h.currentAmount || h.amountInvested);
         totalInvested += amt;
 
+        const serieMoneda2 = fund?.moneda || "CLP";
+        const fundCurr2 = foRunCurrencies2.get(h.foRun);
+        const effectiveMoneda = (serieMoneda2 === "CLP" && fundCurr2 && fundCurr2.has("USD")) ? "USD" : serieMoneda2;
+
         try {
           const returnData = await getCustomReturn(h.foRun, h.serie, fromDate, toDate);
 
           if (returnData) {
             let returnCLP: number | null = null;
             let fxEffect: number | null = null;
-            if (fund?.moneda === "USD" && dolarStart && dolarEnd) {
+            if (serieMoneda2 === "USD" && dolarStart && dolarEnd) {
               const startPriceUSD = returnData.startPrice;
               const endPriceUSD = returnData.endPrice;
               const startCLP = startPriceUSD * dolarStart.valor;
@@ -950,7 +965,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               foRun: h.foRun,
               serie: h.serie,
               nombre: fund?.nombre || `Fondo ${h.foRun}`,
-              moneda: fund?.moneda || "CLP",
+              moneda: effectiveMoneda,
               amountInvested: amt,
               fromDate: returnData.fromDate,
               toDate: returnData.toDate,
@@ -979,7 +994,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               foRun: h.foRun,
               serie: h.serie,
               nombre: fund?.nombre || `Fondo ${h.foRun}`,
-              moneda: fund?.moneda || "CLP",
+              moneda: effectiveMoneda,
               amountInvested: amt,
               fromDate, toDate,
               startPrice: null, endPrice: null,
@@ -994,7 +1009,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             foRun: h.foRun,
             serie: h.serie,
             nombre: fund?.nombre || `Fondo ${h.foRun}`,
-            moneda: fund?.moneda || "CLP",
+            moneda: effectiveMoneda,
             amountInvested: amt,
             fromDate, toDate,
             startPrice: null, endPrice: null,
