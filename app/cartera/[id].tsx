@@ -22,6 +22,7 @@ import Colors from "@/constants/colors";
 import { apiRequest } from "@/lib/query-client";
 import { useFondos } from "@/lib/fondos-context";
 import PieChart from "@/components/PieChart";
+import LineChart from "@/components/LineChart";
 import CalendarPicker from "@/components/CalendarPicker";
 import { generatePortfolioReportHTML } from "@/lib/portfolio-report";
 import * as Print from "expo-print";
@@ -131,6 +132,7 @@ export default function PortfolioDetailScreen() {
     returns: Record<string, number | null>;
     portfolioVolatility: number | null;
     dataPoints: number;
+    chartValues: { date: string; cuota: number }[];
   }>({
     queryKey: ["/api/portfolios", id, "twr"],
     queryFn: async () => {
@@ -511,6 +513,21 @@ export default function PortfolioDetailScreen() {
             </View>
           )}
         </SectionCard>
+
+        {twrData?.available && twrData.chartValues?.length > 1 && (
+          <SectionCard icon="analytics-outline" title="Evolución Valor Cuota">
+            <LineChart
+              data={twrData.chartValues}
+              isDark={isDark}
+              height={220}
+              lineColor={Colors.emerald}
+              baselineValue={100}
+            />
+            <Text style={[styles.twrNote, { color: colors.textTertiary, marginTop: 6 }]}>
+              Valor cuota desde inicio (base 100). {twrData.dataPoints} observaciones diarias.
+            </Text>
+          </SectionCard>
+        )}
 
         {twrData?.available && (
           <SectionCard icon="trending-up" title="Rentabilidad TWR (Time-Weighted)">

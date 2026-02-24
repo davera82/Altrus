@@ -762,6 +762,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const twr = await calculateTWR(req.params.id, fundMap, foRunCurrencies);
       if (!twr) return res.json({ available: false, message: "Datos insuficientes para calcular TWR" });
 
+      const maxChartPoints = 250;
+      let chartValues = twr.dailyValues.map(d => ({ date: d.date, cuota: d.cuota }));
+      if (chartValues.length > maxChartPoints) {
+        const step = chartValues.length / maxChartPoints;
+        const sampled: typeof chartValues = [];
+        for (let i = 0; i < maxChartPoints - 1; i++) {
+          sampled.push(chartValues[Math.floor(i * step)]);
+        }
+        sampled.push(chartValues[chartValues.length - 1]);
+        chartValues = sampled;
+      }
+
       res.json({
         available: true,
         currentCuota: twr.currentCuota,
@@ -777,6 +789,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         },
         portfolioVolatility: twr.portfolioVolatility,
         dataPoints: twr.dailyValues.length,
+        chartValues,
       });
     } catch (err: any) {
       console.error("Error calculating TWR:", err);
