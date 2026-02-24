@@ -27,7 +27,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
 interface PortfolioDetail {
-  portfolio: { id: string; name: string; description: string | null; createdAt: string };
+  portfolio: { id: string; name: string; description: string | null; createdAt: string; inceptionDate: string | null; currency: string };
   holdings: any[];
   metrics: {
     totalInvested: number;
@@ -95,6 +95,27 @@ export default function PortfolioDetailScreen() {
   const [customReturns, setCustomReturns] = useState<any>(null);
   const [customLoading, setCustomLoading] = useState(false);
 
+  const [showEditPortfolio, setShowEditPortfolio] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editCurrency, setEditCurrency] = useState("CLP");
+
+  const [showRedeemModal, setShowRedeemModal] = useState(false);
+  const [redeemHoldingId, setRedeemHoldingId] = useState<string>("");
+  const [redeemAmount, setRedeemAmount] = useState("");
+  const [redeemDate, setRedeemDate] = useState("");
+  const [redeemHolding, setRedeemHolding] = useState<any>(null);
+
+  const [txFrom, setTxFrom] = useState(() => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - 1);
+    return d.toISOString().split("T")[0];
+  });
+  const [txTo, setTxTo] = useState(() => new Date().toISOString().split("T")[0]);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [txLoading, setTxLoading] = useState(false);
+
   const { data, isLoading } = useQuery<PortfolioDetail>({
     queryKey: ["/api/portfolios", id],
     staleTime: 1000 * 15,
@@ -120,6 +141,43 @@ export default function PortfolioDetailScreen() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/portfolios", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/portfolios"] });
+    },
+  });
+
+  const editPortfolioMutation = useMutation({
+    mutationFn: async (body: { name?: string; description?: string; inceptionDate?: string; currency?: string }) => {
+      const res = await apiRequest("PUT", `/api/portfolios/${id}`, body);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/portfolios", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/portfolios"] });
+      setShowEditPortfolio(false);
+    },
+  });
+
+  const redeemMutation = useMutation({
+    mutationFn: async (body: { holdingId: string; amount: number; date: string }) => {
+      const res = await apiRequest("POST", `/api/portfolios/${id}/holdings/${body.holdingId}/redeem`, {
+        amount: body.amount,
+        date: body.date,
+      });
+      return res.json();
+    },
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/portfolios", id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/portfolios"] });
+      setShowRedeemModal(false);
+      setRedeemHoldingId("");
+      setRedeemAmount("");
+      setRedeemDate("");
+      setRedeemHolding(null);
+      Alert.alert(
+        "Rescate Exitoso",
+        result.fullRedemption
+          ? `Se rescataron ${fmtCurrency(result.redeemed)} (rescate total).`
+          : `Se rescataron ${fmtCurrency(result.redeemed)}. Remanente: ${fmtCurrency(result.remaining)}.`
+      );
     },
   });
 
@@ -199,6 +257,53 @@ export default function PortfolioDetailScreen() {
       Alert.alert("Error", "No se pudo generar el informe PDF.");
     }
   }, [data]);
+
+  const handleOpenEdit = useCallback(() => {
+    if (!data) return;
+    setEditName(data.portfolio.name);
+    setEditDesc(data.portfolio.description || "");
+    setEditDate(data.portfolio.inceptionDate || "");
+    setEditCurrency(data.portfolio.currency || "CLP");
+    setShowEditPortfolio(true);
+  }, [data]);
+
+  const handleSaveEdit = useCallback(() => {
+    editPortfolioMutation.mutate({
+      name: editName,
+      description: editDesc || undefined,
+      inceptionDate: editDate || undefined,
+      currency: editCurrency,
+    });
+  }, [editName, editDesc, editDate, editCurrency, editPortfolioMutation]);
+
+  const handleOpenRedeem = useCallback((holding: any) => {
+    setRedeemHolding(holding);
+    setRedeemHoldingId(holding.id);
+    setRedeemAmount("");
+    setRedeemDate(new Date().toISOString().split("T")[0]);
+    setShowRedeemModal(true);
+  }, []);
+
+  const handleRedeem = useCallback(() => {
+    if (!redeemHoldingId || !redeemAmount || !redeemDate) return;
+    const amt = parseFloat(redeemAmount);
+    if (isNaN(amt) || amt <= 0) return;
+    redeemMutation.mutate({ holdingId: redeemHoldingId, amount: amt, date: redeemDate });
+  }, [redeemHoldingId, redeemAmount, redeemDate, redeemMutation]);
+
+  const handleFetchTransactions = useCallback(async () => {
+    if (!txFrom || !txTo || !id) return;
+    setTxLoading(true);
+    try {
+      const res = await apiRequest("GET", `/api/portfolios/${id}/transactions?from=${txFrom}&to=${txTo}`);
+      const result = await res.json();
+      setTransactions(result);
+    } catch {
+      Alert.alert("Error", "No se pudieron obtener las transacciones.");
+    } finally {
+      setTxLoading(false);
+    }
+  }, [txFrom, txTo, id]);
 
   if (isLoading || !data) {
     return (
@@ -281,6 +386,9 @@ export default function PortfolioDetailScreen() {
               {metrics.dolarObservado ? ` · USD ${metrics.dolarObservado.toFixed(0)}` : ""}
             </Text>
           </View>
+          <TouchableOpacity onPress={handleOpenEdit} style={styles.pdfBtn}>
+            <Ionicons name="settings-outline" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
           <TouchableOpacity onPress={handleExportPDF} style={styles.pdfBtn}>
             <Ionicons name="document-text-outline" size={20} color="#FFFFFF" />
           </TouchableOpacity>
@@ -348,6 +456,7 @@ export default function PortfolioDetailScreen() {
                 value={customFrom}
                 onChange={setCustomFrom}
                 placeholder="Seleccionar"
+                minDate={metrics.oldestPurchaseDate || undefined}
                 maxDate={customTo || new Date().toISOString().split("T")[0]}
               />
             </View>
@@ -404,6 +513,41 @@ export default function PortfolioDetailScreen() {
                       <Text style={[styles.customConsValue, { color: customReturns.dolar.variacion >= 0 ? colors.positive : colors.negative }]}>
                         {fmtPct(customReturns.dolar.variacion)}
                         {customReturns.dolar.start && customReturns.dolar.end ? ` ($${customReturns.dolar.start.valor.toFixed(0)} → $${customReturns.dolar.end.valor.toFixed(0)})` : ""}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {customReturns.holdings?.filter((h: any) => h.returnPct != null).length > 0 && (
+                <View style={{ marginTop: 16 }}>
+                  <Text style={[styles.contribTitle, { color: colors.text }]}>Contribución por Fondo</Text>
+                  {customReturns.holdings.filter((h: any) => h.returnPct != null).map((h: any) => (
+                    <View key={h.holdingId} style={[styles.contribRow, { borderBottomColor: colors.separator }]}>
+                      <View style={styles.contribInfo}>
+                        <Text style={[styles.contribName, { color: colors.text }]} numberOfLines={1}>{h.nombre}</Text>
+                        <View style={[styles.contribBar, { backgroundColor: isDark ? "#1E3050" : "#E2E8F0" }]}>
+                          <View style={[styles.contribBarFill, { width: `${Math.min(h.weightPct || 0, 100)}%`, backgroundColor: Colors.emerald }]} />
+                        </View>
+                      </View>
+                      <View style={styles.contribValues}>
+                        <Text style={[styles.contribWeight, { color: colors.textSecondary }]}>{(h.weightPct || 0).toFixed(1)}%</Text>
+                        <Text style={[styles.contribVal, { color: h.contribution >= 0 ? colors.positive : colors.negative }]}>
+                          {fmtPct(h.contribution)}
+                        </Text>
+                        {h.moneda === "USD" && h.fxContribution != null && h.fxContribution !== 0 && (
+                          <Text style={[styles.contribFx, { color: h.fxContribution >= 0 ? colors.positive : colors.negative }]}>
+                            FX: {fmtPct(h.fxContribution)}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                  ))}
+                  {customReturns.consolidated?.fxContribution != null && customReturns.consolidated.fxContribution !== 0 && (
+                    <View style={[styles.contribTotalFx, { backgroundColor: isDark ? "rgba(59,130,246,0.08)" : "#EFF6FF", borderColor: isDark ? "rgba(59,130,246,0.2)" : "#BFDBFE" }]}>
+                      <Text style={[styles.contribTotalFxLabel, { color: colors.textSecondary }]}>Contribución FX Total</Text>
+                      <Text style={[styles.contribTotalFxVal, { color: customReturns.consolidated.fxContribution >= 0 ? colors.positive : colors.negative }]}>
+                        {fmtPct(customReturns.consolidated.fxContribution)}
                       </Text>
                     </View>
                   )}
@@ -551,35 +695,53 @@ export default function PortfolioDetailScreen() {
                 <Text style={[styles.tableHeaderCell, styles.tableFundCol, { color: colors.textTertiary }]}>Fondo</Text>
                 <Text style={[styles.tableHeaderCell, styles.tableSerieCol, { color: colors.textTertiary }]}>Serie</Text>
                 <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>Moneda</Text>
+                <Text style={[styles.tableHeaderCell, styles.tableColSm, { color: colors.textTertiary }]}>Peso %</Text>
                 {metrics.applicableReturnPeriods.map((p) => (
                   <Text key={p.key} style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>{p.label}</Text>
                 ))}
+                {hasUSDFunds && (
+                  <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>FX</Text>
+                )}
                 <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>TAC</Text>
                 <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>SRRI</Text>
                 <Text style={[styles.tableHeaderCell, styles.tableCol, { color: colors.textTertiary }]}>Vol</Text>
               </View>
-              {holdings.map((h: any) => (
-                <View key={h.id} style={[styles.tableRow, { borderBottomColor: colors.separator }]}>
-                  <Text style={[styles.tableCell, styles.tableFundCol, { color: colors.text }]} numberOfLines={1}>{h.nombre}</Text>
-                  <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textSecondary }]}>{h.serie}</Text>
-                  <Text style={[styles.tableCell, styles.tableCol, { color: colors.textSecondary }]}>{h.moneda}</Text>
-                  {metrics.applicableReturnPeriods.map((p) => {
-                    const val = h[p.key];
-                    return (
-                      <Text key={p.key} style={[styles.tableCell, styles.tableCol, { color: val != null ? (val >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
-                        {fmtPct(val)}
+              {holdings.map((h: any) => {
+                const fxDiff = h.moneda === "USD" && h.applicableReturn?.value != null && h.amountInCLP != null
+                  ? null
+                  : null;
+                return (
+                  <View key={h.id} style={[styles.tableRow, { borderBottomColor: colors.separator }]}>
+                    <Text style={[styles.tableCell, styles.tableFundCol, { color: colors.text }]} numberOfLines={1}>{h.nombre}</Text>
+                    <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textSecondary }]}>{h.serie}</Text>
+                    <Text style={[styles.tableCell, styles.tableCol, { color: colors.textSecondary }]}>{h.moneda}</Text>
+                    <Text style={[styles.tableCell, styles.tableColSm, { color: colors.textSecondary }]}>
+                      {h.weightPct != null ? `${h.weightPct.toFixed(1)}%` : "—"}
+                    </Text>
+                    {metrics.applicableReturnPeriods.map((p) => {
+                      const val = h[p.key];
+                      return (
+                        <Text key={p.key} style={[styles.tableCell, styles.tableCol, { color: val != null ? (val >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
+                          {fmtPct(val)}
+                        </Text>
+                      );
+                    })}
+                    {hasUSDFunds && (
+                      <Text style={[styles.tableCell, styles.tableCol, { color: colors.textTertiary }]}>
+                        {h.moneda === "USD" && showCLP && metrics.weightedReturnsCLP ? "—" : "—"}
                       </Text>
-                    );
-                  })}
-                  <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning }]}>{h.tac != null ? `${h.tac.toFixed(2)}%` : "—"}</Text>
-                  <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.srri != null ? `${h.srri}/7` : "—"}</Text>
-                  <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.volatilidad != null ? `${h.volatilidad.toFixed(1)}%` : "—"}</Text>
-                </View>
-              ))}
+                    )}
+                    <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning }]}>{h.tac != null ? `${h.tac.toFixed(2)}%` : "—"}</Text>
+                    <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.srri != null ? `${h.srri}/7` : "—"}</Text>
+                    <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.volatilidad != null ? `${h.volatilidad.toFixed(1)}%` : "—"}</Text>
+                  </View>
+                );
+              })}
               <View style={[styles.tableRow, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderBottomColor: colors.separator }]}>
                 <Text style={[styles.tableCell, styles.tableFundCol, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>Consolidado</Text>
                 <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textTertiary }]}>—</Text>
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.textTertiary }]}>—</Text>
+                <Text style={[styles.tableCell, styles.tableColSm, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>100%</Text>
                 {metrics.applicableReturnPeriods.map((p) => {
                   const val = activeReturns[p.key];
                   return (
@@ -588,6 +750,9 @@ export default function PortfolioDetailScreen() {
                     </Text>
                   );
                 })}
+                {hasUSDFunds && (
+                  <Text style={[styles.tableCell, styles.tableCol, { color: colors.textTertiary }]}>—</Text>
+                )}
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning, fontFamily: "Inter_700Bold" }]}>
                   {metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"}
                 </Text>
@@ -624,6 +789,9 @@ export default function PortfolioDetailScreen() {
                       {h.agf} · Serie {h.serie} · {h.moneda} · {new Date(h.purchaseDate).toLocaleDateString("es-CL")}
                     </Text>
                   </View>
+                  <TouchableOpacity onPress={() => handleOpenRedeem(h)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ marginRight: 8 }}>
+                    <Ionicons name="trending-down" size={20} color={colors.negative} />
+                  </TouchableOpacity>
                   <TouchableOpacity onPress={() => handleRemoveHolding(h.id, h.nombre)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                     <Ionicons name="close-circle-outline" size={20} color={colors.textTertiary} />
                   </TouchableOpacity>
@@ -631,7 +799,11 @@ export default function PortfolioDetailScreen() {
                 <View style={styles.holdingStats}>
                   <View style={styles.holdingStat}>
                     <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>Monto ({h.moneda || "CLP"})</Text>
-                    <Text style={[styles.holdingStatVal, { color: colors.text }]}>{fmtCurrency(parseFloat(h.amountInvested))}</Text>
+                    <Text style={[styles.holdingStatVal, { color: colors.text }]}>{fmtCurrency(parseFloat(h.currentAmount || h.amountInvested))}</Text>
+                  </View>
+                  <View style={styles.holdingStat}>
+                    <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>Peso</Text>
+                    <Text style={[styles.holdingStatVal, { color: colors.text }]}>{h.weightPct != null ? `${h.weightPct.toFixed(1)}%` : "—"}</Text>
                   </View>
                   <View style={styles.holdingStat}>
                     <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>
@@ -645,13 +817,76 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>TAC</Text>
                     <Text style={[styles.holdingStatVal, { color: colors.warning }]}>{h.tac != null ? `${h.tac.toFixed(2)}%` : "—"}</Text>
                   </View>
-                  <View style={styles.holdingStat}>
-                    <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>SRRI</Text>
-                    <Text style={[styles.holdingStatVal, { color: colors.text }]}>{h.srri != null ? `${h.srri}/7` : "—"}</Text>
-                  </View>
                 </View>
               </View>
             ))
+          )}
+        </SectionCard>
+
+        <SectionCard icon="repeat" title="Historial de Transacciones">
+          <View style={styles.customDateRow}>
+            <View style={styles.customDateField}>
+              <Text style={[styles.customDateLabel, { color: colors.textSecondary }]}>Desde</Text>
+              <CalendarPicker
+                value={txFrom}
+                onChange={setTxFrom}
+                placeholder="Seleccionar"
+                maxDate={txTo || new Date().toISOString().split("T")[0]}
+              />
+            </View>
+            <View style={styles.customDateField}>
+              <Text style={[styles.customDateLabel, { color: colors.textSecondary }]}>Hasta</Text>
+              <CalendarPicker
+                value={txTo}
+                onChange={setTxTo}
+                placeholder="Seleccionar"
+                minDate={txFrom}
+                maxDate={new Date().toISOString().split("T")[0]}
+              />
+            </View>
+            <TouchableOpacity
+              style={[styles.customCalcBtn, { opacity: txFrom && txTo ? 1 : 0.5 }]}
+              onPress={handleFetchTransactions}
+              disabled={!txFrom || !txTo || txLoading}
+            >
+              {txLoading ? (
+                <ActivityIndicator size="small" color="#FFF" />
+              ) : (
+                <Ionicons name="search-outline" size={20} color="#FFF" />
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {transactions.length > 0 && (
+            <View style={{ marginTop: 12 }}>
+              {transactions.map((tx: any) => (
+                <View key={tx.id} style={[styles.txRow, { borderBottomColor: colors.separator }]}>
+                  <View style={[styles.txTypeBadge, { backgroundColor: tx.type === "buy" ? "rgba(16,185,129,0.12)" : "rgba(239,68,68,0.12)" }]}>
+                    <Text style={[styles.txTypeText, { color: tx.type === "buy" ? colors.positive : colors.negative }]}>
+                      {tx.type === "buy" ? "Compra" : "Venta"}
+                    </Text>
+                  </View>
+                  <View style={styles.txInfo}>
+                    <Text style={[styles.txName, { color: colors.text }]} numberOfLines={1}>{tx.nombre}</Text>
+                    <Text style={[styles.txMeta, { color: colors.textSecondary }]}>
+                      Serie {tx.serie} · {new Date(tx.date).toLocaleDateString("es-CL")}
+                    </Text>
+                  </View>
+                  <View style={styles.txAmountWrap}>
+                    <Text style={[styles.txAmount, { color: tx.type === "buy" ? colors.positive : colors.negative }]}>
+                      {tx.type === "buy" ? "+" : "-"}{fmtCurrency(parseFloat(tx.amount))}
+                    </Text>
+                    <Text style={[styles.txCurrency, { color: colors.textTertiary }]}>{tx.moneda || "CLP"}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {transactions.length === 0 && !txLoading && (
+            <Text style={[styles.emptySearch, { color: colors.textTertiary, marginTop: 12 }]}>
+              Presiona buscar para ver transacciones
+            </Text>
           )}
         </SectionCard>
 
@@ -796,6 +1031,171 @@ export default function PortfolioDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      <Modal visible={showEditPortfolio} transparent animationType="slide" onRequestClose={() => setShowEditPortfolio(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Editar Cartera</Text>
+              <TouchableOpacity onPress={() => setShowEditPortfolio(false)}>
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Nombre</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
+                value={editName}
+                onChangeText={setEditName}
+                placeholder="Nombre de la cartera"
+                placeholderTextColor={colors.textTertiary}
+              />
+
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Descripción</Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text, minHeight: 60 }]}
+                value={editDesc}
+                onChangeText={setEditDesc}
+                placeholder="Descripción (opcional)"
+                placeholderTextColor={colors.textTertiary}
+                multiline
+              />
+
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Fecha de Inicio</Text>
+              <View style={{ marginBottom: 12 }}>
+                <CalendarPicker
+                  value={editDate}
+                  onChange={setEditDate}
+                  placeholder="Seleccionar fecha"
+                  maxDate={new Date().toISOString().split("T")[0]}
+                />
+              </View>
+
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Moneda</Text>
+              <View style={styles.seriesChips}>
+                <TouchableOpacity
+                  style={[styles.serieChip, { backgroundColor: editCurrency === "CLP" ? Colors.emerald : colors.chipBg }]}
+                  onPress={() => setEditCurrency("CLP")}
+                >
+                  <Text style={[styles.serieChipText, { color: editCurrency === "CLP" ? "#FFF" : colors.chipText }]}>CLP</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.serieChip, { backgroundColor: editCurrency === "USD" ? Colors.emerald : colors.chipBg }]}
+                  onPress={() => setEditCurrency("USD")}
+                >
+                  <Text style={[styles.serieChipText, { color: editCurrency === "USD" ? "#FFF" : colors.chipText }]}>USD</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={[styles.addActions, { marginTop: 20 }]}>
+                <TouchableOpacity
+                  style={[styles.modalBtn, { backgroundColor: colors.searchBg }]}
+                  onPress={() => setShowEditPortfolio(false)}
+                >
+                  <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Cancelar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.modalBtn, { backgroundColor: Colors.emerald, opacity: editName.trim() ? 1 : 0.5 }]}
+                  onPress={handleSaveEdit}
+                  disabled={!editName.trim() || editPortfolioMutation.isPending}
+                >
+                  {editPortfolioMutation.isPending ? (
+                    <ActivityIndicator size="small" color="#FFF" />
+                  ) : (
+                    <Text style={[styles.modalBtnText, { color: "#FFF" }]}>Guardar</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={showRedeemModal} transparent animationType="slide" onRequestClose={() => setShowRedeemModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Rescatar Fondo</Text>
+              <TouchableOpacity onPress={() => setShowRedeemModal(false)}>
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {redeemHolding && (
+              <ScrollView>
+                <Text style={[styles.detailFundName, { color: colors.text }]}>{redeemHolding.nombre}</Text>
+                <Text style={[styles.detailFundMeta, { color: colors.textSecondary }]}>
+                  Serie {redeemHolding.serie} · {redeemHolding.moneda}
+                </Text>
+
+                <View style={[styles.redeemAvailable, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
+                  <Text style={[styles.redeemAvailLabel, { color: colors.textSecondary }]}>Disponible para rescate</Text>
+                  <Text style={[styles.redeemAvailVal, { color: colors.text }]}>
+                    {fmtCurrency(parseFloat(redeemHolding.currentAmount || redeemHolding.amountInvested))} {redeemHolding.moneda}
+                  </Text>
+                </View>
+
+                <View style={styles.redeemQuickBtns}>
+                  <TouchableOpacity
+                    style={[styles.redeemQuickBtn, { backgroundColor: colors.negative + "18", borderColor: colors.negative + "40" }]}
+                    onPress={() => setRedeemAmount(String(parseFloat(redeemHolding.currentAmount || redeemHolding.amountInvested)))}
+                  >
+                    <Text style={[styles.redeemQuickBtnText, { color: colors.negative }]}>Rescate Total</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.redeemQuickBtn, { backgroundColor: colors.chipBg, borderColor: colors.separator }]}
+                    onPress={() => setRedeemAmount("")}
+                  >
+                    <Text style={[styles.redeemQuickBtnText, { color: colors.text }]}>Rescate Parcial</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Monto a Rescatar ({redeemHolding.moneda})</Text>
+                <TextInput
+                  style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
+                  value={redeemAmount}
+                  onChangeText={setRedeemAmount}
+                  keyboardType="numeric"
+                  placeholder="0"
+                  placeholderTextColor={colors.textTertiary}
+                />
+
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Fecha de Rescate</Text>
+                <View style={{ marginBottom: 12 }}>
+                  <CalendarPicker
+                    value={redeemDate}
+                    onChange={setRedeemDate}
+                    placeholder="Seleccionar fecha"
+                    minDate={redeemHolding.purchaseDate}
+                    maxDate={new Date().toISOString().split("T")[0]}
+                  />
+                </View>
+
+                <View style={styles.addActions}>
+                  <TouchableOpacity
+                    style={[styles.modalBtn, { backgroundColor: colors.searchBg }]}
+                    onPress={() => setShowRedeemModal(false)}
+                  >
+                    <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Cancelar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalBtn, { backgroundColor: colors.negative, opacity: redeemAmount && redeemDate ? 1 : 0.5 }]}
+                    onPress={handleRedeem}
+                    disabled={!redeemAmount || !redeemDate || redeemMutation.isPending}
+                  >
+                    {redeemMutation.isPending ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <Text style={[styles.modalBtnText, { color: "#FFF" }]}>Rescatar</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -847,6 +1247,7 @@ const styles = StyleSheet.create({
   tableFundCol: { width: 140, paddingRight: 8 },
   tableSerieCol: { width: 50, paddingRight: 4 },
   tableCol: { width: 65, textAlign: "right" as any, paddingRight: 6 },
+  tableColSm: { width: 55, textAlign: "right" as any, paddingRight: 6 },
   addBtn: { padding: 4 },
   holdingCard: { borderTopWidth: 1, paddingVertical: 12 },
   holdingHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -902,4 +1303,32 @@ const styles = StyleSheet.create({
   customHoldingReturns: { alignItems: "flex-end" },
   customHoldingPct: { fontSize: 14, fontFamily: "Inter_700Bold" },
   customHoldingCLP: { fontSize: 11, fontFamily: "Inter_500Medium", marginTop: 2 },
+  contribTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginBottom: 10 },
+  contribRow: { flexDirection: "row", alignItems: "center", paddingVertical: 8, borderBottomWidth: 1 },
+  contribInfo: { flex: 1, marginRight: 10 },
+  contribName: { fontSize: 12, fontFamily: "Inter_500Medium", marginBottom: 4 },
+  contribBar: { height: 6, borderRadius: 3, overflow: "hidden" },
+  contribBarFill: { height: "100%" as any, borderRadius: 3 },
+  contribValues: { alignItems: "flex-end" },
+  contribWeight: { fontSize: 10, fontFamily: "Inter_400Regular" },
+  contribVal: { fontSize: 13, fontFamily: "Inter_700Bold", marginTop: 2 },
+  contribFx: { fontSize: 10, fontFamily: "Inter_500Medium", marginTop: 1 },
+  contribTotalFx: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderRadius: 10, borderWidth: 1, padding: 12, marginTop: 10 },
+  contribTotalFxLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  contribTotalFxVal: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  redeemAvailable: { borderRadius: 12, borderWidth: 1, padding: 14, marginTop: 12 },
+  redeemAvailLabel: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  redeemAvailVal: { fontSize: 18, fontFamily: "Inter_700Bold", marginTop: 4 },
+  redeemQuickBtns: { flexDirection: "row", gap: 10, marginTop: 14 },
+  redeemQuickBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center", borderWidth: 1 },
+  redeemQuickBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  txRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, gap: 10 },
+  txTypeBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  txTypeText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  txInfo: { flex: 1 },
+  txName: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  txMeta: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
+  txAmountWrap: { alignItems: "flex-end" },
+  txAmount: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  txCurrency: { fontSize: 10, fontFamily: "Inter_400Regular", marginTop: 1 },
 });
