@@ -676,6 +676,11 @@ export default function FondoDetailScreen() {
                   <PieChart data={carteraData.monedaBreakdown} title="Moneda" isDark={isDark} colors={["#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6"]} />
                 </View>
               )}
+              {carteraData.paisBreakdown && carteraData.paisBreakdown.length > 0 && (
+                <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
+                  <PieChart data={carteraData.paisBreakdown} title="País Emisor" isDark={isDark} colors={["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6", "#F97316", "#6366F1", "#84CC16", "#06B6D4", "#A855F7"]} />
+                </View>
+              )}
               {carteraData.riesgoBreakdown && carteraData.riesgoBreakdown.length > 0 && (
                 <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
                   <PieChart data={carteraData.riesgoBreakdown} title="Clasificacion de Riesgo" isDark={isDark} colors={["#10B981", "#22D3EE", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#94A3B8"]} />

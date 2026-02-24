@@ -65,6 +65,7 @@ export interface CarteraInversiones {
   monedaBreakdown: PieSlice[];
   tipoInstrumentoBreakdown: PieSlice[];
   riesgoBreakdown: PieSlice[];
+  paisBreakdown: PieSlice[];
   topHoldings: TopHolding[];
   plazoPromedioDias: number | null;
 }
@@ -326,9 +327,106 @@ interface DetailParseResult {
   riesgo: Record<string, number>;
   tipoInst: Record<string, number>;
   moneda: Record<string, number>;
+  pais: Record<string, number>;
   holdings: TopHolding[];
   maturityWeightedDays: number;
   maturityTotalPct: number;
+}
+
+const COUNTRY_LABELS: Record<string, string> = {
+  CL: "Chile",
+  US: "Estados Unidos",
+  EU: "Zona Euro",
+  GB: "Reino Unido",
+  JP: "Japón",
+  BR: "Brasil",
+  MX: "México",
+  CN: "China",
+  CH: "Suiza",
+  AU: "Australia",
+  CA: "Canadá",
+  NO: "Noruega",
+  SE: "Suecia",
+  DK: "Dinamarca",
+  KR: "Corea del Sur",
+  HK: "Hong Kong",
+  SG: "Singapur",
+  NZ: "Nueva Zelanda",
+  TW: "Taiwán",
+  IN: "India",
+  ZA: "Sudáfrica",
+  KY: "Islas Caimán",
+  BM: "Bermudas",
+  VG: "Islas Vírgenes",
+  PA: "Panamá",
+  LU: "Luxemburgo",
+  IE: "Irlanda",
+  DE: "Alemania",
+  FR: "Francia",
+  NL: "Países Bajos",
+  ES: "España",
+  IT: "Italia",
+  AT: "Austria",
+  BE: "Bélgica",
+  FI: "Finlandia",
+  PT: "Portugal",
+  GR: "Grecia",
+  PE: "Perú",
+  CO: "Colombia",
+  AR: "Argentina",
+  UY: "Uruguay",
+  IL: "Israel",
+  TH: "Tailandia",
+  MY: "Malasia",
+  ID: "Indonesia",
+  PH: "Filipinas",
+  PL: "Polonia",
+  CZ: "Rep. Checa",
+  HU: "Hungría",
+  RU: "Rusia",
+  TR: "Turquía",
+  SA: "Arabia Saudita",
+  AE: "Emiratos Árabes",
+  QA: "Qatar",
+};
+
+function resolveCountry(cells: string[], isIntl: boolean): string {
+  const col17 = cells[17] || "";
+  const col2 = cells[2] || "";
+  const nemo = cells[0] || "";
+
+  if (!isIntl) {
+    if (col17 && col17.length === 2 && col17 !== "CL") {
+      return col17;
+    }
+    for (const [suffix, curr] of Object.entries(EXCHANGE_SUFFIX_CURRENCY)) {
+      if (nemo.toUpperCase().endsWith(suffix.trim())) {
+        const countryFromExchange: Record<string, string> = {
+          EU: "LU", US: "US", GB: "GB", JP: "JP", HK: "HK",
+          AU: "AU", CA: "CA", CN: "CN", KR: "KR", SG: "SG",
+          ZA: "ZA", BR: "BR", MX: "MX", CH: "CH", NO: "NO", SE: "SE", DK: "DK",
+        };
+        return countryFromExchange[curr] || "CL";
+      }
+    }
+    return "CL";
+  }
+
+  if (col17 && col17.length === 2) return col17;
+  if (col2 && col2.length === 2) return col2;
+
+  for (const [suffix, curr] of Object.entries(EXCHANGE_SUFFIX_CURRENCY)) {
+    if (nemo.toUpperCase().endsWith(suffix.trim())) {
+      const countryFromExchange: Record<string, string> = {
+        EU: "LU", US: "US", GB: "GB", JP: "JP", HK: "HK",
+        AU: "AU", CA: "CA", CN: "CN", KR: "KR", SG: "SG",
+        ZA: "ZA", BR: "BR", MX: "MX", CH: "CH", NO: "NO", SE: "SE", DK: "DK",
+      };
+      return countryFromExchange[curr] || "US";
+    }
+  }
+
+  return "US";
 }
 
 function parseMaturityDate(dateStr: string): Date | null {
@@ -341,6 +439,7 @@ function parseDetailHTML(html: string, forceInternational = false, parentFundCur
   const riesgo: Record<string, number> = {};
   const tipoInst: Record<string, number> = {};
   const moneda: Record<string, number> = {};
+  const pais: Record<string, number> = {};
   const holdingsMap: Map<string, TopHolding> = new Map();
   const isIntl = forceInternational || isInternationalPage(html);
   const ref = refDate || new Date();
@@ -364,6 +463,9 @@ function parseDetailHTML(html: string, forceInternational = false, parentFundCur
 
     let currKey = resolveCurrency(cells, isIntl, denomination, parentFundCurrency);
     if (currKey) moneda[currKey] = (moneda[currKey] || 0) + pct;
+
+    let paisKey = resolveCountry(cells, isIntl);
+    if (paisKey) pais[paisKey] = (pais[paisKey] || 0) + pct;
 
     const matDate = parseMaturityDate(cells[4] || "");
     if (matDate) {
@@ -398,7 +500,7 @@ function parseDetailHTML(html: string, forceInternational = false, parentFundCur
 
   const holdings = Array.from(holdingsMap.values());
 
-  return { riesgo, tipoInst, moneda, holdings, maturityWeightedDays, maturityTotalPct };
+  return { riesgo, tipoInst, moneda, pais, holdings, maturityWeightedDays, maturityTotalPct };
 }
 
 function mapToSlices(data: Record<string, number>, labelMap: Record<string, string>): PieSlice[] {
@@ -413,7 +515,7 @@ function mapToSlices(data: Record<string, number>, labelMap: Record<string, stri
   }));
 }
 
-function parseCarteraResumen(html: string, foRun: number, periodo: string): Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown" | "topHoldings" | "plazoPromedioDias"> | null {
+function parseCarteraResumen(html: string, foRun: number, periodo: string): Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown" | "paisBreakdown" | "topHoldings" | "plazoPromedioDias"> | null {
   const rows = extractTableRows(html).filter(r => r.length >= 5);
   if (rows.length < 10) return null;
 
@@ -459,7 +561,7 @@ function parseCarteraResumen(html: string, foRun: number, periodo: string): Omit
   };
 }
 
-function buildInstrumentBreakdownFromResumen(resumen: Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown" | "topHoldings" | "plazoPromedioDias">): PieSlice[] {
+function buildInstrumentBreakdownFromResumen(resumen: Omit<CarteraInversiones, "monedaBreakdown" | "tipoInstrumentoBreakdown" | "riesgoBreakdown" | "paisBreakdown" | "topHoldings" | "plazoPromedioDias">): PieSlice[] {
   const items: { label: string; value: number }[] = [];
   if (resumen.acciones > 0) items.push({ label: "Acciones", value: resumen.acciones });
   if (resumen.cfi > 0) items.push({ label: "C.F.I.", value: resumen.cfi });
@@ -530,6 +632,7 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
     const monedaBreakdown = buildCurrencyFromResumen(resumenHtml);
 
     let riesgoBreakdown: PieSlice[] = [];
+    let paisBreakdown: PieSlice[] = [];
     let allHoldings: TopHolding[] = [];
     let totalMaturityWeightedDays = 0;
     let totalMaturityPct = 0;
@@ -541,6 +644,7 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
       const nacDetail = parseDetailHTML(nacHtml, false, parentCurrency, refDate);
       const allRiesgo = { ...nacDetail.riesgo };
       const combinedMoneda: Record<string, number> = { ...nacDetail.moneda };
+      const combinedPais: Record<string, number> = { ...nacDetail.pais };
       allHoldings = [...nacDetail.holdings];
       totalMaturityWeightedDays += nacDetail.maturityWeightedDays;
       totalMaturityPct += nacDetail.maturityTotalPct;
@@ -554,6 +658,9 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
           }
           for (const [k, v] of Object.entries(intDetail.moneda)) {
             combinedMoneda[k] = (combinedMoneda[k] || 0) + v;
+          }
+          for (const [k, v] of Object.entries(intDetail.pais)) {
+            combinedPais[k] = (combinedPais[k] || 0) + v;
           }
           allHoldings.push(...intDetail.holdings);
           totalMaturityWeightedDays += intDetail.maturityWeightedDays;
@@ -570,6 +677,7 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
       }
 
       riesgoBreakdown = mapToSlices(allRiesgo, RISK_LABELS);
+      paisBreakdown = mapToSlices(combinedPais, COUNTRY_LABELS);
     } catch {}
 
     const deduped = new Map<string, TopHolding>();
@@ -599,6 +707,7 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
       monedaBreakdown,
       tipoInstrumentoBreakdown,
       riesgoBreakdown,
+      paisBreakdown,
       topHoldings,
       plazoPromedioDias,
     };
