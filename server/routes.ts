@@ -335,7 +335,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         const mkt = await getMarketData();
         for (const sec of mkt.sections) {
-          for (const q of sec.quotes) {
+          for (const q of (sec.items || sec.quotes || [])) {
             if (q.symbol === "DOLAR_OBS") { dolarObservado = q.price; break; }
           }
           if (dolarObservado) break;
