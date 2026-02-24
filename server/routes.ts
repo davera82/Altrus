@@ -347,12 +347,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let weightedTacSum = 0, weightedTacTotal = 0;
       let weightedVolSum = 0, weightedVolTotal = 0;
       let weightedRarSum = 0, weightedRarTotal = 0;
-      const allocationRV: number[] = [];
-      const allocationRF: number[] = [];
-      const allocationOtros: number[] = [];
+      let weightedSrriSum = 0, weightedSrriTotal = 0;
       const currencyAmounts = new Map<string, number>();
-      const tacValues: number[] = [];
-      const srriValues: number[] = [];
       const amounts: number[] = [];
       const categoryAmounts = new Map<string, number>();
       const agfAmounts = new Map<string, number>();
