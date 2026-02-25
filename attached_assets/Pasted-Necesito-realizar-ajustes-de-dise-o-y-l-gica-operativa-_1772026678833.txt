@@ -1,0 +1,33 @@
+Necesito realizar ajustes de diseño y lógica operativa en mi aplicación de carteras de inversión. Sigue estas instrucciones con precisión:
+
+1. Ajustes en Reportes de Cartera:
+
+Sección Rentabilidad Consolidada (CLP): Elimina la etiqueta o métrica de "Efecto FX YTD (impacto en cartera)" de esta sección específica.
+
+Análisis de Contribución (Gráfico): * Ajusta el diseño del gráfico de barras para que los nombres de los fondos sean totalmente legibles (aumenta el margen izquierdo/inferior o permite más líneas de espacio).
+
+Barra de FX: Asegúrate de incluir una barra específica que represente la "Contribución por Tipo de Cambio" al retorno total de la cartera.
+
+Títulos: En la sección que sigue al cuadro de "Contribution FX Total", inserta el título "Rentabilidad por fondo" justo antes de mostrar la lista o tabla de rentabilidades individuales.
+
+2. Composición del Portafolio:
+
+Gráfico de Monedas: Cambia el título del gráfico de "Exposición a Monedas" a "Monedas de los Fondos".
+
+Lógica del Gráfico: El gráfico debe mostrar el porcentaje de fondos que están denominados en USD y en CLP dentro de la cartera a la fecha del reporte. Importante: No debe analizar los activos subyacentes de los fondos, sino la moneda base del fondo mutuo contratado.
+
+3. Módulo de Transacciones (Icono de Tuerca):
+
+Ubicación: En la sección superior donde se encuentra el icono de la "tuerca", implementa el formulario de Compras y Ventas (Aportes y Rescates).
+
+Lógica de Ventas (Rescates):
+
+Crea una estructura de validación: el usuario solo puede realizar ventas (rescates) de fondos que ya existen en la cartera actual.
+
+El sistema debe desplegar una lista de los fondos en tenencia (holdings actuales) para seleccionar cuál rescatar.
+
+Si el usuario intenta rescatar un monto superior al patrimonio actual en ese fondo, debe mostrar un error de validación.
+
+Lógica de Compras: Al comprar un fondo en USD, el input debe seguir permitiendo el ingreso en USD.
+
+Instrucción Técnica: Asegúrate de que al registrar una venta, la cantidad de "cuotas de la cartera" disminuya proporcionalmente al valor cuota del día de la transacción, manteniendo la integridad del cálculo TWR (Time-Weighted Return).

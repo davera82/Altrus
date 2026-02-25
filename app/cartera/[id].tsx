@@ -601,17 +601,6 @@ export default function PortfolioDetailScreen() {
               );
             })}
           </View>
-          {hasUSDFunds && metrics.fxEffectYtd != null && (
-            <View style={[styles.fxYtdRow, { backgroundColor: isDark ? "rgba(59,130,246,0.08)" : "#EFF6FF", borderColor: isDark ? "rgba(59,130,246,0.2)" : "#BFDBFE" }]}>
-              <View style={styles.fxYtdLeft}>
-                <Ionicons name="swap-horizontal" size={16} color="#3B82F6" />
-                <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Efecto FX YTD (Impacto en Cartera)</Text>
-              </View>
-              <Text style={[styles.fxYtdValue, { color: metrics.fxEffectYtd >= 0 ? colors.positive : colors.negative }]}>
-                {fmtPct(metrics.fxEffectYtd)}
-              </Text>
-            </View>
-          )}
           {twrData?.available && twrData.currentCuota != null && (
             <View style={[styles.twrRow, { backgroundColor: isDark ? "rgba(16,185,129,0.06)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
               <View style={styles.fxYtdLeft}>
@@ -756,7 +745,7 @@ export default function PortfolioDetailScreen() {
                         return (
                           <View key={h.holdingId} style={styles.contribBarRow}>
                             <TouchableOpacity onPress={() => router.push(`/fondo/${h.foRun}`)} style={styles.contribBarLabel}>
-                              <Text style={[styles.contribBarName, { color: Colors.emerald }]} numberOfLines={1}>{h.nombre}</Text>
+                              <Text style={[styles.contribBarName, { color: Colors.emerald }]} numberOfLines={2}>{h.nombre}</Text>
                             </TouchableOpacity>
                             <View style={styles.contribBarChart}>
                               <View style={styles.contribBarTrack}>
@@ -820,6 +809,7 @@ export default function PortfolioDetailScreen() {
 
               {customReturns.holdings?.length > 0 && (
                 <View style={{ marginTop: 12 }}>
+                  <Text style={[styles.contribTitle, { color: colors.text }]}>Rentabilidad por Fondo</Text>
                   {customReturns.holdings.map((h: any) => (
                     <View key={h.holdingId} style={[styles.customHoldingRow, { borderBottomColor: colors.separator }]}>
                       <View style={styles.customHoldingInfo}>
@@ -896,7 +886,7 @@ export default function PortfolioDetailScreen() {
             )}
             {currencySlices.length > 0 && sumsTo100(currencySlices) && (
               <View style={styles.chartWrap}>
-                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>Exposición a Monedas</Text>
+                <Text style={[styles.chartLabel, { color: colors.textSecondary }]}>Monedas de los Fondos</Text>
                 <PieChart data={currencySlices} size={110} isDark={isDark} compact colors={["#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6"]} />
               </View>
             )}
@@ -1558,8 +1548,8 @@ const styles = StyleSheet.create({
   contribTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginBottom: 10 },
   contribChartArea: { borderTopWidth: 1, paddingTop: 8 },
   contribBarRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6, gap: 8 },
-  contribBarLabel: { width: 90 },
-  contribBarName: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  contribBarLabel: { width: 120 },
+  contribBarName: { fontSize: 10, fontFamily: "Inter_500Medium" },
   contribBarChart: { flex: 1 },
   contribBarTrack: { height: 16, borderRadius: 4, overflow: "hidden" },
   contribBarSegment: { height: "100%" as any },

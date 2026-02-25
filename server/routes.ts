@@ -440,7 +440,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (fund) {
           const serieMoneda = fund.moneda;
           const fundCurrencies = foRunCurrencies.get(h.foRun);
-          const monedaFondo = (serieMoneda === "CLP" && fundCurrencies && fundCurrencies.has("USD")) ? "USD" : serieMoneda;
+          const monedaFondo = serieMoneda;
 
           if (fund.tac != null) { weightedTacSum += fund.tac * amt; weightedTacTotal += amt; }
           if (fund.volatilidad != null) { weightedVolSum += fund.volatilidad * amt; weightedVolTotal += amt; }
