@@ -76,8 +76,10 @@ function donutSVG(slices: { label: string; pct: number; color: string }[], size:
   const cy = size / 2;
   const outerR = size / 2 - 1;
   const innerR = outerR * 0.52;
+  const labelR = (outerR + innerR) / 2;
   let cumAngle = -90;
   const paths: string[] = [];
+  const labels: string[] = [];
 
   for (const s of slices) {
     if (s.pct <= 0) continue;
@@ -107,10 +109,20 @@ function donutSVG(slices: { label: string; pct: number; color: string }[], size:
       );
     }
 
+    if (s.pct >= 5) {
+      const midRad = ((cumAngle + sweepAngle / 2) * Math.PI) / 180;
+      const lx = cx + labelR * Math.cos(midRad);
+      const ly = cy + labelR * Math.sin(midRad);
+      const fontSize = size <= 100 ? 7 : 8;
+      labels.push(
+        `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="#FFFFFF" font-size="${fontSize}px" font-weight="600" font-family="Inter, sans-serif">${s.pct.toFixed(0)}%</text>`
+      );
+    }
+
     cumAngle += sweepAngle;
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="flex-shrink:0;">${paths.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="flex-shrink:0;">${paths.join("")}${labels.join("")}</svg>`;
 }
 
 function legendHTML(slices: { label: string; pct: number; color: string }[]): string {

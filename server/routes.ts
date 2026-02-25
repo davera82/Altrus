@@ -620,15 +620,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       } catch {}
 
-      const distDenominator = patrimonioActualizado || totalInvested || 1;
+      const mvTotal = Array.from(posValueMap.values()).reduce((s, v) => s + v, 0);
+      const distDenominator = mvTotal > 0 ? mvTotal : (patrimonioActualizado || totalInvested || 1);
       const weightedTac = weightedTacTotal > 0 ? Math.round((weightedTacSum / weightedTacTotal) * 100) / 100 : null;
       const consolidatedVol = weightedVolTotal > 0 ? Math.round((weightedVolSum / weightedVolTotal) * 100) / 100 : null;
       const weightedSrri = weightedSrriTotal > 0 ? Math.round((weightedSrriSum / weightedSrriTotal) * 10) / 10 : null;
-      const allocationTotal = distDenominator;
+
+      const rvSum = allocationRV.reduce((s, v) => s + v, 0);
+      const rfSum = allocationRF.reduce((s, v) => s + v, 0);
+      const otrosSum = allocationOtros.reduce((s, v) => s + v, 0);
+      const allocSum = rvSum + rfSum + otrosSum || 1;
       const allocation = {
-        rentaVariable: allocationRV.reduce((s, v) => s + v, 0) / allocationTotal,
-        rentaFija: allocationRF.reduce((s, v) => s + v, 0) / allocationTotal,
-        otros: allocationOtros.reduce((s, v) => s + v, 0) / allocationTotal,
+        rentaVariable: rvSum / allocSum,
+        rentaFija: rfSum / allocSum,
+        otros: otrosSum / allocSum,
       };
 
       const currDistTotal = Array.from(currencyAmounts.values()).reduce((s, v) => s + v, 0) || 1;
@@ -638,44 +643,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
         pct: Math.round((amount / currDistTotal) * 1000) / 10,
       })).sort((a, b) => b.amount - a.amount);
 
+      const catTotal = Array.from(categoryAmounts.values()).reduce((s, v) => s + v, 0) || 1;
       const categoryDistribution = Array.from(categoryAmounts.entries()).map(([cat, amount]) => ({
         label: cat, value: amount,
-        pct: distDenominator > 0 ? Math.round((amount / distDenominator) * 1000) / 10 : 0,
+        pct: Math.round((amount / catTotal) * 1000) / 10,
       })).sort((a, b) => b.value - a.value);
 
+      const agfTotal = Array.from(agfAmounts.values()).reduce((s, v) => s + v, 0) || 1;
       const agfDistribution = Array.from(agfAmounts.entries()).map(([agf, amount]) => ({
         label: agf, value: amount,
-        pct: distDenominator > 0 ? Math.round((amount / distDenominator) * 1000) / 10 : 0,
+        pct: Math.round((amount / agfTotal) * 1000) / 10,
       })).sort((a, b) => b.value - a.value);
 
+      const srriTotal = Array.from(srriAmounts.values()).reduce((s, v) => s + v, 0) || 1;
       const srriDistribution = Array.from(srriAmounts.entries()).map(([label, amount]) => ({
         label, value: amount,
-        pct: distDenominator > 0 ? Math.round((amount / distDenominator) * 1000) / 10 : 0,
+        pct: Math.round((amount / srriTotal) * 1000) / 10,
       })).sort((a, b) => {
         const aNum = parseInt(a.label.replace("SRRI ", ""));
         const bNum = parseInt(b.label.replace("SRRI ", ""));
         return aNum - bNum;
       });
 
+      const instTotal = Array.from(allInstrumentSlices.values()).reduce((s, v) => s + v, 0) || 1;
       const instrumentDistribution = Array.from(allInstrumentSlices.entries()).map(([label, wAmt]) => ({
         label, value: wAmt,
-        pct: distDenominator > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
+        pct: Math.round((wAmt / instTotal) * 1000) / 10,
       })).sort((a, b) => b.value - a.value);
 
+      const riskTotal = Array.from(allRiskSlices.values()).reduce((s, v) => s + v, 0) || 1;
       const riskDistribution = Array.from(allRiskSlices.entries()).map(([label, wAmt]) => ({
         label, value: wAmt,
-        pct: distDenominator > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
+        pct: Math.round((wAmt / riskTotal) * 1000) / 10,
       })).sort((a, b) => b.value - a.value);
 
+      const paisTotal = Array.from(allPaisSlices.values()).reduce((s, v) => s + v, 0) || 1;
       const paisDistribution = Array.from(allPaisSlices.entries()).map(([label, wAmt]) => ({
         label, value: wAmt,
-        pct: distDenominator > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
+        pct: Math.round((wAmt / paisTotal) * 1000) / 10,
       })).sort((a, b) => b.value - a.value);
 
       const holdingsByName = new Map<string, { nombre: string; pct: number }>();
       for (const th of allTopHoldings) {
         const key = th.nombre;
-        const weightedPct = th.pct * (th.fundWeight / allocationTotal);
+        const weightedPct = th.pct * (th.fundWeight / distDenominator);
         if (holdingsByName.has(key)) {
           holdingsByName.get(key)!.pct += weightedPct;
         } else {
