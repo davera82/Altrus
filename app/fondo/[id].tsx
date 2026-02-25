@@ -428,7 +428,7 @@ export default function FondoDetailScreen() {
       </LinearGradient>
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 20 }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>

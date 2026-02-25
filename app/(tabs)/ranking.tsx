@@ -463,7 +463,7 @@ export default function RankingScreen() {
         )}
         ListHeaderComponent={renderHeader}
         ListFooterComponent={<DisclaimerBanner compact />}
-        contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
         initialNumToRender={20}
         maxToRenderPerBatch={25}

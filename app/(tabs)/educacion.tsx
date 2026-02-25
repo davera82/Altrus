@@ -254,7 +254,7 @@ export default function EducacionScreen() {
       </LinearGradient>
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.introBanner, { backgroundColor: isDark ? Colors.navyLight : "#F0FDF4" }]}>

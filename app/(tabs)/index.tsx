@@ -668,7 +668,7 @@ export default function DashboardScreen() {
         renderItem={({ item }) => <FondoCard fondo={item} isDark={isDark} />}
         ListHeaderComponent={renderHeader()}
         ListFooterComponent={<DisclaimerBanner compact />}
-        contentContainerStyle={[styles.listContent, { paddingBottom: 100 }]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
         initialNumToRender={15}
         maxToRenderPerBatch={20}
