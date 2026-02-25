@@ -1,6 +1,14 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import * as https from "https";
+
+function todayChile(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+}
+
+function localDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
 import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./cmf-parser";
 import { fetchCarteraForFund, getCachedCartera, fetchCarteraBatch, setFundNameMap, setFundCurrencyMap } from "./cmf-cartera-fetcher";
@@ -525,7 +533,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let patrimonioActualizado: number | null = null;
       let posValueMap = new Map<string, number>();
       try {
-        const todayStr = new Date().toISOString().split("T")[0];
+        const todayStr = todayChile();
         const snap = await computePositionValues(req.params.id, todayStr, fundMap as any);
         if (snap.totalValue > 0) {
           patrimonioActualizado = Math.round(snap.totalValue * 100) / 100;
@@ -674,7 +682,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let sinceInceptionReturn: number | null = null;
       let sinceInceptionReturnCLP: number | null = null;
-      const today = new Date().toISOString().split("T")[0];
+      const today = todayChile();
       {
         const inceptionPromises = holdings.map(async (h, i) => {
           try {
@@ -737,20 +745,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const weightedReturnsCLP: Record<string, number | null> = {};
       if (dolarObservado && currencyAmounts.has("USD")) {
         const periodStartDates: Record<string, string> = {};
-        const now = new Date();
+        const now = new Date(todayChile() + "T12:00:00");
         const lastDayPrevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
-        periodStartDates["rentMtd"] = lastDayPrevMonth.toISOString().split("T")[0];
+        periodStartDates["rentMtd"] = localDateStr(lastDayPrevMonth);
         const d3m = new Date(now); d3m.setMonth(d3m.getMonth() - 3);
-        periodStartDates["rent3m"] = d3m.toISOString().split("T")[0];
+        periodStartDates["rent3m"] = localDateStr(d3m);
         const d6m = new Date(now); d6m.setMonth(d6m.getMonth() - 6);
-        periodStartDates["rent6m"] = d6m.toISOString().split("T")[0];
+        periodStartDates["rent6m"] = localDateStr(d6m);
         periodStartDates["rentYtd"] = `${now.getFullYear() - 1}-12-31`;
         const d1a = new Date(now); d1a.setFullYear(d1a.getFullYear() - 1);
-        periodStartDates["rentNominal1a"] = d1a.toISOString().split("T")[0];
+        periodStartDates["rentNominal1a"] = localDateStr(d1a);
         const d3a = new Date(now); d3a.setFullYear(d3a.getFullYear() - 3);
-        periodStartDates["rentNominal3a"] = d3a.toISOString().split("T")[0];
+        periodStartDates["rentNominal3a"] = localDateStr(d3a);
         const d5a = new Date(now); d5a.setFullYear(d5a.getFullYear() - 5);
-        periodStartDates["rentNominal5a"] = d5a.toISOString().split("T")[0];
+        periodStartDates["rentNominal5a"] = localDateStr(d5a);
 
         const allDates = Object.values(periodStartDates);
         let dolarPeriodMap = new Map<string, number>();
@@ -783,7 +791,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let fxEffectYtd: number | null = null;
       if (dolarObservado && currencyAmounts.has("USD")) {
         try {
-          const ytdStart = `${new Date().getFullYear() - 1}-12-31`;
+          const ytdStart = `${new Date(todayChile() + "T12:00:00").getFullYear() - 1}-12-31`;
           const dolarYtdMap = await getDolarForDates([ytdStart]);
           const dolarAtYtdStart = dolarYtdMap.get(ytdStart);
           if (dolarAtYtdStart && dolarAtYtdStart > 0) {

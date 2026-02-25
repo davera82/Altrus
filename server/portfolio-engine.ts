@@ -3,6 +3,16 @@ import { getDolarHistorico, DolarHistorico, findClosestDolar } from "./dolar-his
 import { storage } from "./storage";
 import type { PortfolioTransaction } from "@shared/schema";
 
+function todayChile(): string {
+  const d = new Date();
+  const clStr = d.toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+  return clStr;
+}
+
+function localDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
 interface FundPosition {
   foRun: number;
   serie: string;
@@ -116,7 +126,7 @@ export async function calculateTWR(
 
   const sortedTx = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
   const inceptionDate = portfolio.inceptionDate || sortedTx[0].date;
-  const today = new Date().toISOString().split("T")[0];
+  const today = todayChile();
   audit.push(`Inception: ${inceptionDate}, Today: ${today}`);
 
   const uniqueFoRuns = new Set(holdings.map(h => h.foRun));
@@ -302,15 +312,15 @@ export async function calculateTWR(
   audit.push(`Daily values count: ${dailyValues.length}`);
   audit.push(`Last portfolio value: ${dailyValues[dailyValues.length - 1].portfolioValue.toFixed(2)}`);
 
-  const now = new Date();
+  const nowCL = new Date(todayChile() + "T12:00:00");
   const periodDates: Record<string, string> = {
-    mtd: new Date(now.getFullYear(), now.getMonth(), 0).toISOString().split("T")[0],
-    ytd: `${now.getFullYear() - 1}-12-31`,
-    m3: new Date(new Date(now).setMonth(now.getMonth() - 3)).toISOString().split("T")[0],
-    m6: new Date(new Date(now).setMonth(now.getMonth() - 6)).toISOString().split("T")[0],
-    y1: new Date(new Date(now).setFullYear(now.getFullYear() - 1)).toISOString().split("T")[0],
-    y3: new Date(new Date(now).setFullYear(now.getFullYear() - 3)).toISOString().split("T")[0],
-    y5: new Date(new Date(now).setFullYear(now.getFullYear() - 5)).toISOString().split("T")[0],
+    mtd: localDateStr(new Date(nowCL.getFullYear(), nowCL.getMonth(), 0)),
+    ytd: `${nowCL.getFullYear() - 1}-12-31`,
+    m3: localDateStr(new Date(new Date(nowCL).setMonth(nowCL.getMonth() - 3))),
+    m6: localDateStr(new Date(new Date(nowCL).setMonth(nowCL.getMonth() - 6))),
+    y1: localDateStr(new Date(new Date(nowCL).setFullYear(nowCL.getFullYear() - 1))),
+    y3: localDateStr(new Date(new Date(nowCL).setFullYear(nowCL.getFullYear() - 3))),
+    y5: localDateStr(new Date(new Date(nowCL).setFullYear(nowCL.getFullYear() - 5))),
   };
 
   const periodReturns: Record<string, number | null> = {};

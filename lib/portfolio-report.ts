@@ -176,7 +176,7 @@ export function generatePortfolioReportHTML(data: ReportData): string {
       <td style="text-align:center;">${h.serie}</td>
       <td>${h.agf}</td>
       <td style="text-align:center;">${h.moneda}</td>
-      <td style="text-align:center;">${new Date(h.purchaseDate).toLocaleDateString("es-CL")}</td>
+      <td style="text-align:center;">${new Date(h.purchaseDate + "T12:00:00").toLocaleDateString("es-CL")}</td>
       <td style="text-align:right;font-variant-numeric:tabular-nums;">${fc(h.marketValue ?? parseFloat(h.amountInvested))}</td>
       <td style="text-align:right;color:${pColor(h.applicableReturn?.value)};font-weight:600;">${h.applicableReturn ? fPSigned(h.applicableReturn.value) : "\u2014"}</td>
       <td style="text-align:right;color:#D97706;">${h.tac != null ? fP(h.tac) : "\u2014"}</td>
@@ -239,7 +239,7 @@ export function generatePortfolioReportHTML(data: ReportData): string {
       const bg = idx % 2 === 1 ? ' style="background:#F8FAFC;"' : '';
       const isBuy = tx.type === "buy";
       return `<tr${bg}>
-        <td style="text-align:center;">${new Date(tx.date).toLocaleDateString("es-CL")}</td>
+        <td style="text-align:center;">${new Date(tx.date + "T12:00:00").toLocaleDateString("es-CL")}</td>
         <td style="text-align:center;"><span style="display:inline-block;padding:1px 6px;border-radius:3px;font-size:7px;font-weight:700;color:#FFF;background:${isBuy ? '#16A34A' : '#DC2626'};text-transform:uppercase;">${isBuy ? 'Compra' : 'Venta'}</span></td>
         <td class="fund-name">${tx.nombre || tx.fundName || `Fondo ${tx.foRun}`}</td>
         <td style="text-align:center;">${tx.serie}</td>

@@ -135,6 +135,11 @@ const gaugeStyles = StyleSheet.create({
   endLabel: { fontSize: 10 },
 });
 
+function todayLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
 function getReturnPeriodRange(key: string, inceptionDate: string | null): string {
   const now = new Date();
   const fmtD = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(2)}`;
@@ -209,7 +214,7 @@ export default function PortfolioDetailScreen() {
   const [addStep, setAddStep] = useState<"search" | "details">("search");
   const [showCLP, setShowCLP] = useState(false);
   const [customFrom, setCustomFrom] = useState(() => `${new Date().getFullYear()}-01-01`);
-  const [customTo, setCustomTo] = useState(() => new Date().toISOString().split("T")[0]);
+  const [customTo, setCustomTo] = useState(todayLocal);
   const [customReturns, setCustomReturns] = useState<any>(null);
   const [customLoading, setCustomLoading] = useState(false);
 
@@ -233,9 +238,9 @@ export default function PortfolioDetailScreen() {
   const [txFrom, setTxFrom] = useState(() => {
     const d = new Date();
     d.setFullYear(d.getFullYear() - 1);
-    return d.toISOString().split("T")[0];
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
   });
-  const [txTo, setTxTo] = useState(() => new Date().toISOString().split("T")[0]);
+  const [txTo, setTxTo] = useState(todayLocal);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [txLoading, setTxLoading] = useState(false);
 
@@ -460,7 +465,7 @@ export default function PortfolioDetailScreen() {
     setRedeemHoldingId("");
     setRedeemAmount("");
     setRedeemError("");
-    setRedeemDate(new Date().toISOString().split("T")[0]);
+    setRedeemDate(todayLocal());
     setShowRedeemModal(true);
   }, []);
 
@@ -476,7 +481,7 @@ export default function PortfolioDetailScreen() {
     setRedeemHoldingId(holding.id);
     setRedeemAmount("");
     setRedeemError("");
-    setRedeemDate(new Date().toISOString().split("T")[0]);
+    setRedeemDate(todayLocal());
     setShowRedeemModal(true);
   }, []);
 
@@ -721,7 +726,7 @@ export default function PortfolioDetailScreen() {
                 onChange={setCustomFrom}
                 placeholder="Seleccionar"
                 minDate={metrics.oldestPurchaseDate || undefined}
-                maxDate={customTo || new Date().toISOString().split("T")[0]}
+                maxDate={customTo || todayLocal()}
               />
             </View>
             <View style={styles.customDateField}>
@@ -731,7 +736,7 @@ export default function PortfolioDetailScreen() {
                 onChange={setCustomTo}
                 placeholder="Seleccionar"
                 minDate={customFrom}
-                maxDate={twrData?.lastDataDate || new Date().toISOString().split("T")[0]}
+                maxDate={twrData?.lastDataDate || todayLocal()}
               />
             </View>
             <TouchableOpacity
@@ -1108,7 +1113,7 @@ export default function PortfolioDetailScreen() {
                       <Text style={[styles.holdingName, { color: Colors.emerald }]} numberOfLines={1}>{h.nombre}</Text>
                     </TouchableOpacity>
                     <Text style={[styles.holdingMeta, { color: colors.textSecondary }]} numberOfLines={2}>
-                      {h.agf} · Serie {h.serie} · {h.moneda} · {new Date(h.purchaseDate).toLocaleDateString("es-CL")}
+                      {h.agf} · Serie {h.serie} · {h.moneda} · {new Date(h.purchaseDate + "T12:00:00").toLocaleDateString("es-CL")}
                     </Text>
                   </View>
                 </View>
@@ -1147,7 +1152,7 @@ export default function PortfolioDetailScreen() {
                 value={txFrom}
                 onChange={setTxFrom}
                 placeholder="Seleccionar"
-                maxDate={txTo || new Date().toISOString().split("T")[0]}
+                maxDate={txTo || todayLocal()}
               />
             </View>
             <View style={styles.customDateField}>
@@ -1157,7 +1162,7 @@ export default function PortfolioDetailScreen() {
                 onChange={setTxTo}
                 placeholder="Seleccionar"
                 minDate={txFrom}
-                maxDate={new Date().toISOString().split("T")[0]}
+                maxDate={todayLocal()}
               />
             </View>
             <TouchableOpacity
@@ -1185,7 +1190,7 @@ export default function PortfolioDetailScreen() {
                   <View style={styles.txInfo}>
                     <Text style={[styles.txName, { color: colors.text }]} numberOfLines={1}>{tx.nombre}</Text>
                     <Text style={[styles.txMeta, { color: colors.textSecondary }]}>
-                      Serie {tx.serie} · {new Date(tx.date).toLocaleDateString("es-CL")}
+                      Serie {tx.serie} · {new Date(tx.date + "T12:00:00").toLocaleDateString("es-CL")}
                     </Text>
                   </View>
                   <View style={styles.txAmountWrap}>
@@ -1353,7 +1358,7 @@ export default function PortfolioDetailScreen() {
                     value={purchaseDate}
                     onChange={setPurchaseDate}
                     placeholder="Seleccionar fecha"
-                    maxDate={new Date().toISOString().split("T")[0]}
+                    maxDate={todayLocal()}
                   />
                 </View>
 
@@ -1434,7 +1439,7 @@ export default function PortfolioDetailScreen() {
                   value={editDate}
                   onChange={setEditDate}
                   placeholder="Seleccionar fecha"
-                  maxDate={new Date().toISOString().split("T")[0]}
+                  maxDate={todayLocal()}
                 />
               </View>
 
@@ -1581,7 +1586,7 @@ export default function PortfolioDetailScreen() {
                           onChange={setRedeemDate}
                           placeholder="Seleccionar fecha"
                           minDate={redeemHolding.purchaseDate}
-                          maxDate={new Date().toISOString().split("T")[0]}
+                          maxDate={todayLocal()}
                         />
                       </View>
 

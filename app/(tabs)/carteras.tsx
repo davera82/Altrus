@@ -140,7 +140,7 @@ export default function CarterasScreen() {
         <View style={styles.statItem}>
           <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Creada</Text>
           <Text style={[styles.statValue, { color: colors.text }]}>
-            {new Date(item.createdAt).toLocaleDateString("es-CL", { day: "2-digit", month: "short", year: "numeric" })}
+            {new Date(typeof item.createdAt === "string" && item.createdAt.length === 10 ? item.createdAt + "T12:00:00" : item.createdAt).toLocaleDateString("es-CL", { day: "2-digit", month: "short", year: "numeric" })}
           </Text>
         </View>
         <View style={[styles.statDivider, { backgroundColor: colors.separator }]} />
@@ -237,7 +237,7 @@ export default function CarterasScreen() {
               value={newDate}
               onChange={setNewDate}
               placeholder="Seleccionar fecha"
-              maxDate={new Date().toISOString().split("T")[0]}
+              maxDate={(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; })()}
             />
             <Text style={[styles.fieldLabel, { color: colors.textSecondary, marginTop: 12 }]}>Moneda de Valoración</Text>
             <View style={styles.currencyRow}>
