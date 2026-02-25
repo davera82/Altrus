@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import * as https from "https";
 import * as fs from "fs";
 import * as path from "path";
@@ -46,6 +46,18 @@ const CACHE_TTL = 6 * 60 * 60 * 1000;
 let cachedData: CMFFondo[] | null = null;
 let lastFetchTime = 0;
 
+function getCellValue(cell: ExcelJS.Cell): any {
+  const v = cell.value;
+  if (v === null || v === undefined) return null;
+  if (typeof v === "object" && "richText" in (v as any)) {
+    return (v as any).richText.map((r: any) => r.text).join("");
+  }
+  if (typeof v === "object" && "result" in (v as any)) {
+    return (v as any).result;
+  }
+  return v;
+}
+
 export function downloadFile(url: string, dest: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const file = fs.createWriteStream(dest);
@@ -86,37 +98,64 @@ interface TacEntry {
   tac: number;
 }
 
-export function parseTacExcel(filePath: string): Map<string, number> {
-  const wb = XLSX.readFile(filePath);
-  const ws = wb.Sheets["datos"] || wb.Sheets[wb.SheetNames[0]];
+export async function parseTacExcel(filePath: string): Promise<Map<string, number>> {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(filePath);
+
+  const ws = wb.getWorksheet("datos") || wb.worksheets[0];
   if (!ws) return new Map();
 
-  const rows: any[] = XLSX.utils.sheet_to_json(ws);
   const tacMap = new Map<string, number>();
+  let headers: string[] = [];
 
-  for (const row of rows) {
-    const foRun = row.fo_run;
-    const serie = row.fm_serie || "";
-    const tac = row.tac_sintetica;
+  ws.eachRow((row, rowNumber) => {
+    const values = row.values as any[];
+    if (rowNumber === 1) {
+      headers = values.slice(1).map((v) => (v !== null && v !== undefined ? String(v) : ""));
+      return;
+    }
+    const obj: Record<string, any> = {};
+    for (let i = 0; i < headers.length; i++) {
+      const cell = row.getCell(i + 1);
+      obj[headers[i]] = getCellValue(cell);
+    }
+
+    const foRun = obj.fo_run;
+    const serie = obj.fm_serie || "";
+    const tac = obj.tac_sintetica;
     if (foRun && tac !== undefined && tac !== null) {
       tacMap.set(`${foRun}-${serie}`, Number(tac));
     }
-  }
+  });
 
   return tacMap;
 }
 
-function parseExcel(filePath: string, tacMap: Map<string, number>): CMFFondo[] {
-  const wb = XLSX.readFile(filePath);
-  const ws = wb.Sheets["datos_rentabilidades"];
+async function parseExcel(filePath: string, tacMap: Map<string, number>): Promise<CMFFondo[]> {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.readFile(filePath);
+
+  const ws = wb.getWorksheet("datos_rentabilidades");
   if (!ws) throw new Error("Sheet 'datos_rentabilidades' not found");
 
-  const rows: any[] = XLSX.utils.sheet_to_json(ws);
   const fondos: CMFFondo[] = [];
+  let headers: string[] = [];
 
-  for (const row of rows) {
-    const foRun = row.fo_run;
-    const serie = row.fm_serie || "";
+  ws.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) {
+      const values = row.values as any[];
+      headers = values.slice(1).map((v) => (v !== null && v !== undefined ? String(v) : ""));
+      return;
+    }
+
+    const obj: Record<string, any> = {};
+    for (let i = 0; i < headers.length; i++) {
+      const cell = row.getCell(i + 1);
+      obj[headers[i]] = getCellValue(cell);
+    }
+
+    const foRun = obj.fo_run;
+    const serie = obj.fm_serie || "";
     const id = `${foRun}-${serie}`;
     const tac = tacMap.get(id) ?? null;
 
@@ -124,22 +163,22 @@ function parseExcel(filePath: string, tacMap: Map<string, number>): CMFFondo[] {
       id,
       foRun,
       serie,
-      nombre: row.nombre_fondo || "",
-      agf: row.nombre_agf || "",
-      categoria: mapCategoria(row.familia_visualizador),
-      categoriaDetalle: row.familia_visualizador || "",
-      claseInversionista: row.clase_inversionista || "",
-      serieDigital: row.serie_digital === 1,
-      fechaReporte: String(row.fm_fecha || ""),
-      rentNominal1a: row.rent_nominal_1a ?? null,
-      rentReal1a: row.rent_real_1a ?? null,
-      rentNominal3a: row.rent_nominal_3a_ann ?? null,
-      rentReal3a: row.rent_real_3a_ann ?? null,
-      rentNominal5a: row.rent_nominal_5a_ann ?? null,
-      rentReal5a: row.rent_real_5a_ann ?? null,
-      rentNominal10a: row.rent_nominal_10a_ann ?? null,
-      rentReal10a: row.rent_real_10a_ann ?? null,
-      indRarPond: row.ind_rar_pond ?? null,
+      nombre: obj.nombre_fondo || "",
+      agf: obj.nombre_agf || "",
+      categoria: mapCategoria(obj.familia_visualizador),
+      categoriaDetalle: obj.familia_visualizador || "",
+      claseInversionista: obj.clase_inversionista || "",
+      serieDigital: obj.serie_digital === 1,
+      fechaReporte: String(obj.fm_fecha || ""),
+      rentNominal1a: obj.rent_nominal_1a ?? null,
+      rentReal1a: obj.rent_real_1a ?? null,
+      rentNominal3a: obj.rent_nominal_3a_ann ?? null,
+      rentReal3a: obj.rent_real_3a_ann ?? null,
+      rentNominal5a: obj.rent_nominal_5a_ann ?? null,
+      rentReal5a: obj.rent_real_5a_ann ?? null,
+      rentNominal10a: obj.rent_nominal_10a_ann ?? null,
+      rentReal10a: obj.rent_real_10a_ann ?? null,
+      indRarPond: obj.ind_rar_pond ?? null,
       tac: tac !== null ? Math.round(tac * 100) / 100 : null,
       volatilidad: null,
       srri: null,
@@ -156,7 +195,7 @@ function parseExcel(filePath: string, tacMap: Map<string, number>): CMFFondo[] {
       tipoFondo: null,
       registroCMF: null,
     });
-  }
+  });
 
   return fondos;
 }
@@ -188,14 +227,14 @@ export async function getCMFData(forceRefresh = false): Promise<CMFFondo[]> {
     let tacMap = new Map<string, number>();
     try {
       await downloadFile(CMF_TAC_URL, CACHE_TAC_FILE);
-      tacMap = parseTacExcel(CACHE_TAC_FILE);
+      tacMap = await parseTacExcel(CACHE_TAC_FILE);
       console.log(`[CMF] Parsed ${tacMap.size} TAC entries`);
     } catch (tacErr) {
       console.warn("[CMF] Warning: Could not download/parse TAC data:", tacErr);
     }
 
     console.log("[CMF] Parsing rentability Excel file...");
-    cachedData = parseExcel(CACHE_RENT_FILE, tacMap);
+    cachedData = await parseExcel(CACHE_RENT_FILE, tacMap);
     fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
     lastFetchTime = now;
     console.log(`[CMF] Parsed ${cachedData.length} fund entries successfully (${tacMap.size} with TAC)`);
@@ -211,7 +250,7 @@ export async function getCMFData(forceRefresh = false): Promise<CMFFondo[]> {
     }
 
     if (fs.existsSync(CACHE_RENT_FILE)) {
-      cachedData = parseExcel(CACHE_RENT_FILE, new Map());
+      cachedData = await parseExcel(CACHE_RENT_FILE, new Map());
       lastFetchTime = now;
       return cachedData;
     }

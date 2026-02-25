@@ -277,7 +277,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
   console.log(`[AAFM] Stats from AAFM: ${allStats.size}/${activeFunds.length} funds. Fetching CMF TAC to complement...`);
   try {
     await cmfDownload(CMF_TAC_URL, CMF_TAC_CACHE);
-    cmfTacMap = parseTacExcel(CMF_TAC_CACHE);
+    cmfTacMap = await parseTacExcel(CMF_TAC_CACHE);
     console.log(`[AAFM] CMF TAC complement: ${cmfTacMap.size} entries loaded`);
   } catch (tacErr: any) {
     console.warn("[AAFM] CMF TAC complement failed:", tacErr.message);

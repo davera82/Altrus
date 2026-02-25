@@ -1,5 +1,5 @@
 import * as https from "https";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 
 export interface ValorCuotaDay {
   date: string;
@@ -46,6 +46,18 @@ function parseDateDMY(dateStr: string): string | null {
   return null;
 }
 
+function getCellRawValue(cell: ExcelJS.Cell): any {
+  const v = cell.value;
+  if (v === null || v === undefined) return null;
+  if (typeof v === "object" && "richText" in (v as any)) {
+    return (v as any).richText.map((r: any) => r.text).join("");
+  }
+  if (typeof v === "object" && "result" in (v as any)) {
+    return (v as any).result;
+  }
+  return v;
+}
+
 async function fetchCMFValorCuota(
   foRun: number,
   fromDate: string,
@@ -73,9 +85,9 @@ async function fetchCMFValorCuota(
     return [];
   }
 
-  let wb: XLSX.WorkBook;
+  const wb = new ExcelJS.Workbook();
   try {
-    wb = XLSX.read(buffer, { type: "buffer" });
+    await wb.xlsx.load(buffer);
   } catch {
     if (text.includes("No se encuentran datos") || text.includes("<p>")) {
       return [];
@@ -83,25 +95,34 @@ async function fetchCMFValorCuota(
     throw new Error(`Error al parsear respuesta CMF para foRun ${foRun}`);
   }
 
-  const ws = wb.Sheets[wb.SheetNames[0]];
-  const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1 });
+  const ws = wb.worksheets[0];
+  if (!ws) return [];
 
   const seriesMap = new Map<string, ValorCuotaDay[]>();
 
-  for (const row of rows) {
-    if (!row || row.length < 9) continue;
-    const dateCell = row[0];
-    const serieCell = row[4];
-    const valorCuotaCell = row[8];
+  ws.eachRow((row) => {
+    const cell0 = getCellRawValue(row.getCell(1));
+    const cell4 = getCellRawValue(row.getCell(5));
+    const cell8 = getCellRawValue(row.getCell(9));
 
-    if (typeof dateCell !== "string" || typeof valorCuotaCell !== "number") continue;
-    if (valorCuotaCell <= 0) continue;
+    let dateStr: string | null = null;
+    if (typeof cell0 === "string") {
+      dateStr = cell0;
+    } else if (cell0 instanceof Date) {
+      const d = cell0;
+      dateStr = `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1).toString().padStart(2, "0")}/${d.getFullYear()}`;
+    }
 
-    const isoDate = parseDateDMY(dateCell);
-    if (!isoDate) continue;
-    if (isoDate < fromDate || isoDate > toDate) continue;
+    if (!dateStr) return;
 
-    const serieName = String(serieCell).trim();
+    const valorCuotaCell = typeof cell8 === "number" ? cell8 : null;
+    if (valorCuotaCell === null || valorCuotaCell <= 0) return;
+
+    const isoDate = parseDateDMY(dateStr);
+    if (!isoDate) return;
+    if (isoDate < fromDate || isoDate > toDate) return;
+
+    const serieName = String(cell4 ?? "").trim();
     if (!seriesMap.has(serieName)) {
       seriesMap.set(serieName, []);
     }
@@ -109,7 +130,7 @@ async function fetchCMFValorCuota(
       date: isoDate,
       price: valorCuotaCell,
     });
-  }
+  });
 
   const results: ValorCuotaSeries[] = [];
   for (const [serieName, days] of seriesMap) {
