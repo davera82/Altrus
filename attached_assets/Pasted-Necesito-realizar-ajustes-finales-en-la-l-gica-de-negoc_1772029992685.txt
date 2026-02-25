@@ -1,0 +1,27 @@
+Necesito realizar ajustes finales en la lógica de negocio y la interfaz de mi app de fondos mutuos. El objetivo es asegurar que la información de venta sea precisa y que la navegación sea intuitiva.
+
+1. Ajustes en el Administrador de Carteras (Ventas/Rescates):
+
+Valorización Actualizada: En el menú de rescate, al listar los fondos disponibles para la venta, el sistema debe mostrar el Monto Disponible en la moneda original del fondo, calculado al valor de cierre del informe (Patrimonio Actual = Cantidad de cuotas x Valor cuota actual). Importante: No debe mostrar el monto inicial del aporte, sino la valorización vigente.
+
+Feedback Visual (Rescate Parcial): Al seleccionar la opción de "Rescate Parcial", la interfaz o el contenedor del formulario debe cambiar de color (ej: un tono sutil de fondo diferente) para que el usuario identifique claramente que está en modo de retiro de capital.
+
+Mensajes de Procesamiento: Al confirmar una operación (compra o venta) y volver a la pantalla del reporte, debe aparecer un mensaje de carga (Spinner o Toast) que diga: "Procesando operación de [Venta/Compra] y actualizando métricas de la cartera..." mientras se recalculan los datos.
+
+2. Restricciones y Validaciones de Datos:
+
+Control de Fechas: En la sección de "Rentabilidad por Período Personalizado", el selector de fecha "Hasta" debe estar validado: no se puede seleccionar una fecha superior a la del último registro de valor cuota disponible en la base de datos.
+
+Integridad de la Lista de Fondos: En la sección general de "Fondos", elimina la opción de borrar fondos manualmente. Un fondo solo debe desaparecer de la vista de "Mis Fondos" o "Cartera" si se realiza una venta total (100% del patrimonio) a través del Administrador de Carteras.
+
+3. Composición del Portafolio (Gráfico de Monedas):
+
+Gráfico "Monedas de los Fondos": Asegurar que el gráfico muestre el porcentaje de fondos según su moneda de denominación (CLP vs USD).
+
+Lógica de Cálculo: Si el 50% del patrimonio total actual está en fondos CLP y el otro 50% en fondos USD, el gráfico debe reflejar exactamente 50/50, basándose en la valorización a la fecha del reporte.
+
+4. Instrucciones Técnicas para el Agente:
+
+Asegúrate de que la función de "Venta Total" limpie correctamente el registro del fondo en los holdings activos para que no aparezca con saldo 0 en el reporte.
+
+La validación de fechas debe ser dinámica: si se cargan nuevos datos de mercado, el calendario de "Hasta" debe actualizar su límite superior automáticamente.

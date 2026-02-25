@@ -557,10 +557,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         otros: allocationOtros.reduce((s, v) => s + v, 0) / allocationTotal,
       };
 
-      const currencyDistribution = Array.from(currencyAmounts.entries()).map(([currency, amount]) => ({
+      const currencyMarketAmounts = new Map<string, number>();
+      if (posValueMap.size > 0) {
+        for (let i = 0; i < enrichedHoldings.length; i++) {
+          const h = holdings[i];
+          const fund = fundMap.get(`${h.foRun}-${h.serie}`);
+          const moneda = fund?.moneda || "CLP";
+          const mv = (enrichedHoldings[i] as any).marketValue || amounts[i];
+          currencyMarketAmounts.set(moneda, (currencyMarketAmounts.get(moneda) || 0) + mv);
+        }
+      }
+      const currDistMap = currencyMarketAmounts.size > 0 ? currencyMarketAmounts : currencyAmounts;
+      const currDistTotal = Array.from(currDistMap.values()).reduce((s, v) => s + v, 0) || 1;
+      const currencyDistribution = Array.from(currDistMap.entries()).map(([currency, amount]) => ({
         currency,
         amount,
-        pct: totalInvested > 0 ? Math.round((amount / totalInvested) * 1000) / 10 : 0,
+        pct: Math.round((amount / currDistTotal) * 1000) / 10,
       })).sort((a, b) => b.amount - a.amount);
 
       const categoryDistribution = Array.from(categoryAmounts.entries()).map(([cat, amount]) => ({

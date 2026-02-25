@@ -223,6 +223,8 @@ export default function PortfolioDetailScreen() {
   const [redeemDate, setRedeemDate] = useState("");
   const [redeemHolding, setRedeemHolding] = useState<any>(null);
   const [redeemError, setRedeemError] = useState("");
+  const [isPartialRedeem, setIsPartialRedeem] = useState(false);
+  const [processingMsg, setProcessingMsg] = useState("");
 
   const [txFrom, setTxFrom] = useState(() => {
     const d = new Date();
@@ -252,10 +254,16 @@ export default function PortfolioDetailScreen() {
       const res = await apiRequest("POST", `/api/portfolios/${id}/holdings`, body);
       return res.json();
     },
+    onMutate: () => {
+      setProcessingMsg("Procesando operación de Compra y actualizando métricas de la cartera...");
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/portfolios", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/portfolios"] });
       resetAddForm();
+    },
+    onSettled: () => {
+      setTimeout(() => setProcessingMsg(""), 1500);
     },
   });
 
@@ -289,6 +297,9 @@ export default function PortfolioDetailScreen() {
       });
       return res.json();
     },
+    onMutate: () => {
+      setProcessingMsg("Procesando operación de Venta y actualizando métricas de la cartera...");
+    },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["/api/portfolios", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/portfolios"] });
@@ -297,12 +308,16 @@ export default function PortfolioDetailScreen() {
       setRedeemAmount("");
       setRedeemDate("");
       setRedeemHolding(null);
+      setIsPartialRedeem(false);
       Alert.alert(
         "Rescate Exitoso",
         result.fullRedemption
           ? `Se rescataron ${fmtCurrency(result.redeemed)} (rescate total).`
           : `Se rescataron ${fmtCurrency(result.redeemed)}. Remanente: ${fmtCurrency(result.remaining)}.`
       );
+    },
+    onSettled: () => {
+      setTimeout(() => setProcessingMsg(""), 1500);
     },
   });
 
@@ -454,7 +469,9 @@ export default function PortfolioDetailScreen() {
 
   const redeemAvailable = useMemo(() => {
     if (!redeemHolding) return 0;
-    return parseFloat(redeemHolding.currentAmount || redeemHolding.amountInvested) || 0;
+    return redeemHolding.marketValue != null
+      ? redeemHolding.marketValue
+      : parseFloat(redeemHolding.currentAmount || redeemHolding.amountInvested) || 0;
   }, [redeemHolding]);
 
   const redeemAmountValid = useMemo(() => {
@@ -702,7 +719,7 @@ export default function PortfolioDetailScreen() {
                 onChange={setCustomTo}
                 placeholder="Seleccionar"
                 minDate={customFrom}
-                maxDate={new Date().toISOString().split("T")[0]}
+                maxDate={twrData?.lastDataDate || new Date().toISOString().split("T")[0]}
               />
             </View>
             <TouchableOpacity
@@ -1089,9 +1106,6 @@ export default function PortfolioDetailScreen() {
                       {h.agf} · Serie {h.serie} · {h.moneda} · {new Date(h.purchaseDate).toLocaleDateString("es-CL")}
                     </Text>
                   </View>
-                  <TouchableOpacity onPress={() => handleRemoveHolding(h.id, h.nombre)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                    <Ionicons name="close-circle-outline" size={20} color={colors.textTertiary} />
-                  </TouchableOpacity>
                 </View>
                 <View style={styles.holdingStats}>
                   <View style={styles.holdingStat}>
@@ -1469,7 +1483,7 @@ export default function PortfolioDetailScreen() {
                 <>
                   <Text style={[styles.fieldLabel, { color: colors.textSecondary, marginTop: 0 }]}>Seleccionar Fondo</Text>
                   {holdings.map((h: any) => {
-                    const hBal = parseFloat(h.currentAmount || h.amountInvested) || 0;
+                    const hBal = h.marketValue != null ? h.marketValue : parseFloat(h.currentAmount || h.amountInvested) || 0;
                     const isSelected = redeemHoldingId === h.id;
                     return (
                       <TouchableOpacity
@@ -1511,23 +1525,26 @@ export default function PortfolioDetailScreen() {
                       <View style={styles.redeemQuickBtns}>
                         <TouchableOpacity
                           style={[styles.redeemQuickBtn, { backgroundColor: colors.negative + "18", borderColor: colors.negative + "40" }]}
-                          onPress={() => { setRedeemAmount(String(redeemAvailable)); setRedeemError(""); }}
+                          onPress={() => { setRedeemAmount(String(redeemAvailable)); setRedeemError(""); setIsPartialRedeem(false); }}
                         >
                           <Text style={[styles.redeemQuickBtnText, { color: colors.negative }]}>Rescate Total</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          style={[styles.redeemQuickBtn, { backgroundColor: colors.chipBg, borderColor: colors.separator }]}
-                          onPress={() => { setRedeemAmount(""); setRedeemError(""); }}
+                          style={[styles.redeemQuickBtn, {
+                            backgroundColor: isPartialRedeem ? (isDark ? "rgba(251,191,36,0.12)" : "#FFFBEB") : colors.chipBg,
+                            borderColor: isPartialRedeem ? "#F59E0B" : colors.separator,
+                          }]}
+                          onPress={() => { setRedeemAmount(""); setRedeemError(""); setIsPartialRedeem(true); }}
                         >
-                          <Text style={[styles.redeemQuickBtnText, { color: colors.text }]}>Rescate Parcial</Text>
+                          <Text style={[styles.redeemQuickBtnText, { color: isPartialRedeem ? "#D97706" : colors.text }]}>Rescate Parcial</Text>
                         </TouchableOpacity>
                       </View>
 
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Monto a Rescatar ({redeemHolding.moneda})</Text>
                       <TextInput
                         style={[styles.input, {
-                          backgroundColor: colors.searchBg,
-                          borderColor: !redeemAmountValid ? colors.negative : colors.searchBorder,
+                          backgroundColor: isPartialRedeem ? (isDark ? "rgba(251,191,36,0.06)" : "#FFFBEB") : colors.searchBg,
+                          borderColor: !redeemAmountValid ? colors.negative : (isPartialRedeem ? "#F59E0B" : colors.searchBorder),
                           color: colors.text,
                         }]}
                         value={redeemAmount}
@@ -1580,6 +1597,15 @@ export default function PortfolioDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      {!!processingMsg && (
+        <View style={styles.processingOverlay}>
+          <View style={styles.processingBox}>
+            <ActivityIndicator size="large" color={Colors.emerald} />
+            <Text style={styles.processingText}>{processingMsg}</Text>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -1668,6 +1694,9 @@ const styles = StyleSheet.create({
   redeemFundItem: { flexDirection: "row" as const, alignItems: "center" as const, padding: 14, borderRadius: 12, borderWidth: 1.5, marginBottom: 8 },
   redeemFundBal: { fontSize: 14, fontFamily: "Inter_700Bold" },
   redeemErrorText: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 4 },
+  processingOverlay: { position: "absolute" as const, top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center" as const, alignItems: "center" as const, zIndex: 999 },
+  processingBox: { backgroundColor: "#1E293B", borderRadius: 16, padding: 28, alignItems: "center" as const, gap: 16, maxWidth: 300, marginHorizontal: 40 },
+  processingText: { color: "#FFFFFF", fontSize: 14, fontFamily: "Inter_500Medium", textAlign: "center" as const },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" as const },
   modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, borderWidth: 1, borderBottomWidth: 0 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
