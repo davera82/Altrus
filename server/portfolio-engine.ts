@@ -104,7 +104,8 @@ function getFxForDate(
   needsTPlus1: boolean,
 ): number | null {
   if (isLastDate && needsTPlus1) {
-    return findFxForward(dolarData, date);
+    const forward = findFxForward(dolarData, date);
+    if (forward) return forward;
   }
   return findFx(dolarData, date);
 }
@@ -184,12 +185,39 @@ export async function calculateTWR(
   const uniqueFoRuns = new Set(holdings.map(h => h.foRun));
   const cuotaMap = new Map<string, { date: string; price: number }[]>();
 
+  const holdingSerieNames = new Map<number, Set<string>>();
+  for (const h of holdings) {
+    if (!holdingSerieNames.has(h.foRun)) holdingSerieNames.set(h.foRun, new Set());
+    holdingSerieNames.get(h.foRun)!.add(h.serie);
+  }
+  for (const tx of sortedTx) {
+    if (!holdingSerieNames.has(tx.foRun)) holdingSerieNames.set(tx.foRun, new Set());
+    holdingSerieNames.get(tx.foRun)!.add(tx.serie);
+  }
+
   for (const foRun of uniqueFoRuns) {
     try {
       const allSeries = await getValorCuota(foRun, null, inceptionDate, today);
       for (const s of allSeries) {
         cuotaMap.set(`${foRun}-${s.serieName}`, s.days);
         audit.push(`Loaded cuota: foRun=${foRun} serie=${s.serieName} days=${s.days.length}`);
+      }
+      const hSeries = holdingSerieNames.get(foRun);
+      if (hSeries) {
+        for (const hSerie of hSeries) {
+          const hKey = `${foRun}-${hSerie}`;
+          if (!cuotaMap.has(hKey)) {
+            const hUpper = hSerie.toUpperCase().trim();
+            const match = allSeries.find(s => {
+              const cmfUpper = s.serieName.toUpperCase().trim();
+              return cmfUpper === hUpper || hUpper.startsWith(cmfUpper) || cmfUpper.startsWith(hUpper);
+            });
+            if (match) {
+              cuotaMap.set(hKey, match.days);
+              audit.push(`Mapped cuota ${foRun}-${match.serieName} → ${hKey}`);
+            }
+          }
+        }
       }
     } catch (err) {
       audit.push(`ERROR fetching cuota foRun=${foRun}: ${(err as Error).message}`);
@@ -449,11 +477,34 @@ export async function computePositionValues(
   const uniqueFoRuns = new Set(txBefore.map(t => t.foRun));
   const cuotaMap = new Map<string, { date: string; price: number }[]>();
 
+  const txSerieNames = new Map<number, Set<string>>();
+  for (const tx of txBefore) {
+    if (!txSerieNames.has(tx.foRun)) txSerieNames.set(tx.foRun, new Set());
+    txSerieNames.get(tx.foRun)!.add(tx.serie);
+  }
+
   for (const foRun of uniqueFoRuns) {
     try {
       const series = await getValorCuota(foRun, null, earliestDate, targetDate);
       for (const s of series) {
         cuotaMap.set(`${foRun}-${s.serieName}`, s.days);
+      }
+      const txSeries = txSerieNames.get(foRun);
+      if (txSeries) {
+        for (const txSerie of txSeries) {
+          const txKey = `${foRun}-${txSerie}`;
+          if (!cuotaMap.has(txKey)) {
+            const txUpper = txSerie.toUpperCase().trim();
+            const match = series.find(s => {
+              const cmfUpper = s.serieName.toUpperCase().trim();
+              return cmfUpper === txUpper || txUpper.startsWith(cmfUpper) || cmfUpper.startsWith(txUpper);
+            });
+            if (match) {
+              cuotaMap.set(txKey, match.days);
+              audit.push(`Mapped cuota ${foRun}-${match.serieName} → ${txKey}`);
+            }
+          }
+        }
       }
     } catch (err) {
       audit.push(`ERROR cuota foRun=${foRun}: ${(err as Error).message}`);
@@ -487,19 +538,25 @@ export async function computePositionValues(
     const days = cuotaMap.get(key);
     const cuotaPrice = days ? findPrice(days, tx.date) : null;
 
-    if (!cuotaPrice || cuotaPrice <= 0) {
-      audit.push(`Skip tx ${tx.date} ${key} ${tx.type}: no cuota`);
+    const txAmount = parseFloat(tx.amount);
+    let fundUnits: number;
+
+    if (cuotaPrice && cuotaPrice > 0) {
+      fundUnits = txAmount / cuotaPrice;
+    } else if (tx.units != null && parseFloat(tx.units) > 0) {
+      fundUnits = parseFloat(tx.units);
+      audit.push(`Using stored units for ${tx.date} ${key} ${tx.type}: ${fundUnits.toFixed(6)} (no API cuota)`);
+    } else {
+      audit.push(`Skip tx ${tx.date} ${key} ${tx.type}: no cuota and no stored units`);
       continue;
     }
 
-    const txAmount = parseFloat(tx.amount);
-    const fundUnits = txAmount / cuotaPrice;
     const existing = posMap.get(key);
 
     if (tx.type === "buy") {
       if (existing) existing.units += fundUnits;
       else posMap.set(key, { foRun: tx.foRun, serie: tx.serie, units: fundUnits, moneda: serieMoneda });
-      audit.push(`Replay BUY ${tx.date} ${key}: ${txAmount}/${cuotaPrice.toFixed(4)}=${fundUnits.toFixed(6)} units`);
+      audit.push(`Replay BUY ${tx.date} ${key}: ${txAmount}/${cuotaPrice ? cuotaPrice.toFixed(4) : 'stored'}=${fundUnits.toFixed(6)} units`);
     } else if (tx.type === "sell") {
       if (existing) {
         existing.units = Math.max(0, existing.units - fundUnits);
@@ -512,14 +569,28 @@ export async function computePositionValues(
   let totalValue = 0;
   const positionValues: PositionValue[] = [];
 
+  const latestTxVC = new Map<string, number>();
+  for (const tx of txBefore) {
+    if (tx.valorCuota != null) {
+      const vc = parseFloat(tx.valorCuota);
+      if (vc > 0) latestTxVC.set(`${tx.foRun}-${tx.serie}`, vc);
+    }
+  }
+
   for (const [key, pos] of posMap) {
     if (pos.units <= 0) continue;
     const days = cuotaMap.get(key);
-    const price = days ? findPrice(days, targetDate) : null;
+    let price = days ? findPrice(days, targetDate) : null;
 
     if (!price) {
-      audit.push(`No price at ${targetDate} for ${key}`);
-      continue;
+      const fallbackVC = latestTxVC.get(key);
+      if (fallbackVC) {
+        price = fallbackVC;
+        audit.push(`Using stored valorCuota fallback for ${key} at ${targetDate}: ${price.toFixed(4)}`);
+      } else {
+        audit.push(`No price at ${targetDate} for ${key}`);
+        continue;
+      }
     }
 
     const valueInFundCurrency = pos.units * price;
@@ -629,11 +700,38 @@ export async function computeDailyAttribution(
   const cuotaMap = new Map<string, { date: string; price: number }[]>();
   const earliestTx = sortedTx.length > 0 ? sortedTx[0].date : fromDate;
 
+  const attrSerieNames = new Map<number, Set<string>>();
+  for (const h of holdings) {
+    if (!attrSerieNames.has(h.foRun)) attrSerieNames.set(h.foRun, new Set());
+    attrSerieNames.get(h.foRun)!.add(h.serie);
+  }
+  for (const tx of sortedTx) {
+    if (!attrSerieNames.has(tx.foRun)) attrSerieNames.set(tx.foRun, new Set());
+    attrSerieNames.get(tx.foRun)!.add(tx.serie);
+  }
+
   for (const foRun of uniqueFoRuns) {
     try {
       const series = await getValorCuota(foRun, null, earliestTx, toDate);
       for (const s of series) {
         cuotaMap.set(`${foRun}-${s.serieName}`, s.days);
+      }
+      const aSeries = attrSerieNames.get(foRun);
+      if (aSeries) {
+        for (const aSerie of aSeries) {
+          const aKey = `${foRun}-${aSerie}`;
+          if (!cuotaMap.has(aKey)) {
+            const aUpper = aSerie.toUpperCase().trim();
+            const match = series.find(s => {
+              const cmfUpper = s.serieName.toUpperCase().trim();
+              return cmfUpper === aUpper || aUpper.startsWith(cmfUpper) || cmfUpper.startsWith(aUpper);
+            });
+            if (match) {
+              cuotaMap.set(aKey, match.days);
+              audit.push(`Mapped cuota ${foRun}-${match.serieName} → ${aKey}`);
+            }
+          }
+        }
       }
     } catch (err) {
       audit.push(`ERROR cuota foRun=${foRun}: ${(err as Error).message}`);
