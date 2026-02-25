@@ -798,106 +798,74 @@ export default function PortfolioDetailScreen() {
               {(() => {
                 const withData = customReturns.holdings?.filter((h: any) => h.returnPct != null) || [];
                 if (withData.length === 0) return null;
-                const maxAbsContrib = Math.max(...withData.map((h: any) => Math.abs(h.contribution || 0)), 0.01);
+                const fxTotal = customReturns.consolidated?.fxContribution || 0;
+                const totalReturn = customReturns.consolidated?.twrReturnPct ?? customReturns.consolidated?.returnPct ?? 0;
+                const allBars = [
+                  ...withData.map((h: any) => ({ label: h.nombre, value: h.contribution || 0, foRun: h.foRun, isFx: false })),
+                  ...(fxTotal !== 0 ? [{ label: "Efecto FX", value: fxTotal, foRun: null, isFx: true }] : []),
+                ];
+                const maxAbs = Math.max(...allBars.map(b => Math.abs(b.value)), 0.01);
+                const barMaxW = 55;
                 return (
                   <View style={{ marginTop: 16 }}>
                     <Text style={[styles.contribTitle, { color: colors.text }]}>Análisis de Contribución</Text>
                     <View style={[styles.contribChartArea, { borderColor: colors.separator }]}>
-                      {withData.map((h: any) => {
-                        const localContrib = h.contributionAsset != null ? h.contributionAsset : h.contribution;
-                        const fxContrib = h.fxContribution || 0;
-                        const barMaxW = 55;
-                        const localW = Math.abs(localContrib / maxAbsContrib) * barMaxW;
-                        const fxW = Math.abs(fxContrib / maxAbsContrib) * barMaxW;
-                        const isPos = h.contribution >= 0;
+                      {allBars.map((bar, idx) => {
+                        const w = Math.abs(bar.value / maxAbs) * barMaxW;
+                        const isPos = bar.value >= 0;
+                        const barColor = isPos ? Colors.emerald : "#EF4444";
                         return (
-                          <View key={h.holdingId} style={styles.contribBarRow}>
-                            <TouchableOpacity onPress={() => router.push(`/fondo/${h.foRun}`)} style={styles.contribBarLabel}>
-                              <Text style={[styles.contribBarName, { color: Colors.emerald }]} numberOfLines={2}>{h.nombre}</Text>
-                            </TouchableOpacity>
+                          <View key={bar.foRun ?? `fx-${idx}`} style={[styles.contribBarRow, bar.isFx && { borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8, marginTop: 4 }]}>
+                            {bar.foRun ? (
+                              <TouchableOpacity onPress={() => router.push(`/fondo/${bar.foRun}`)} style={styles.contribBarLabel}>
+                                <Text style={[styles.contribBarName, { color: Colors.emerald }]} numberOfLines={2}>{bar.label}</Text>
+                              </TouchableOpacity>
+                            ) : (
+                              <View style={styles.contribBarLabel}>
+                                <Text style={[styles.contribBarName, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>{bar.label}</Text>
+                              </View>
+                            )}
                             <View style={styles.contribBarChart}>
                               <View style={styles.contribBarTrack}>
-                                {h.moneda === "USD" && fxContrib !== 0 ? (
-                                  <View style={{ flexDirection: "row", alignSelf: isPos ? "flex-start" : "flex-end" }}>
-                                    <View style={[styles.contribBarSegment, {
-                                      width: `${localW}%`,
-                                      backgroundColor: localContrib >= 0 ? Colors.emerald : "#EF4444",
-                                      borderTopLeftRadius: 4, borderBottomLeftRadius: 4,
-                                    }]} />
-                                    <View style={[styles.contribBarSegment, {
-                                      width: `${fxW}%`,
-                                      backgroundColor: fxContrib >= 0 ? "#3B82F6" : "#F97316",
-                                      borderTopRightRadius: 4, borderBottomRightRadius: 4,
-                                    }]} />
-                                  </View>
-                                ) : (
-                                  <View style={[styles.contribBarSegment, {
-                                    width: `${localW}%`,
-                                    backgroundColor: isPos ? Colors.emerald : "#EF4444",
-                                    borderRadius: 4,
-                                    alignSelf: isPos ? "flex-start" : "flex-end",
-                                  }]} />
-                                )}
+                                <View style={[styles.contribBarSegment, {
+                                  width: `${w}%`,
+                                  backgroundColor: barColor,
+                                  borderRadius: 4,
+                                  alignSelf: isPos ? "flex-start" : "flex-end",
+                                }]} />
                               </View>
                             </View>
                             <Text style={[styles.contribBarValue, { color: isPos ? colors.positive : colors.negative }]}>
-                              {h.contribution >= 0 ? "+" : ""}{h.contribution.toFixed(2)}
+                              {bar.value >= 0 ? "+" : ""}{bar.value.toFixed(2)}
                             </Text>
                           </View>
                         );
                       })}
                     </View>
-                    {(() => {
-                      const hasFx = withData.some((h: any) => h.moneda === "USD" && h.fxContribution != null && h.fxContribution !== 0);
-                      const fxTotal = customReturns.consolidated?.fxContribution;
-                      const sumContrib = withData.reduce((s: number, h: any) => s + (h.contribution || 0), 0);
-                      const totalReturn = customReturns.consolidated?.twrReturnPct ?? customReturns.consolidated?.returnPct;
-                      if (!hasFx && fxTotal == null) return null;
-                      return (
-                        <View style={[styles.contribSummaryRow, { borderColor: colors.separator }]}>
-                          {hasFx && (
-                            <View style={styles.contribLegend}>
-                              <View style={styles.contribLegendItem}>
-                                <View style={[styles.contribLegendDot, { backgroundColor: Colors.emerald }]} />
-                                <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>Local</Text>
-                              </View>
-                              <View style={styles.contribLegendItem}>
-                                <View style={[styles.contribLegendDot, { backgroundColor: "#3B82F6" }]} />
-                                <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>FX (+)</Text>
-                              </View>
-                              <View style={styles.contribLegendItem}>
-                                <View style={[styles.contribLegendDot, { backgroundColor: "#F97316" }]} />
-                                <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>FX (−)</Text>
-                              </View>
-                            </View>
-                          )}
-                          <View style={styles.contribFooterRow}>
-                            <View style={styles.contribFooterItem}>
-                              <Text style={[styles.contribFooterLabel, { color: colors.textSecondary }]}>Σ Contribuciones</Text>
-                              <Text style={[styles.contribFooterVal, { color: sumContrib >= 0 ? colors.positive : colors.negative }]}>
-                                {sumContrib >= 0 ? "+" : ""}{sumContrib.toFixed(2)}%
-                              </Text>
-                            </View>
-                            {fxTotal != null && fxTotal !== 0 && (
-                              <View style={styles.contribFooterItem}>
-                                <Text style={[styles.contribFooterLabel, { color: colors.textSecondary }]}>Contribución FX</Text>
-                                <Text style={[styles.contribFooterVal, { color: fxTotal >= 0 ? "#3B82F6" : "#F97316" }]}>
-                                  {fxTotal >= 0 ? "+" : ""}{fxTotal.toFixed(2)}%
-                                </Text>
-                              </View>
-                            )}
-                            {totalReturn != null && (
-                              <View style={styles.contribFooterItem}>
-                                <Text style={[styles.contribFooterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Rent. Total</Text>
-                                <Text style={[styles.contribFooterVal, { color: totalReturn >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
-                                  {fmtPct(totalReturn)}
-                                </Text>
-                              </View>
-                            )}
-                          </View>
+                    <View style={[styles.contribSummaryRow, { borderColor: colors.separator }]}>
+                      <View style={styles.contribFooterRow}>
+                        <View style={styles.contribFooterItem}>
+                          <Text style={[styles.contribFooterLabel, { color: colors.textSecondary }]}>Σ Fondos</Text>
+                          <Text style={[styles.contribFooterVal, { color: (customReturns.consolidated?.assetContribution ?? 0) >= 0 ? colors.positive : colors.negative }]}>
+                            {(customReturns.consolidated?.assetContribution ?? 0) >= 0 ? "+" : ""}{(customReturns.consolidated?.assetContribution ?? 0).toFixed(2)}%
+                          </Text>
                         </View>
-                      );
-                    })()}
+                        {fxTotal !== 0 && (
+                          <View style={styles.contribFooterItem}>
+                            <Text style={[styles.contribFooterLabel, { color: colors.textSecondary }]}>Efecto FX</Text>
+                            <Text style={[styles.contribFooterVal, { color: fxTotal >= 0 ? colors.positive : colors.negative }]}>
+                              {fxTotal >= 0 ? "+" : ""}{fxTotal.toFixed(2)}%
+                            </Text>
+                          </View>
+                        )}
+                        <View style={styles.contribFooterItem}>
+                          <Text style={[styles.contribFooterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>= Rent. Total</Text>
+                          <Text style={[styles.contribFooterVal, { color: totalReturn >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
+                            {fmtPct(totalReturn)}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
                   </View>
                 );
               })()}
@@ -1770,8 +1738,8 @@ const styles = StyleSheet.create({
   contribBarTrack: { height: 16, borderRadius: 4, overflow: "hidden" },
   contribBarSegment: { height: "100%" as any },
   contribBarValue: { width: 48, textAlign: "right" as any, fontSize: 12, fontFamily: "Inter_700Bold" },
-  contribLegend: { flexDirection: "row", gap: 14, marginTop: 8, paddingTop: 6 },
-  contribLegendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  contribLegend: { flexDirection: "row" as const, gap: 14, marginTop: 8, paddingTop: 6 },
+  contribLegendItem: { flexDirection: "row" as const, alignItems: "center" as const, gap: 4 },
   contribLegendDot: { width: 8, height: 8, borderRadius: 2 },
   contribLegendText: { fontSize: 10, fontFamily: "Inter_400Regular" },
   contribSummaryRow: { borderTopWidth: 1, marginTop: 10, paddingTop: 8 },

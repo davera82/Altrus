@@ -1,0 +1,37 @@
+Necesito corregir la lógica de atribución de rendimiento (Performance Attribution) y la visualización del gráfico de contribución para que la suma de los componentes sea matemáticamente exacta respecto a la rentabilidad de la cartera.
+
+1. Lógica Matemática de Contribución FX:
+
+Para asegurar que la suma de las partes coincida con el todo, implementa la siguiente fórmula de cierre en el motor de cálculo:
+
+Definición: La rentabilidad total de la cartera ($R_p$) se compone del retorno de los activos en su moneda local y el efecto del tipo de cambio.
+
+Fórmula: $FX\_Contribution = R_p - \sum (Peso_i \times Retorno\_Local_i)$
+
+Donde $R_p$ es la rentabilidad de la cartera en la moneda de valorización (ej: CLP).
+
+$Peso_i$ es el peso ponderado del fondo $i$ en el período analizado.
+
+$Retorno\_Local_i$ es la rentabilidad del fondo $i$ en su moneda original (ej: si el fondo es en USD, su retorno en USD).
+
+Validación: Asegúrate de que: $R_p = \sum (Contribution\_Fondo_i) + FX\_Contribution$.
+
+2. Gráfico de Barras de Contribución (Visualización):
+
+Modifica el gráfico de barras de la sección "Contribution Analysis" con las siguientes reglas:
+
+Componentes: El gráfico debe mostrar una barra por cada fondo (su contribución en moneda local) y una barra final consolidada para el FX Contribution.
+
+Dirección y Color: * Si el valor es positivo: La barra debe crecer hacia la derecha y ser de color verde.
+
+Si el valor es negativo: La barra debe crecer hacia la izquierda y ser de color rojo.
+
+Datos del Gráfico: Debe graficar el impacto porcentual (en puntos porcentuales o %) que cada elemento aportó a la rentabilidad total del período seleccionado.
+
+3. Detalles de Interfaz:
+
+Asegúrate de que los nombres de los fondos en el eje Y sean legibles y no se corten.
+
+El gráfico debe actualizarse dinámicamente según el selector de fechas (MTD, YTD o rango personalizado).
+
+Instrucción Técnica: Utiliza plotly.graph_objects para tener control total sobre el color de cada barra mediante una condición ('green' if x > 0 else 'red').
