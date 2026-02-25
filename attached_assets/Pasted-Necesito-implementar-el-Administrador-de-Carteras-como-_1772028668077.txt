@@ -1,0 +1,40 @@
+Necesito implementar el "Administrador de Carteras" como el módulo central de operaciones de la aplicación. Este debe gestionar el flujo de capital y el inventario de fondos mutuos de forma profesional.
+
+1. Ubicación y Acceso (UI):
+
+Implementar o actualizar el icono de tuerca (gear icon) en la esquina superior derecha de la pantalla.
+
+Al hacer clic, debe desplegar un menú o modal titulado "Administrador de Cartera" donde el usuario pueda elegir entre dos acciones: "Realizar Aporte" (Compra) o "Realizar Rescate" (Venta).
+
+2. Lógica de Aportes (Compras):
+
+El usuario selecciona un fondo del universo disponible.
+
+Si el fondo es en USD, el input de monto debe ser obligatoriamente en USD. Si es en CLP, el input debe ser en CLP.
+
+Cada aporte debe generar un registro en el historial y recalcular la cantidad de cuotas de la cartera basándose en el Valor Cuota (NAV) vigente, manteniendo el NAV inicial de 100 (Metodología TWR).
+
+3. Lógica de Rescates (Ventas) - Restricciones Críticas:
+
+Validación de Inventario: El sistema solo debe permitir rescatar fondos que ya existan en la cartera actual (holdings vigentes).
+
+Selector Dinámico: En el formulario de rescate, el usuario debe ver un menú desplegable que contenga únicamente los fondos que actualmente tienen saldo en su cartera.
+
+Control de Monto Máximo: Al seleccionar un fondo para rescatar, el sistema debe mostrar el "Saldo Disponible" en la moneda del fondo. No se puede permitir un rescate por un monto superior al saldo actual del fondo.
+
+Acción: Si el usuario intenta rescatar más de lo que tiene, el botón de "Confirmar Rescate" debe bloquearse o mostrar un mensaje de error claro: "Monto excede el patrimonio disponible en este fondo".
+
+4. Integración con el Motor Financiero:
+
+Al confirmar cualquier transacción (Aporte o Rescate), el sistema debe:
+
+Actualizar la tabla de transacciones históricas.
+
+Actualizar el "Patrimonio al día del reporte".
+
+Ajustar los pesos (%) de cada fondo en la composición del portafolio.
+
+Registrar la fecha exacta para que las rentabilidades MTD y YTD se calculen correctamente.
+
+Instrucción Técnica: Crea una estructura de datos (ej. un DataFrame o tabla SQL) que rastree el saldo neto por fondo para facilitar estas validaciones en tiempo real cada vez que el usuario abra el administrador.
+

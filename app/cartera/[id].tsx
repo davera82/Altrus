@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Pressable,
   TextInput,
   Modal,
   ActivityIndicator,
@@ -208,6 +209,8 @@ export default function PortfolioDetailScreen() {
   const [customReturns, setCustomReturns] = useState<any>(null);
   const [customLoading, setCustomLoading] = useState(false);
 
+  const [showAdminMenu, setShowAdminMenu] = useState(false);
+
   const [showEditPortfolio, setShowEditPortfolio] = useState(false);
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
@@ -219,6 +222,7 @@ export default function PortfolioDetailScreen() {
   const [redeemAmount, setRedeemAmount] = useState("");
   const [redeemDate, setRedeemDate] = useState("");
   const [redeemHolding, setRedeemHolding] = useState<any>(null);
+  const [redeemError, setRedeemError] = useState("");
 
   const [txFrom, setTxFrom] = useState(() => {
     const d = new Date();
@@ -394,8 +398,13 @@ export default function PortfolioDetailScreen() {
     }
   }, [data, twrData]);
 
+  const handleOpenAdmin = useCallback(() => {
+    setShowAdminMenu(true);
+  }, []);
+
   const handleOpenEdit = useCallback(() => {
     if (!data) return;
+    setShowAdminMenu(false);
     setEditName(data.portfolio.name);
     setEditDesc(data.portfolio.description || "");
     setEditDate(data.portfolio.inceptionDate || "");
@@ -412,20 +421,60 @@ export default function PortfolioDetailScreen() {
     });
   }, [editName, editDesc, editDate, editCurrency, editPortfolioMutation]);
 
+  const handleOpenAddFromAdmin = useCallback(() => {
+    setShowAdminMenu(false);
+    setShowAddFund(true);
+  }, []);
+
+  const handleOpenRedeemFromAdmin = useCallback(() => {
+    setShowAdminMenu(false);
+    setRedeemHolding(null);
+    setRedeemHoldingId("");
+    setRedeemAmount("");
+    setRedeemError("");
+    setRedeemDate(new Date().toISOString().split("T")[0]);
+    setShowRedeemModal(true);
+  }, []);
+
+  const handleSelectRedeemHolding = useCallback((holding: any) => {
+    setRedeemHolding(holding);
+    setRedeemHoldingId(holding.id);
+    setRedeemAmount("");
+    setRedeemError("");
+  }, []);
+
   const handleOpenRedeem = useCallback((holding: any) => {
     setRedeemHolding(holding);
     setRedeemHoldingId(holding.id);
     setRedeemAmount("");
+    setRedeemError("");
     setRedeemDate(new Date().toISOString().split("T")[0]);
     setShowRedeemModal(true);
   }, []);
+
+  const redeemAvailable = useMemo(() => {
+    if (!redeemHolding) return 0;
+    return parseFloat(redeemHolding.currentAmount || redeemHolding.amountInvested) || 0;
+  }, [redeemHolding]);
+
+  const redeemAmountValid = useMemo(() => {
+    if (!redeemAmount) return true;
+    const amt = parseFloat(redeemAmount);
+    if (isNaN(amt) || amt <= 0) return false;
+    return amt <= redeemAvailable + 0.01;
+  }, [redeemAmount, redeemAvailable]);
 
   const handleRedeem = useCallback(() => {
     if (!redeemHoldingId || !redeemAmount || !redeemDate) return;
     const amt = parseFloat(redeemAmount);
     if (isNaN(amt) || amt <= 0) return;
+    if (amt > redeemAvailable + 0.01) {
+      setRedeemError("Monto excede el patrimonio disponible en este fondo");
+      return;
+    }
+    setRedeemError("");
     redeemMutation.mutate({ holdingId: redeemHoldingId, amount: amt, date: redeemDate });
-  }, [redeemHoldingId, redeemAmount, redeemDate, redeemMutation]);
+  }, [redeemHoldingId, redeemAmount, redeemDate, redeemAvailable, redeemMutation]);
 
   const handleFetchTransactions = useCallback(async () => {
     if (!txFrom || !txTo || !id) return;
@@ -560,7 +609,7 @@ export default function PortfolioDetailScreen() {
               {metrics.dolarObservado ? ` · USD ${metrics.dolarObservado.toFixed(0)}` : ""}
             </Text>
           </View>
-          <TouchableOpacity onPress={handleOpenEdit} style={styles.pdfBtn}>
+          <TouchableOpacity onPress={handleOpenAdmin} style={styles.pdfBtn}>
             <Ionicons name="settings-outline" size={20} color="#FFFFFF" />
           </TouchableOpacity>
           <TouchableOpacity onPress={handleExportPDF} style={styles.pdfBtn}>
@@ -1022,11 +1071,6 @@ export default function PortfolioDetailScreen() {
         <SectionCard
           icon="list"
           title={`Fondos (${holdings.length})`}
-          right={
-            <TouchableOpacity onPress={() => setShowAddFund(true)} style={styles.addBtn}>
-              <Ionicons name="add-circle" size={24} color={Colors.emerald} />
-            </TouchableOpacity>
-          }
         >
           {holdings.length === 0 ? (
             <View style={styles.emptyHoldings}>
@@ -1045,9 +1089,6 @@ export default function PortfolioDetailScreen() {
                       {h.agf} · Serie {h.serie} · {h.moneda} · {new Date(h.purchaseDate).toLocaleDateString("es-CL")}
                     </Text>
                   </View>
-                  <TouchableOpacity onPress={() => handleOpenRedeem(h)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={{ marginRight: 8 }}>
-                    <Ionicons name="trending-down" size={20} color={colors.negative} />
-                  </TouchableOpacity>
                   <TouchableOpacity onPress={() => handleRemoveHolding(h.id, h.nombre)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                     <Ionicons name="close-circle-outline" size={20} color={colors.textTertiary} />
                   </TouchableOpacity>
@@ -1153,6 +1194,66 @@ export default function PortfolioDetailScreen() {
           <Text style={styles.exportBtnText}>Generar Informe PDF</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <Modal visible={showAdminMenu} transparent animationType="fade" onRequestClose={() => setShowAdminMenu(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setShowAdminMenu(false)}>
+          <View style={[styles.adminMenuContent, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Administrador de Cartera</Text>
+              <TouchableOpacity onPress={() => setShowAdminMenu(false)}>
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={[styles.adminMenuItem, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}
+              onPress={handleOpenAddFromAdmin}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.adminMenuIcon, { backgroundColor: Colors.emerald + "20" }]}>
+                <Ionicons name="add-circle" size={28} color={Colors.emerald} />
+              </View>
+              <View style={styles.adminMenuItemText}>
+                <Text style={[styles.adminMenuItemTitle, { color: colors.text }]}>Realizar Aporte</Text>
+                <Text style={[styles.adminMenuItemDesc, { color: colors.textSecondary }]}>Comprar cuotas de un fondo</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.adminMenuItem, { backgroundColor: isDark ? "rgba(239,68,68,0.06)" : "#FEF2F2", borderColor: isDark ? "rgba(239,68,68,0.2)" : "#FECACA" }]}
+              onPress={handleOpenRedeemFromAdmin}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.adminMenuIcon, { backgroundColor: colors.negative + "20" }]}>
+                <Ionicons name="trending-down" size={28} color={colors.negative} />
+              </View>
+              <View style={styles.adminMenuItemText}>
+                <Text style={[styles.adminMenuItemTitle, { color: colors.text }]}>Realizar Rescate</Text>
+                <Text style={[styles.adminMenuItemDesc, { color: colors.textSecondary }]}>Vender cuotas de un fondo en cartera</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+            </TouchableOpacity>
+
+            <View style={[styles.adminMenuDivider, { borderColor: colors.separator }]} />
+
+            <TouchableOpacity
+              style={[styles.adminMenuItem, { backgroundColor: colors.chipBg, borderColor: colors.cardBorder }]}
+              onPress={handleOpenEdit}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.adminMenuIcon, { backgroundColor: isDark ? "rgba(148,163,184,0.15)" : "rgba(100,116,139,0.08)" }]}>
+                <Ionicons name="create-outline" size={28} color={colors.textSecondary} />
+              </View>
+              <View style={styles.adminMenuItemText}>
+                <Text style={[styles.adminMenuItemTitle, { color: colors.text }]}>Editar Cartera</Text>
+                <Text style={[styles.adminMenuItemDesc, { color: colors.textSecondary }]}>Nombre, moneda, fecha de inicio</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+            </TouchableOpacity>
+          </View>
+        </Pressable>
+      </Modal>
 
       <Modal visible={showAddFund} transparent animationType="slide" onRequestClose={resetAddForm}>
         <View style={styles.modalOverlay}>
@@ -1350,85 +1451,132 @@ export default function PortfolioDetailScreen() {
 
       <Modal visible={showRedeemModal} transparent animationType="slide" onRequestClose={() => setShowRedeemModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.cardBorder, maxHeight: "80%" }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>Rescatar Fondo</Text>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Realizar Rescate</Text>
               <TouchableOpacity onPress={() => setShowRedeemModal(false)}>
                 <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            {redeemHolding && (
-              <ScrollView>
-                <Text style={[styles.detailFundName, { color: colors.text }]}>{redeemHolding.nombre}</Text>
-                <Text style={[styles.detailFundMeta, { color: colors.textSecondary }]}>
-                  Serie {redeemHolding.serie} · {redeemHolding.moneda}
-                </Text>
-
-                <View style={[styles.redeemAvailable, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
-                  <Text style={[styles.redeemAvailLabel, { color: colors.textSecondary }]}>Disponible para rescate</Text>
-                  <Text style={[styles.redeemAvailVal, { color: colors.text }]}>
-                    {fmtCurrency(parseFloat(redeemHolding.currentAmount || redeemHolding.amountInvested))} {redeemHolding.moneda}
-                  </Text>
+            <ScrollView>
+              {holdings.length === 0 ? (
+                <View style={styles.emptyHoldings}>
+                  <Ionicons name="folder-open-outline" size={36} color={colors.textTertiary} />
+                  <Text style={[styles.emptyHText, { color: colors.textSecondary }]}>No hay fondos en la cartera para rescatar</Text>
                 </View>
+              ) : (
+                <>
+                  <Text style={[styles.fieldLabel, { color: colors.textSecondary, marginTop: 0 }]}>Seleccionar Fondo</Text>
+                  {holdings.map((h: any) => {
+                    const hBal = parseFloat(h.currentAmount || h.amountInvested) || 0;
+                    const isSelected = redeemHoldingId === h.id;
+                    return (
+                      <TouchableOpacity
+                        key={h.id}
+                        style={[
+                          styles.redeemFundItem,
+                          {
+                            borderColor: isSelected ? Colors.emerald : colors.separator,
+                            backgroundColor: isSelected ? (isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4") : "transparent",
+                          },
+                        ]}
+                        onPress={() => handleSelectRedeemHolding(h)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.fundItemName, { color: isSelected ? Colors.emerald : colors.text }]} numberOfLines={1}>{h.nombre}</Text>
+                          <Text style={[styles.fundItemMeta, { color: colors.textSecondary }]}>
+                            Serie {h.serie} · {h.moneda}
+                          </Text>
+                        </View>
+                        <View style={{ alignItems: "flex-end" }}>
+                          <Text style={[styles.redeemFundBal, { color: colors.text }]}>{fmtCurrency(hBal)}</Text>
+                          <Text style={[styles.fundItemMeta, { color: colors.textTertiary }]}>{h.moneda}</Text>
+                        </View>
+                        {isSelected && <Ionicons name="checkmark-circle" size={20} color={Colors.emerald} style={{ marginLeft: 8 }} />}
+                      </TouchableOpacity>
+                    );
+                  })}
 
-                <View style={styles.redeemQuickBtns}>
-                  <TouchableOpacity
-                    style={[styles.redeemQuickBtn, { backgroundColor: colors.negative + "18", borderColor: colors.negative + "40" }]}
-                    onPress={() => setRedeemAmount(String(parseFloat(redeemHolding.currentAmount || redeemHolding.amountInvested)))}
-                  >
-                    <Text style={[styles.redeemQuickBtnText, { color: colors.negative }]}>Rescate Total</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.redeemQuickBtn, { backgroundColor: colors.chipBg, borderColor: colors.separator }]}
-                    onPress={() => setRedeemAmount("")}
-                  >
-                    <Text style={[styles.redeemQuickBtnText, { color: colors.text }]}>Rescate Parcial</Text>
-                  </TouchableOpacity>
-                </View>
+                  {redeemHolding && (
+                    <>
+                      <View style={[styles.redeemAvailable, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
+                        <Text style={[styles.redeemAvailLabel, { color: colors.textSecondary }]}>Saldo Disponible</Text>
+                        <Text style={[styles.redeemAvailVal, { color: colors.text }]}>
+                          {fmtCurrency(redeemAvailable)} {redeemHolding.moneda}
+                        </Text>
+                      </View>
 
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Monto a Rescatar ({redeemHolding.moneda})</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
-                  value={redeemAmount}
-                  onChangeText={setRedeemAmount}
-                  keyboardType="numeric"
-                  placeholder="0"
-                  placeholderTextColor={colors.textTertiary}
-                />
+                      <View style={styles.redeemQuickBtns}>
+                        <TouchableOpacity
+                          style={[styles.redeemQuickBtn, { backgroundColor: colors.negative + "18", borderColor: colors.negative + "40" }]}
+                          onPress={() => { setRedeemAmount(String(redeemAvailable)); setRedeemError(""); }}
+                        >
+                          <Text style={[styles.redeemQuickBtnText, { color: colors.negative }]}>Rescate Total</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.redeemQuickBtn, { backgroundColor: colors.chipBg, borderColor: colors.separator }]}
+                          onPress={() => { setRedeemAmount(""); setRedeemError(""); }}
+                        >
+                          <Text style={[styles.redeemQuickBtnText, { color: colors.text }]}>Rescate Parcial</Text>
+                        </TouchableOpacity>
+                      </View>
 
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Fecha de Rescate</Text>
-                <View style={{ marginBottom: 12 }}>
-                  <CalendarPicker
-                    value={redeemDate}
-                    onChange={setRedeemDate}
-                    placeholder="Seleccionar fecha"
-                    minDate={redeemHolding.purchaseDate}
-                    maxDate={new Date().toISOString().split("T")[0]}
-                  />
-                </View>
+                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Monto a Rescatar ({redeemHolding.moneda})</Text>
+                      <TextInput
+                        style={[styles.input, {
+                          backgroundColor: colors.searchBg,
+                          borderColor: !redeemAmountValid ? colors.negative : colors.searchBorder,
+                          color: colors.text,
+                        }]}
+                        value={redeemAmount}
+                        onChangeText={(t) => { setRedeemAmount(t); setRedeemError(""); }}
+                        keyboardType="numeric"
+                        placeholder={redeemHolding.moneda === "USD" ? "1000" : "500000"}
+                        placeholderTextColor={colors.textTertiary}
+                      />
+                      {(!redeemAmountValid || redeemError) && (
+                        <Text style={[styles.redeemErrorText, { color: colors.negative }]}>
+                          {redeemError || "Monto excede el patrimonio disponible en este fondo"}
+                        </Text>
+                      )}
 
-                <View style={styles.addActions}>
-                  <TouchableOpacity
-                    style={[styles.modalBtn, { backgroundColor: colors.searchBg }]}
-                    onPress={() => setShowRedeemModal(false)}
-                  >
-                    <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Cancelar</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.modalBtn, { backgroundColor: colors.negative, opacity: redeemAmount && redeemDate ? 1 : 0.5 }]}
-                    onPress={handleRedeem}
-                    disabled={!redeemAmount || !redeemDate || redeemMutation.isPending}
-                  >
-                    {redeemMutation.isPending ? (
-                      <ActivityIndicator size="small" color="#FFF" />
-                    ) : (
-                      <Text style={[styles.modalBtnText, { color: "#FFF" }]}>Rescatar</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </ScrollView>
-            )}
+                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Fecha de Rescate</Text>
+                      <View style={{ marginBottom: 12 }}>
+                        <CalendarPicker
+                          value={redeemDate}
+                          onChange={setRedeemDate}
+                          placeholder="Seleccionar fecha"
+                          minDate={redeemHolding.purchaseDate}
+                          maxDate={new Date().toISOString().split("T")[0]}
+                        />
+                      </View>
+
+                      <View style={styles.addActions}>
+                        <TouchableOpacity
+                          style={[styles.modalBtn, { backgroundColor: colors.searchBg }]}
+                          onPress={() => setShowRedeemModal(false)}
+                        >
+                          <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Cancelar</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.modalBtn, { backgroundColor: colors.negative, opacity: redeemAmount && redeemDate && redeemAmountValid ? 1 : 0.5 }]}
+                          onPress={handleRedeem}
+                          disabled={!redeemAmount || !redeemDate || !redeemAmountValid || redeemMutation.isPending}
+                        >
+                          {redeemMutation.isPending ? (
+                            <ActivityIndicator size="small" color="#FFF" />
+                          ) : (
+                            <Text style={[styles.modalBtnText, { color: "#FFF" }]}>Confirmar Rescate</Text>
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    </>
+                  )}
+                </>
+              )}
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -1510,7 +1658,17 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.emerald, borderRadius: 14, paddingVertical: 16, marginTop: 4,
   },
   exportBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" },
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" },
+  adminMenuContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, borderWidth: 1, borderBottomWidth: 0, gap: 10 },
+  adminMenuItem: { flexDirection: "row" as const, alignItems: "center" as const, padding: 16, borderRadius: 14, borderWidth: 1, gap: 14 },
+  adminMenuIcon: { width: 48, height: 48, borderRadius: 14, alignItems: "center" as const, justifyContent: "center" as const },
+  adminMenuItemText: { flex: 1 },
+  adminMenuItemTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  adminMenuItemDesc: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  adminMenuDivider: { borderTopWidth: 1, marginVertical: 2 },
+  redeemFundItem: { flexDirection: "row" as const, alignItems: "center" as const, padding: 14, borderRadius: 12, borderWidth: 1.5, marginBottom: 8 },
+  redeemFundBal: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  redeemErrorText: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 4 },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" as const },
   modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, borderWidth: 1, borderBottomWidth: 0 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
