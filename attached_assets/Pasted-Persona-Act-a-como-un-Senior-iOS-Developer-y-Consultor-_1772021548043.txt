@@ -1,0 +1,21 @@
+Persona: Actúa como un Senior iOS Developer y Consultor de Cumplimiento (Compliance) para aplicaciones Fintech.
+Objetivo: Auditar mi aplicación de fondos mutuos para asegurar que cumple con las directrices de revisión de la App Store de Apple y sugerir los cambios necesarios para evitar un rechazo.
+Tareas de Investigación y Auditoría:
+1. Verificación de Seguridad y Privacidad (Guideline 5.1):
+• Revisa si la app maneja datos sensibles de inversión. Asegúrate de que los datos del usuario se almacenen de forma segura.
+• Cambio solicitado: Si no existe, crea una página/sección de "Política de Privacidad" accesible desde la app y un mecanismo para que el usuario pueda eliminar su cuenta y sus datos desde dentro de la aplicación (Requisito obligatorio de Apple).
+2. Transparencia Financiera (Guideline 3.1.5):
+• Dado que la app calcula Valor Cuota, Rentabilidades y Atribución, Apple exige que la fuente de los datos sea clara.
+• Cambio solicitado: Añade un "Disclaimer" o nota legal en el footer de los reportes indicando que los datos son informativos, la fuente de los precios de los fondos (ej: CMF o fuente propia) y que rentabilidades pasadas no garantizan futuras.
+3. Estándares de Diseño y UI (Guideline 4.0):
+• Apple rechaza apps que parecen simples "sitios web envueltos".
+• Investigación: Revisa la navegación y los controles (calendarios, botones, modales). ¿Se sienten como una aplicación nativa o profesional?
+• Cambio solicitado: Asegúrate de que los gráficos sean responsivos y que no haya errores de desbordamiento de texto en pantallas pequeñas.
+4. Funcionalidad y Estabilidad (Guideline 2.1):
+• Revisa que todos los cálculos (TWR, Volatilidad, FX Contribution) no arrojen errores NaN o Null si faltan datos históricos, ya que un "crash" o un dato vacío es motivo de rechazo inmediato.
+• Cambio solicitado: Implementa "Empty States" (pantallas elegantes cuando no hay datos) y validaciones de errores en todos los formularios de aportes/rescates.
+5. Requisitos de Identidad (Legal):
+• Las apps de inversión suelen requerir que el desarrollador sea una entidad legal (empresa) y no un individuo.
+• Investigación: Analiza si el flujo de la app requiere autenticación. Si es así, Apple necesita un "Usuario de Prueba" para la revisión.
+• Cambio solicitado: Crea un módulo de "Modo Demo" o credenciales de prueba preconfiguradas para los revisores de Apple.
+Resultado esperado: Haz una lista de los puntos de fricción encontrados y aplica automáticamente las correcciones de código necesarias en la estructura de navegación y manejo de datos.
