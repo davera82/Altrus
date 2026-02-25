@@ -1,6 +1,8 @@
 interface ReportData {
-  portfolio: { id: string; name: string; description: string | null; createdAt: string; currency?: string };
+  portfolio: { id: string; name: string; description: string | null; createdAt: string; currency?: string; inceptionDate?: string };
   holdings: any[];
+  transactions?: any[];
+  customReturns?: any;
   metrics: {
     totalInvested: number;
     totalInvestedCLP: number;
@@ -38,34 +40,34 @@ interface ReportData {
 }
 
 function fP(val: number | null): string {
-  if (val == null) return "—";
+  if (val == null) return "\u2014";
   return val.toFixed(2).replace(".", ",") + "%";
 }
 
 function fPSigned(val: number | null): string {
-  if (val == null) return "—";
+  if (val == null) return "\u2014";
   const sign = val > 0 ? "+" : "";
   return sign + val.toFixed(2).replace(".", ",") + "%";
 }
 
 function fC(val: number, currency: string = "CLP"): string {
   if (currency === "USD") {
-    return "$ " + val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return "US$ " + val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   return "$ " + Math.round(val).toLocaleString("es-CL");
 }
 
 function pColor(val: number | null): string {
   if (val == null) return "#94A3B8";
-  return val >= 0 ? "#10B981" : "#EF4444";
+  return val >= 0 ? "#16A34A" : "#DC2626";
 }
 
 function ageLabel(days: number): string {
-  if (days < 30) return `${days} días`;
+  if (days < 30) return `${days} d\u00edas`;
   if (days < 365) return `${Math.floor(days / 30)} meses`;
   const y = Math.floor(days / 365);
   const m = Math.floor((days % 365) / 30);
-  return m > 0 ? `${y} año${y > 1 ? "s" : ""} ${m} mes${m > 1 ? "es" : ""}` : `${y} año${y > 1 ? "s" : ""}`;
+  return m > 0 ? `${y} a\u00f1o${y > 1 ? "s" : ""} ${m} mes${m > 1 ? "es" : ""}` : `${y} a\u00f1o${y > 1 ? "s" : ""}`;
 }
 
 function donutCSS(slices: { label: string; pct: number; color: string }[], size: number): string {
@@ -77,12 +79,22 @@ function donutCSS(slices: { label: string; pct: number; color: string }[], size:
     cumPct += s.pct;
     gradientParts.push(`${s.color} ${start}% ${cumPct}%`);
   }
-  return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:conic-gradient(${gradientParts.join(", ")});display:flex;align-items:center;justify-content:center;">
-    <div style="width:${size * 0.55}px;height:${size * 0.55}px;border-radius:50%;background:#FFFFFF;"></div>
+  return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:conic-gradient(${gradientParts.join(", ")});display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+    <div style="width:${size * 0.52}px;height:${size * 0.52}px;border-radius:50%;background:#FFFFFF;"></div>
   </div>`;
 }
 
-const COLORS = ["#0D47A1", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4", "#84CC16", "#FF7043", "#78909C"];
+function legendHTML(slices: { label: string; pct: number; color: string }[]): string {
+  return slices.map(s =>
+    `<div style="display:flex;align-items:center;gap:5px;margin-bottom:3px;">
+      <div style="width:9px;height:9px;border-radius:2px;background:${s.color};flex-shrink:0;"></div>
+      <span style="font-size:8px;color:#475569;line-height:1.2;">${s.label}: ${s.pct.toFixed(1)}%</span>
+    </div>`
+  ).join("");
+}
+
+const COLORS = ["#1E40AF", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#0891B2", "#65A30D", "#EA580C", "#64748B"];
+const SRRI_COLORS = ["#16A34A", "#22C55E", "#3B82F6", "#60A5FA", "#EAB308", "#F97316", "#DC2626"];
 
 export function generatePortfolioReportHTML(data: ReportData): string {
   const { portfolio, holdings, metrics } = data;
@@ -97,7 +109,7 @@ export function generatePortfolioReportHTML(data: ReportData): string {
   const otrosPct = Math.round(metrics.allocation.otros * 1000) / 10;
 
   const allocSlices = [
-    { label: "Renta Fija", pct: rfPct, color: "#0D47A1" },
+    { label: "Renta Fija", pct: rfPct, color: "#1E40AF" },
     { label: "Renta Variable", pct: rvPct, color: "#10B981" },
     { label: "Otros / Caja", pct: otrosPct, color: "#F59E0B" },
   ].filter(s => s.pct > 0);
@@ -110,408 +122,411 @@ export function generatePortfolioReportHTML(data: ReportData): string {
     label: c.label, pct: c.pct, color: COLORS[i % COLORS.length],
   }));
 
+  const agfSlices = metrics.agfDistribution.map((c, i) => ({
+    label: c.label, pct: c.pct, color: COLORS[i % COLORS.length],
+  }));
+
   const instSlices = metrics.instrumentDistribution.map((c, i) => ({
     label: c.label, pct: c.pct, color: COLORS[i % COLORS.length],
   }));
 
-  const srriColors = ["#10B981", "#34D399", "#3B82F6", "#60A5FA", "#F59E0B", "#F97316", "#EF4444"];
-
-  const srriSlices = metrics.srriDistribution.map((c, i) => ({
-    label: c.label, pct: c.pct, color: srriColors[i % 7],
+  const riskSlices = metrics.riskDistribution.map((r, i) => ({
+    label: r.label, pct: r.pct, color: SRRI_COLORS[i % 7],
   }));
-
-  const riskSlices = metrics.riskDistribution.map((c, i) => ({
-    label: c.label, pct: c.pct, color: srriColors[i % 7],
-  }));
-
-  const allocLegend = allocSlices.map(s =>
-    `<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-      <div style="width:10px;height:10px;border-radius:2px;background:${s.color};flex-shrink:0;"></div>
-      <span style="font-size:9px;color:#475569;">${s.label}: ${s.pct.toFixed(1)} %</span>
-    </div>`
-  ).join("");
-
-  const currLegend = currSlices.map(s =>
-    `<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-      <div style="width:10px;height:10px;border-radius:2px;background:${s.color};flex-shrink:0;"></div>
-      <span style="font-size:9px;color:#475569;">${s.label}: ${s.pct.toFixed(1)}%</span>
-    </div>`
-  ).join("");
 
   const returnsHeaderCells = metrics.applicableReturnPeriods.map(p =>
-    `<th>${p.label}</th>`
+    `<th style="text-align:right;">${p.label}</th>`
   ).join("");
 
-  const holdingRows = holdings.map((h: any) => {
+  const holdingRows = holdings.map((h: any, idx: number) => {
     const cells = metrics.applicableReturnPeriods.map(p => {
       const v = h[p.key];
-      return `<td style="color:${pColor(v)};font-weight:600;">${fPSigned(v)}</td>`;
+      return `<td style="text-align:right;color:${pColor(v)};font-weight:600;">${fPSigned(v)}</td>`;
     }).join("");
-    return `<tr>
+    const bg = idx % 2 === 1 ? ' style="background:#F8FAFC;"' : '';
+    return `<tr${bg}>
       <td class="fund-name">${h.nombre}</td>
-      <td>${h.serie}</td>
-      <td>${h.moneda}</td>
+      <td style="text-align:center;">${h.serie}</td>
+      <td style="text-align:center;">${h.moneda}</td>
       ${cells}
     </tr>`;
   }).join("");
 
   const consolidatedCells = metrics.applicableReturnPeriods.map(p => {
     const v = metrics.weightedReturns[p.key];
-    return `<td style="color:${pColor(v)};font-weight:700;">${fPSigned(v)}</td>`;
+    return `<td style="text-align:right;color:${pColor(v)};font-weight:700;">${fPSigned(v)}</td>`;
   }).join("");
 
   let clpRow = "";
   if (metrics.weightedReturnsCLP && metrics.hasMixedCurrencies) {
     const clpCells = metrics.applicableReturnPeriods.map(p => {
       const v = metrics.weightedReturnsCLP![p.key];
-      return `<td style="color:${pColor(v)};font-weight:700;">${fPSigned(v)}</td>`;
+      return `<td style="text-align:right;color:${pColor(v)};font-weight:700;">${fPSigned(v)}</td>`;
     }).join("");
     clpRow = `<tr class="consolidated-row" style="background:#EFF6FF;">
-      <td class="fund-name" style="color:#0D47A1;">Consolidado (CLP)</td>
-      <td>—</td><td>CLP</td>${clpCells}
+      <td class="fund-name" style="color:#1E40AF;">Consolidado (CLP)</td>
+      <td style="text-align:center;">\u2014</td><td style="text-align:center;">CLP</td>${clpCells}
     </tr>`;
   }
 
-  const holdingsDetailRows = holdings.map((h: any) => `
-    <tr>
+  const holdingsDetailRows = holdings.map((h: any, idx: number) => {
+    const bg = idx % 2 === 1 ? ' style="background:#F8FAFC;"' : '';
+    return `<tr${bg}>
       <td class="fund-name">${h.nombre}</td>
-      <td>${h.serie}</td>
+      <td style="text-align:center;">${h.serie}</td>
       <td>${h.agf}</td>
-      <td>${h.moneda}</td>
-      <td>${new Date(h.purchaseDate).toLocaleDateString("es-CL")}</td>
-      <td style="text-align:right;">${fc(h.marketValue ?? parseFloat(h.amountInvested))}</td>
-      <td style="text-align:right;color:${pColor(h.applicableReturn?.value)};font-weight:600;">${h.applicableReturn ? fPSigned(h.applicableReturn.value) : "—"}</td>
-      <td style="text-align:right;color:#F59E0B;">${h.tac != null ? fP(h.tac) : "—"}</td>
-      <td style="text-align:center;">${h.srri != null ? h.srri + "/7" : "—"}</td>
-    </tr>
-  `).join("");
+      <td style="text-align:center;">${h.moneda}</td>
+      <td style="text-align:center;">${new Date(h.purchaseDate).toLocaleDateString("es-CL")}</td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums;">${fc(h.marketValue ?? parseFloat(h.amountInvested))}</td>
+      <td style="text-align:right;color:${pColor(h.applicableReturn?.value)};font-weight:600;">${h.applicableReturn ? fPSigned(h.applicableReturn.value) : "\u2014"}</td>
+      <td style="text-align:right;color:#D97706;">${h.tac != null ? fP(h.tac) : "\u2014"}</td>
+      <td style="text-align:center;">${h.srri != null ? h.srri + "/7" : "\u2014"}</td>
+    </tr>`;
+  }).join("");
 
-  const topHoldingsRows = metrics.consolidatedTopHoldings.map((th, i) => `
-    <tr>
-      <td style="text-align:center;font-weight:600;color:${i < 3 ? "#10B981" : "#64748B"};">${i + 1}</td>
+  const topHoldingsRows = metrics.consolidatedTopHoldings.slice(0, 10).map((th, i) => {
+    const bg = i % 2 === 1 ? ' style="background:#F8FAFC;"' : '';
+    return `<tr${bg}>
+      <td style="text-align:center;font-weight:600;color:${i < 3 ? "#16A34A" : "#64748B"};width:30px;">${i + 1}</td>
       <td>${th.nombre}</td>
-      <td style="text-align:right;font-weight:600;">${th.pct.toFixed(1)}%</td>
-    </tr>
-  `).join("");
+      <td style="text-align:right;font-weight:600;font-variant-numeric:tabular-nums;">${th.pct.toFixed(1)}%</td>
+    </tr>`;
+  }).join("");
 
-  const catDistRows = metrics.categoryDistribution.map((c, i) =>
-    `<tr><td><span class="dot" style="background:${COLORS[i % COLORS.length]};"></span>${c.label}</td><td style="text-align:right;font-weight:600;">${c.pct.toFixed(1)}</td></tr>`
-  ).join("");
+  let contributionSection = "";
+  if (data.customReturns?.consolidated) {
+    const cr = data.customReturns;
+    const assetC = cr.consolidated.assetContribution ?? 0;
+    const fxC = cr.consolidated.fxContribution ?? 0;
+    const totalC = assetC + fxC;
+    const fundBars = (cr.holdings || [])
+      .filter((h: any) => h.returnPct != null && h.contribution != null)
+      .map((h: any) => ({ label: h.nombre as string, value: h.contribution as number }));
+    const allBars = [...fundBars, { label: "FX Contribution", value: fxC }];
+    const maxAbs = Math.max(...allBars.map(b => Math.abs(b.value)), 0.01);
+    const barRows = allBars.map((bar, idx) => {
+      const isFx = idx === allBars.length - 1;
+      const isPos = bar.value >= 0;
+      const barWidth = (Math.abs(bar.value) / maxAbs) * 40;
+      const barColor = isPos ? "#16A34A" : "#DC2626";
+      const separator = isFx ? '<div style="border-top:1px solid #CBD5E1;margin:4px 0;"></div>' : '';
+      return `${separator}<div style="display:flex;align-items:center;margin-bottom:3px;gap:4px;">
+        <div style="width:130px;font-size:8px;color:${isFx ? '#1E293B' : '#475569'};font-weight:${isFx ? '600' : '400'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${bar.label}</div>
+        <div style="flex:1;height:14px;position:relative;">
+          <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:#CBD5E1;"></div>
+          <div style="position:absolute;${isPos ? 'left:50%' : `right:50%`};top:1px;height:12px;width:${barWidth}%;background:${barColor};border-radius:2px;"></div>
+        </div>
+        <div style="width:55px;text-align:right;font-size:8px;font-weight:600;color:${barColor};font-variant-numeric:tabular-nums;">${bar.value >= 0 ? '+' : ''}${bar.value.toFixed(2)}%</div>
+      </div>`;
+    }).join("");
+    const fromLabel = cr.fromDate ? new Date(cr.fromDate + "T12:00:00").toLocaleDateString("es-CL") : "";
+    const toLabel = cr.toDate ? new Date(cr.toDate + "T12:00:00").toLocaleDateString("es-CL") : "";
+    contributionSection = `
+    <div class="section-title">An\u00e1lisis de Contribuci\u00f3n${fromLabel ? ` (${fromLabel} \u2013 ${toLabel})` : ''}</div>
+    <div style="margin-bottom:12px;">
+      ${barRows}
+      <div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:2px solid #0F172A;">
+        <div style="font-size:8px;color:#64748B;">\u03A3 Fondos: <strong style="color:${assetC >= 0 ? '#16A34A' : '#DC2626'}">${assetC >= 0 ? '+' : ''}${assetC.toFixed(2)}%</strong></div>
+        <div style="font-size:8px;color:#64748B;">FX: <strong style="color:${fxC >= 0 ? '#16A34A' : '#DC2626'}">${fxC >= 0 ? '+' : ''}${fxC.toFixed(2)}%</strong></div>
+        <div style="font-size:9px;font-weight:700;color:#0F172A;">= Rent. Total: <span style="color:${totalC >= 0 ? '#16A34A' : '#DC2626'}">${totalC >= 0 ? '+' : ''}${totalC.toFixed(2)}%</span></div>
+      </div>
+    </div>`;
+  }
 
-  const agfDistRows = metrics.agfDistribution.map((a, i) =>
-    `<tr><td><span class="dot" style="background:${COLORS[i % COLORS.length]};"></span>${a.label}</td><td style="text-align:right;font-weight:600;">${a.pct.toFixed(1)}</td></tr>`
-  ).join("");
+  let transactionsSection = "";
+  if (data.transactions && data.transactions.length > 0) {
+    const txRows = data.transactions.slice(0, 30).map((tx: any, idx: number) => {
+      const bg = idx % 2 === 1 ? ' style="background:#F8FAFC;"' : '';
+      const isBuy = tx.type === "buy";
+      return `<tr${bg}>
+        <td style="text-align:center;">${new Date(tx.date).toLocaleDateString("es-CL")}</td>
+        <td style="text-align:center;"><span style="display:inline-block;padding:1px 6px;border-radius:3px;font-size:7px;font-weight:700;color:#FFF;background:${isBuy ? '#16A34A' : '#DC2626'};text-transform:uppercase;">${isBuy ? 'Compra' : 'Venta'}</span></td>
+        <td class="fund-name">${tx.nombre || tx.fundName || `Fondo ${tx.foRun}`}</td>
+        <td style="text-align:center;">${tx.serie}</td>
+        <td style="text-align:right;font-variant-numeric:tabular-nums;">${fC(parseFloat(tx.amount), tx.currency || pCurr)}</td>
+        <td style="text-align:center;">${tx.currency || pCurr}</td>
+      </tr>`;
+    }).join("");
+    transactionsSection = `
+    <div class="section-title">Historial de Transacciones</div>
+    <table class="data-table">
+      <thead><tr>
+        <th style="text-align:center;width:70px;">Fecha</th>
+        <th style="text-align:center;width:60px;">Tipo</th>
+        <th>Fondo</th>
+        <th style="text-align:center;width:50px;">Serie</th>
+        <th style="text-align:right;">Monto</th>
+        <th style="text-align:center;width:40px;">Mon.</th>
+      </tr></thead>
+      <tbody>${txRows}</tbody>
+    </table>
+    ${data.transactions.length > 30 ? `<div style="font-size:7px;color:#94A3B8;margin-top:4px;text-align:center;">Mostrando las primeras 30 de ${data.transactions.length} transacciones.</div>` : ''}`;
+  }
 
-  const instDistRows = metrics.instrumentDistribution.map((inst, i) =>
-    `<tr><td><span class="dot" style="background:${COLORS[i % COLORS.length]};"></span>${inst.label}</td><td style="text-align:right;font-weight:600;">${inst.pct.toFixed(1)}</td></tr>`
-  ).join("");
+  const headerBlock = `<div class="header">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="logo-icon">C</div>
+      <div>
+        <div class="logo">CLARITY</div>
+        <div class="logo-sub">FONDOS MUTUOS CHILE</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="header-name">${portfolio.name}</div>
+      <div class="header-date">${longDate}</div>
+    </div>
+  </div>`;
 
-  const riskDistRows = metrics.riskDistribution.map((r, i) =>
-    `<tr><td><span class="dot" style="background:${["#10B981","#34D399","#3B82F6","#60A5FA","#F59E0B","#EF4444","#94A3B8"][i % 7]};"></span>${r.label}</td><td style="text-align:right;font-weight:600;">${r.pct.toFixed(1)}</td></tr>`
-  ).join("");
+  const twrPeriods = [
+    { key: "mtd", label: "MTD" },
+    { key: "m3", label: "3M" },
+    { key: "m6", label: "6M" },
+    { key: "ytd", label: "YTD" },
+    { key: "y1", label: "1A" },
+    { key: "sinceInception", label: "Inicio" },
+  ];
+
+  const useTWR = metrics.twr?.available && metrics.twr.returns;
+  const returnPeriods = useTWR
+    ? twrPeriods.filter(p => metrics.twr!.returns[p.key] != null)
+    : metrics.applicableReturnPeriods;
+  const returnValues = useTWR ? metrics.twr!.returns : metrics.weightedReturns;
 
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <style>
-@page { margin: 18mm 14mm; size: A4; }
+@page { margin: 20mm; size: A4; }
 * { margin:0; padding:0; box-sizing:border-box; }
-body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293B; font-size:10px; line-height:1.45; }
+body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293B; font-size:9.5px; line-height:1.45; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 
-.page { page-break-after: always; }
+.page { page-break-after: always; padding:0; }
 .page:last-child { page-break-after: auto; }
 
-.header { display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:10px; border-bottom:3px solid #10B981; margin-bottom:18px; }
-.logo { font-size:28px; font-weight:800; color:#10B981; letter-spacing:3px; }
-.logo-sub { font-size:9px; color:#64748B; letter-spacing:1px; font-weight:400; margin-top:2px; }
+.header { display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:2.5px solid #10B981; margin-bottom:20px; }
+.logo-icon { width:36px; height:36px; border-radius:8px; background:linear-gradient(135deg, #10B981, #059669); color:#FFF; font-size:20px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.logo { font-size:22px; font-weight:800; color:#0F172A; letter-spacing:2px; }
+.logo-sub { font-size:7.5px; color:#64748B; letter-spacing:1.5px; font-weight:500; margin-top:1px; }
 .header-right { text-align:right; }
-.header-name { font-size:18px; font-weight:700; color:#0A1628; }
-.header-date { font-size:10px; color:#64748B; margin-top:2px; }
+.header-name { font-size:16px; font-weight:700; color:#0F172A; }
+.header-date { font-size:9px; color:#64748B; margin-top:2px; }
 
-.section-title { font-size:11px; font-weight:700; color:#FFFFFF; background:#0A1628; padding:6px 12px; margin:16px 0 10px 0; letter-spacing:0.5px; text-transform:uppercase; }
+.section-title { font-size:10px; font-weight:700; color:#FFFFFF; background:linear-gradient(90deg, #0F172A, #1E293B); padding:5px 12px; margin:14px 0 8px 0; letter-spacing:0.5px; text-transform:uppercase; border-radius:2px; }
+.sub-title { font-size:9px; font-weight:700; color:#0F172A; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.3px; }
 
-.balance-row { display:flex; gap:10px; margin-bottom:16px; }
-.balance-box { flex:1; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:4px; padding:12px 10px; text-align:center; }
-.balance-val { font-size:16px; font-weight:700; color:#0A1628; }
-.balance-label { font-size:8px; color:#64748B; margin-top:4px; text-transform:uppercase; letter-spacing:0.3px; }
+.summary-cards { display:flex; gap:10px; margin-bottom:16px; }
+.summary-card { flex:1; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; padding:14px 10px; text-align:center; }
+.summary-card-val { font-size:15px; font-weight:700; color:#0F172A; font-variant-numeric:tabular-nums; }
+.summary-card-label { font-size:7.5px; color:#64748B; margin-top:4px; text-transform:uppercase; letter-spacing:0.4px; font-weight:500; }
 
-.returns-row { display:flex; gap:8px; margin-bottom:10px; }
-.return-box { flex:1; border:2px solid #10B981; border-radius:6px; padding:14px 8px; text-align:center; }
-.return-val { font-size:20px; font-weight:800; }
-.return-label { font-size:8px; color:#64748B; margin-top:4px; text-transform:uppercase; letter-spacing:0.3px; }
-.return-note { font-size:7px; color:#94A3B8; margin-top:4px; font-style:italic; }
+.returns-row { display:flex; gap:8px; margin-bottom:8px; }
+.return-box { flex:1; border:1.5px solid #D1FAE5; border-radius:6px; padding:10px 6px; text-align:center; background:#F0FDF4; }
+.return-val { font-size:16px; font-weight:800; font-variant-numeric:tabular-nums; }
+.return-label { font-size:7.5px; color:#64748B; margin-top:3px; text-transform:uppercase; letter-spacing:0.3px; font-weight:600; }
+.return-note { font-size:7.5px; color:#94A3B8; margin-top:2px; margin-bottom:10px; font-style:italic; }
 
-.risk-grid { display:flex; gap:8px; margin-bottom:14px; }
-.risk-box { flex:1; background:#F1F5F9; border-radius:4px; padding:10px 8px; text-align:center; }
-.risk-val { font-size:14px; font-weight:700; }
-.risk-label { font-size:8px; color:#64748B; margin-top:3px; text-transform:uppercase; }
+.risk-grid { display:flex; gap:8px; margin-bottom:12px; }
+.risk-box { flex:1; background:#F1F5F9; border-radius:5px; padding:10px 6px; text-align:center; border:1px solid #E2E8F0; }
+.risk-val { font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; }
+.risk-label { font-size:7px; color:#64748B; margin-top:3px; text-transform:uppercase; letter-spacing:0.2px; font-weight:500; }
 
-.two-col { display:flex; gap:24px; margin-bottom:14px; }
+.two-col { display:flex; gap:20px; margin-bottom:12px; }
 .two-col > div { flex:1; }
-.three-col { display:flex; gap:16px; margin-bottom:14px; }
+.three-col { display:flex; gap:14px; margin-bottom:12px; }
 .three-col > div { flex:1; }
 
-.chart-block { display:flex; align-items:center; gap:14px; }
+.chart-block { display:flex; align-items:center; gap:12px; }
 .chart-legend { flex:1; }
 
-.dist-table { width:100%; border-collapse:collapse; font-size:9px; }
+.dist-table { width:100%; border-collapse:collapse; font-size:8.5px; }
 .dist-table td { padding:3px 6px; border-bottom:1px solid #F1F5F9; }
 .dist-table .dot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; vertical-align:middle; }
 .dist-table tr:last-child td { border-bottom:none; font-weight:700; }
 
-.data-table { width:100%; border-collapse:collapse; font-size:9px; }
-.data-table th { padding:5px 6px; text-align:left; font-size:8px; color:#64748B; text-transform:uppercase; letter-spacing:0.3px; border-bottom:2px solid #CBD5E1; font-weight:600; background:#F8FAFC; }
-.data-table td { padding:5px 6px; border-bottom:1px solid #E2E8F0; font-size:9px; }
-.data-table .fund-name { font-weight:600; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.data-table { width:100%; border-collapse:collapse; font-size:8.5px; margin-bottom:10px; }
+.data-table th { padding:5px 6px; text-align:left; font-size:7.5px; color:#475569; text-transform:uppercase; letter-spacing:0.3px; border-bottom:2px solid #94A3B8; font-weight:700; background:#F1F5F9; }
+.data-table td { padding:4px 6px; border-bottom:1px solid #E2E8F0; font-size:8.5px; font-variant-numeric:tabular-nums; }
+.data-table .fund-name { font-weight:600; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .consolidated-row { background:#F0FDF4; }
 .consolidated-row td { border-top:2px solid #10B981; font-weight:700; }
 .consolidated-row .fund-name { color:#10B981; }
 
-.bar-row { display:flex; align-items:center; margin-bottom:4px; gap:4px; }
-.bar-label { width:110px; font-size:8px; color:#475569; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.bar-track { flex:1; background:#E2E8F0; border-radius:3px; height:12px; overflow:hidden; }
-.bar-fill { height:100%; border-radius:3px; }
-.bar-pct { width:36px; text-align:right; font-size:8px; font-weight:600; color:#1E293B; }
-
-.disclaimer { margin-top:18px; padding:10px 12px; background:#FFFBEB; border:1px solid #FDE68A; border-radius:4px; font-size:7px; color:#92400E; line-height:1.5; }
-.footer { margin-top:14px; text-align:center; font-size:7px; color:#94A3B8; padding-top:8px; border-top:1px solid #E2E8F0; }
+.disclaimer { margin-top:14px; padding:10px 14px; background:#FFFBEB; border:1px solid #FDE68A; border-radius:4px; font-size:6.5px; color:#92400E; line-height:1.5; }
+.footer { margin-top:10px; text-align:center; font-size:7px; color:#94A3B8; padding-top:8px; border-top:1px solid #E2E8F0; }
 </style>
 </head>
 <body>
 
-<!-- PAGE 1 -->
+<!-- PAGE 1: EXECUTIVE SUMMARY -->
 <div class="page">
-  <div class="header">
-    <div>
-      <div class="logo">CLARITY</div>
-      <div class="logo-sub">FONDOS CHILE</div>
+  ${headerBlock}
+
+  <div class="section-title">Resumen Ejecutivo</div>
+  <div class="summary-cards">
+    <div class="summary-card">
+      <div class="summary-card-val">${fc(metrics.patrimonioActualizado || metrics.totalInvested)}</div>
+      <div class="summary-card-label">Patrimonio Actual (${pCurr})</div>
     </div>
-    <div class="header-right">
-      <div class="header-name">${portfolio.name}</div>
-      <div class="header-date">Fecha: ${dateStr}</div>
+    <div class="summary-card">
+      <div class="summary-card-val" style="color:${pColor(useTWR ? metrics.twr!.returns.sinceInception ?? metrics.sinceInceptionReturn : metrics.sinceInceptionReturn)};">${fPSigned(useTWR ? metrics.twr!.returns.sinceInception ?? metrics.sinceInceptionReturn : metrics.sinceInceptionReturn)}</div>
+      <div class="summary-card-label">Retorno Total</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-card-val">${metrics.holdingsCount}</div>
+      <div class="summary-card-label">N\u00b0 de Fondos</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-card-val">${portfolio.inceptionDate ? new Date(portfolio.inceptionDate + "T12:00:00").toLocaleDateString("es-CL") : (metrics.oldestPurchaseDate ? new Date(metrics.oldestPurchaseDate + "T12:00:00").toLocaleDateString("es-CL") : "\u2014")}</div>
+      <div class="summary-card-label">Fecha de Inicio</div>
     </div>
   </div>
 
-  <div class="section-title">Balance Patrimonial</div>
-  <div class="balance-row">
-    <div class="balance-box">
-      <div class="balance-val">${fc(metrics.patrimonioActualizado || metrics.totalInvested)} ${pCurr}</div>
-      <div class="balance-label">Patrimonio al ${dateStr}</div>
-    </div>
-    <div class="balance-box">
-      <div class="balance-val">${metrics.holdingsCount}</div>
-      <div class="balance-label">Fondos en Cartera</div>
-    </div>
-    <div class="balance-box">
-      <div class="balance-val">${ageLabel(metrics.portfolioAgeDays)}</div>
-      <div class="balance-label">Antigüedad</div>
-    </div>
-  </div>
-
-  ${metrics.twr?.available ? `
-  <div class="section-title">Rentabilidad Consolidada (TWR)</div>
+  <div class="section-title">Rentabilidad ${useTWR ? 'Consolidada (TWR)' : 'Nominal Ponderada'}</div>
   <div class="returns-row">
-    ${[
-      { key: "mtd", label: "MTD" },
-      { key: "m3", label: "3M" },
-      { key: "m6", label: "6M" },
-      { key: "ytd", label: "YTD" },
-      { key: "y1", label: "1A" },
-      { key: "sinceInception", label: "Inicio" },
-    ].filter(p => metrics.twr!.returns[p.key] != null).map(p => {
-      const v = metrics.twr!.returns[p.key];
+    ${returnPeriods.map(p => {
+      const v = returnValues[p.key];
       return `<div class="return-box">
         <div class="return-val" style="color:${pColor(v)}">${fPSigned(v)}</div>
         <div class="return-label">${p.label}</div>
       </div>`;
     }).join("")}
   </div>
-  <div class="return-note">Retornos calculados mediante metodología TWR (Time-Weighted Return), ajustados por flujos de caja. Datos al ${longDate}.</div>
-  ` : `
-  <div class="section-title">Rentabilidades Nominales Acumuladas</div>
-  <div class="returns-row">
-    ${metrics.applicableReturnPeriods.map(p => {
-      const v = metrics.weightedReturns[p.key];
-      return `<div class="return-box">
-        <div class="return-val" style="color:${pColor(v)}">${fPSigned(v)}</div>
-        <div class="return-label">${p.label}</div>
-      </div>`;
-    }).join("")}
-  </div>
-  <div class="return-note">Las rentabilidades señaladas corresponden al retorno ponderado consolidado de la cartera al ${longDate}.</div>
-  `}
-
+  <div class="return-note">${useTWR ? 'Retornos calculados mediante metodolog\u00eda TWR (Time-Weighted Return), ajustados por flujos de caja.' : 'Rentabilidades nominales ponderadas por patrimonio.'} Datos al ${longDate}.</div>
 
   <div class="section-title">Indicadores de Riesgo</div>
   <div class="risk-grid">
     <div class="risk-box">
-      <div class="risk-val" style="color:#F59E0B;">${metrics.weightedTac != null ? fP(metrics.weightedTac) : "—"}</div>
+      <div class="risk-val" style="color:#D97706;">${metrics.weightedTac != null ? fP(metrics.weightedTac) : "\u2014"}</div>
       <div class="risk-label">TAC Ponderado</div>
     </div>
     <div class="risk-box">
-      <div class="risk-val">${metrics.twr?.portfolioVolatility != null ? fP(metrics.twr.portfolioVolatility) : (metrics.consolidatedVol != null ? fP(metrics.consolidatedVol) : "—")}</div>
-      <div class="risk-label">Volatilidad Real Anualizada</div>
+      <div class="risk-val">${metrics.twr?.portfolioVolatility != null ? fP(metrics.twr.portfolioVolatility) : (metrics.consolidatedVol != null ? fP(metrics.consolidatedVol) : "\u2014")}</div>
+      <div class="risk-label">Volatilidad Anualizada</div>
     </div>
     <div class="risk-box">
-      <div class="risk-val">${metrics.srriRange ? (metrics.srriRange.min === metrics.srriRange.max ? metrics.srriRange.min + "/7" : metrics.srriRange.min + " – " + metrics.srriRange.max + "/7") : "—"}</div>
+      <div class="risk-val">${metrics.srriRange ? (metrics.srriRange.min === metrics.srriRange.max ? metrics.srriRange.min + "/7" : metrics.srriRange.min + " \u2013 " + metrics.srriRange.max + "/7") : "\u2014"}</div>
       <div class="risk-label">SRRI</div>
     </div>
-    ${metrics.twr?.currentCuota != null ? `<div class="risk-box" style="border:1px solid #D1FAE5;">
-      <div class="risk-val" style="color:#10B981;">${metrics.twr.currentCuota.toFixed(2)}</div>
+    ${metrics.twr?.currentCuota != null ? `<div class="risk-box" style="border-color:#D1FAE5;">
+      <div class="risk-val" style="color:#16A34A;">${metrics.twr.currentCuota.toFixed(2)}</div>
       <div class="risk-label">Valor Cuota</div>
     </div>` : ""}
     ${metrics.dolarObservado ? `<div class="risk-box">
-      <div class="risk-val">$ ${metrics.dolarObservado.toFixed(2).replace(".", ",")}</div>
-      <div class="risk-label">Dólar Observado</div>
+      <div class="risk-val">$${metrics.dolarObservado.toFixed(2).replace(".", ",")}</div>
+      <div class="risk-label">D\u00f3lar Observado</div>
     </div>` : ""}
   </div>
-</div>
 
-<!-- PAGE 2 -->
-<div class="page">
-  <div class="header">
-    <div>
-      <div class="logo">CLARITY</div>
-      <div class="logo-sub">FONDOS CHILE</div>
-    </div>
-    <div class="header-right">
-      <div class="header-name">${portfolio.name}</div>
-      <div class="header-date">Fecha: ${dateStr}</div>
-    </div>
-  </div>
+  ${contributionSection}
 
-  <div class="section-title">¿Cuál es la Composición de la Cartera?</div>
-  <div style="font-size:8px;color:#64748B;margin-bottom:10px;">Al ${longDate}</div>
-
-  <div class="two-col">
-    <div>
-      <div style="font-size:9px;font-weight:700;color:#0A1628;margin-bottom:8px;">% RENTA VARIABLE Y % DEUDA</div>
-      <div class="chart-block">
-        ${donutCSS(allocSlices, 120)}
-        <div class="chart-legend">${allocLegend}</div>
-      </div>
-    </div>
-    <div>
-      <div style="font-size:9px;font-weight:700;color:#0A1628;margin-bottom:8px;">MONEDAS DE LOS FONDOS</div>
-      <div class="chart-block">
-        ${donutCSS(currSlices, 120)}
-        <div class="chart-legend">${currLegend}</div>
-      </div>
-    </div>
-  </div>
-
-  ${metrics.categoryDistribution.length > 0 ? `
-  <div class="two-col">
-    <div>
-      <div class="section-title" style="margin-top:8px;">Asignación por Categoría</div>
-      <table class="dist-table">
-        <tbody>
-          ${catDistRows}
-          <tr><td style="font-weight:700;">TOTAL</td><td style="text-align:right;font-weight:700;">100,0</td></tr>
-        </tbody>
-      </table>
-    </div>
-    ${metrics.agfDistribution.length > 0 ? `<div>
-      <div class="section-title" style="margin-top:8px;">Asignación por Administradora</div>
-      <table class="dist-table">
-        <tbody>
-          ${agfDistRows}
-          <tr><td style="font-weight:700;">TOTAL</td><td style="text-align:right;font-weight:700;">100,0</td></tr>
-        </tbody>
-      </table>
-    </div>` : "<div></div>"}
-  </div>
-  ` : ""}
-
-  ${metrics.instrumentDistribution.length > 0 || metrics.riskDistribution.length > 0 ? `
-  <div class="two-col">
-    ${metrics.instrumentDistribution.length > 0 ? `<div>
-      <div style="font-size:9px;font-weight:700;color:#0A1628;margin-bottom:8px;">% CLASE DE ACTIVO</div>
-      <div class="chart-block">
-        ${donutCSS(instSlices.slice(0, 8), 100)}
-        <div class="chart-legend">
-          ${instSlices.slice(0, 8).map(s => `<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;">
-            <div style="width:8px;height:8px;border-radius:2px;background:${s.color};flex-shrink:0;"></div>
-            <span style="font-size:8px;color:#475569;">${s.label}: ${s.pct.toFixed(1)}%</span>
-          </div>`).join("")}
-        </div>
-      </div>
-    </div>` : "<div></div>"}
-    ${metrics.riskDistribution.length > 0 ? `<div>
-      <div style="font-size:9px;font-weight:700;color:#0A1628;margin-bottom:8px;">% CLASIFICACIÓN DE RIESGO</div>
-      <div class="chart-block">
-        ${donutCSS(riskSlices.slice(0, 7), 100)}
-        <div class="chart-legend">
-          ${riskSlices.slice(0, 7).map(s => `<div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;">
-            <div style="width:8px;height:8px;border-radius:2px;background:${s.color};flex-shrink:0;"></div>
-            <span style="font-size:8px;color:#475569;">${s.label}: ${s.pct.toFixed(1)}%</span>
-          </div>`).join("")}
-        </div>
-      </div>
-    </div>` : "<div></div>"}
-  </div>
-  ` : ""}
-
-
-
-</div>
-
-<!-- PAGE 3 -->
-<div class="page">
-  <div class="header">
-    <div>
-      <div class="logo">CLARITY</div>
-      <div class="logo-sub">FONDOS CHILE</div>
-    </div>
-    <div class="header-right">
-      <div class="header-name">${portfolio.name}</div>
-      <div class="header-date">Fecha: ${dateStr}</div>
-    </div>
-  </div>
-
-  <div class="section-title">Rentabilidades</div>
+  <div class="section-title">Rentabilidades por Fondo</div>
   <table class="data-table">
-    <thead><tr><th>Fondo</th><th>Serie</th><th>Moneda</th>${returnsHeaderCells}</tr></thead>
+    <thead><tr><th>Fondo</th><th style="text-align:center;">Serie</th><th style="text-align:center;">Mon.</th>${returnsHeaderCells}</tr></thead>
     <tbody>
       ${holdingRows}
       <tr class="consolidated-row">
         <td class="fund-name">Consolidado (ponderado)</td>
-        <td>—</td><td>—</td>${consolidatedCells}
+        <td style="text-align:center;">\u2014</td><td style="text-align:center;">\u2014</td>${consolidatedCells}
       </tr>
       ${clpRow}
     </tbody>
   </table>
+</div>
+
+<!-- PAGE 2: COMPOSITION -->
+<div class="page">
+  ${headerBlock}
+
+  <div class="section-title">Composici\u00f3n de la Cartera</div>
+  <div style="font-size:7.5px;color:#64748B;margin-bottom:10px;">Distribuci\u00f3n por valor de mercado al ${longDate}</div>
+
+  <div class="two-col">
+    <div>
+      <div class="sub-title">Renta Variable vs Deuda</div>
+      <div class="chart-block">
+        ${donutCSS(allocSlices, 110)}
+        <div class="chart-legend">${legendHTML(allocSlices)}</div>
+      </div>
+    </div>
+    <div>
+      <div class="sub-title">Moneda de los Fondos</div>
+      <div class="chart-block">
+        ${donutCSS(currSlices, 110)}
+        <div class="chart-legend">${legendHTML(currSlices)}</div>
+      </div>
+    </div>
+  </div>
+
+  ${catSlices.length > 0 || agfSlices.length > 0 ? `
+  <div class="two-col" style="margin-top:8px;">
+    ${catSlices.length > 0 ? `<div>
+      <div class="sub-title">Categor\u00eda</div>
+      <div class="chart-block">
+        ${donutCSS(catSlices.slice(0, 8), 100)}
+        <div class="chart-legend">${legendHTML(catSlices.slice(0, 8))}</div>
+      </div>
+    </div>` : '<div></div>'}
+    ${agfSlices.length > 0 ? `<div>
+      <div class="sub-title">Administradora (AGF)</div>
+      <div class="chart-block">
+        ${donutCSS(agfSlices.slice(0, 8), 100)}
+        <div class="chart-legend">${legendHTML(agfSlices.slice(0, 8))}</div>
+      </div>
+    </div>` : '<div></div>'}
+  </div>` : ''}
+
+  ${instSlices.length > 0 || riskSlices.length > 0 ? `
+  <div class="two-col" style="margin-top:8px;">
+    ${instSlices.length > 0 ? `<div>
+      <div class="sub-title">Clase de Activo</div>
+      <div class="chart-block">
+        ${donutCSS(instSlices.slice(0, 8), 100)}
+        <div class="chart-legend">${legendHTML(instSlices.slice(0, 8))}</div>
+      </div>
+    </div>` : '<div></div>'}
+    ${riskSlices.length > 0 ? `<div>
+      <div class="sub-title">Clasificaci\u00f3n de Riesgo</div>
+      <div class="chart-block">
+        ${donutCSS(riskSlices.slice(0, 7), 100)}
+        <div class="chart-legend">${legendHTML(riskSlices.slice(0, 7))}</div>
+      </div>
+    </div>` : '<div></div>'}
+  </div>` : ''}
 
   ${metrics.consolidatedTopHoldings.length > 0 ? `
   <div class="section-title">Principales Instrumentos del Portafolio</div>
   <table class="data-table">
     <thead><tr><th style="width:30px;text-align:center;">#</th><th>Instrumento</th><th style="text-align:right;">% Pond.</th></tr></thead>
     <tbody>${topHoldingsRows}</tbody>
-  </table>
-  ` : ""}
+  </table>` : ''}
+</div>
+
+<!-- PAGE 3: DETAIL & TRANSACTIONS -->
+<div class="page">
+  ${headerBlock}
 
   <div class="section-title">Detalle de Fondos en Cartera</div>
   <table class="data-table">
     <thead>
-      <tr><th>Fondo</th><th>Serie</th><th>AGF</th><th>Moneda</th><th>Compra</th><th style="text-align:right;">Monto (${pCurr})</th><th style="text-align:right;">Rent.</th><th style="text-align:right;">TAC</th><th style="text-align:center;">SRRI</th></tr>
+      <tr><th>Fondo</th><th style="text-align:center;">Serie</th><th>AGF</th><th style="text-align:center;">Mon.</th><th style="text-align:center;">Compra</th><th style="text-align:right;">Valor Mercado</th><th style="text-align:right;">Rent.</th><th style="text-align:right;">TAC</th><th style="text-align:center;">SRRI</th></tr>
     </thead>
     <tbody>${holdingsDetailRows}</tbody>
   </table>
 
+  ${transactionsSection}
+
   <div class="disclaimer">
     <strong>Aviso Legal:</strong><br>
-    Datos al ${longDate}.<br>
-    UF: Unidad de Fomento. CLP: Peso Chileno.${metrics.dolarObservado ? ` Dólar Observado: $${metrics.dolarObservado.toFixed(2).replace(".", ",")}.` : ""}<br><br>
-    Este informe ha sido preparado por Clarity Fondos Chile con el objeto de brindar información al inversionista. No es una solicitud ni una oferta para comprar y vender ninguno de los instrumentos financieros que en él se mencionan. Esta información y aquélla en la que está basado, ha sido obtenida en base a información pública de fuentes que estimamos confiables (AAFM, CMF, BCCh). Sin embargo, esto no garantiza que ella sea exacta ni completa.<br><br>
-    Infórmese de las características esenciales de la inversión en cuotas de fondos mutuos, las que se encuentran contenidas en su reglamento interno. La rentabilidad o ganancia obtenida en el pasado por los fondos mutuos no garantiza que ella se repita en el futuro. Los valores de las cuotas de los fondos mutuos son variables.<br><br>
-    Las rentabilidades señaladas son nominales y corresponden a retornos ponderados por monto invertido. La rentabilidad "Desde Inicio" corresponde al período aplicable más cercano a la fecha de compra más antigua del portafolio, y no a un cálculo exacto día a día. Las rentabilidades no consideran comisiones de entrada/salida que pudieren aplicar.
-    ${metrics.hasMixedCurrencies ? '<br><br>Para fondos en USD, la conversión a CLP utiliza el tipo de cambio dólar observado del día de generación del informe y no refleja variaciones históricas del tipo de cambio.' : ''}
-    <br><br>La suma de los cuadros que clasifican los activos del fondo no necesariamente suman 100% debido a que los instrumentos que componen la cartera del fondo pueden incluir o excluir cierto tipo de instrumentos, afectando el cálculo señalado.
+    Datos al ${longDate}.${metrics.dolarObservado ? ` D\u00f3lar Observado: $${metrics.dolarObservado.toFixed(2).replace(".", ",")}.` : ""}<br><br>
+    Este informe ha sido preparado por Clarity Fondos Chile con el objeto de brindar informaci\u00f3n al inversionista. No es una solicitud ni una oferta para comprar y vender ninguno de los instrumentos financieros que en \u00e9l se mencionan. Esta informaci\u00f3n y aqu\u00e9lla en la que est\u00e1 basado, ha sido obtenida en base a informaci\u00f3n p\u00fablica de fuentes que estimamos confiables (AAFM, CMF, BCCh). Sin embargo, esto no garantiza que ella sea exacta ni completa.<br><br>
+    Inf\u00f3rmese de las caracter\u00edsticas esenciales de la inversi\u00f3n en cuotas de fondos mutuos, las que se encuentran contenidas en su reglamento interno. La rentabilidad o ganancia obtenida en el pasado por los fondos mutuos no garantiza que ella se repita en el futuro. Los valores de las cuotas de los fondos mutuos son variables.<br><br>
+    Las rentabilidades se\u00f1aladas son nominales y corresponden a retornos ponderados por patrimonio${useTWR ? ', calculados mediante metodolog\u00eda TWR (Time-Weighted Return) ajustada por flujos de caja' : ''}. Las rentabilidades no consideran comisiones de entrada/salida que pudieren aplicar.
+    ${metrics.hasMixedCurrencies ? '<br><br>Para fondos en USD, la conversi\u00f3n a CLP utiliza el tipo de cambio d\u00f3lar observado publicado por el Banco Central de Chile.' : ''}
   </div>
 
   <div class="footer">
-    Clarity Fondos Chile &mdash; ${longDate} &mdash; Fuentes: AAFM · CMF · Mindicador.cl (BCCh)
+    Clarity Fondos Chile &mdash; ${longDate} &mdash; Fuentes: AAFM &middot; CMF &middot; Mindicador.cl (BCCh)
   </div>
 </div>
 

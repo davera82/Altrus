@@ -1,0 +1,43 @@
+Mi generador de PDF actual es visualmente deficiente y está desorganizado. Necesito refactorizar el módulo de generación de PDF para que el reporte de cartera parezca un informe profesional de Asset Management.
+
+1. Estándares de Diseño y Layout:
+
+Formato y Márgenes: Hoja A4 con márgenes consistentes de 20mm en todos los lados.
+
+Tipografía: Utiliza una fuente Sans-Serif moderna (como Helvetica, Arial o Roboto). Usa diferentes pesos (Bold para títulos, Regular para datos).
+
+Jerarquía Visual: * Header: Nombre de la Cartera en grande, fecha del reporte y un logo (o placeholder de logo) alineado a la derecha. Una línea horizontal elegante para separar el encabezado.
+
+Resumen Ejecutivo (Cards): En la parte superior, crea una fila de 3 o 4 "cajas" con bordes finos o fondo gris muy claro que resuman: Patrimonio Actual, Retorno Total (%), N° de Fondos y Fecha de Inicio.
+
+2. Tablas y Datos (Alineación Financiera):
+
+Formato de Tablas: * Usa "Zebra striping" (filas con colores alternados muy tenues) para facilitar la lectura.
+
+Alineación: Los nombres de los fondos a la izquierda; todos los valores numéricos (montos y porcentajes) estrictamente alineados a la derecha.
+
+Colores de Rendimiento: Todos los retornos positivos deben ir en Verde y los negativos en Rojo (usar códigos hexadecimales sobrios, no brillantes).
+
+Separadores: Asegúrate de que los separadores de miles (puntos) y decimales (comas o puntos según la moneda) estén perfectamente aplicados.
+
+3. Gráficos en el PDF:
+
+Integración: Captura los gráficos de Plotly del dashboard como imágenes de alta resolución (PNG/JPG) e insértalos en el PDF de forma centrada.
+
+Distribución: Coloca los gráficos de torta (Composición) uno al lado del otro y el gráfico de barras de Contribución (Divergente) ocupando el ancho completo de la página.
+
+4. Secciones Obligatorias:
+
+Resumen de Cartera: Datos clave al inicio.
+
+Rentabilidades por Período: Tabla limpia con MTD, YTD, 1Y, etc.
+
+Composición: Gráficos de Moneda, Activos y AGF.
+
+Contribución: Gráfico de barras divergente (Local vs FX).
+
+Historial de Transacciones: Tabla detallada al final.
+
+Disclaimer: Pie de página con letra pequeña legal estándar.
+
+Instrucción Técnica: Refactoriza la función de generación utilizando un template HTML/CSS (vía jinja2 + pdfkit) o una clase de fpdf2 altamente estructurada. Evita el uso de coordenadas fijas ("hardcoded") y prefiere un flujo de diseño basado en contenedores para que el contenido no se descuadre si hay muchos fondos.

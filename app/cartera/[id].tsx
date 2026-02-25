@@ -392,8 +392,15 @@ export default function PortfolioDetailScreen() {
   const handleExportPDF = useCallback(async () => {
     if (!data) return;
     try {
+      let txData: any[] = [];
+      try {
+        const txRes = await apiRequest("GET", `/api/portfolios/${id}/transactions?from=2000-01-01&to=2099-12-31`);
+        txData = await txRes.json();
+      } catch {}
       const reportData = {
         ...data,
+        transactions: txData,
+        customReturns: customReturns || undefined,
         metrics: {
           ...data.metrics,
           fxEffectYtd: data.metrics.fxEffectYtd ?? null,
@@ -417,7 +424,7 @@ export default function PortfolioDetailScreen() {
     } catch {
       Alert.alert("Error", "No se pudo generar el informe PDF.");
     }
-  }, [data, twrData]);
+  }, [data, twrData, customReturns, id]);
 
   const handleOpenAdmin = useCallback(() => {
     setShowAdminMenu(true);
