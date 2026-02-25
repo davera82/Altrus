@@ -158,7 +158,6 @@ const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({
 
 function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
-  const rent1a = fondo.bestRent1a;
   const riesgo = getRiskFromRent(fondo);
 
   const handlePress = () => {
@@ -192,22 +191,6 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
           </Text>
           <Text style={[styles.fondoAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
             {fondo.agf}
-          </Text>
-        </View>
-        <View style={styles.fondoCardRight}>
-          <Text
-            style={[
-              styles.fondoRentabilidad,
-              {
-                color: getRentColor(rent1a, isDark),
-                fontFamily: "Inter_700Bold",
-              },
-            ]}
-          >
-            {formatRent(rent1a)}
-          </Text>
-          <Text style={[styles.fondoPeriodo, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-            Mejor 1 Ano
           </Text>
         </View>
       </View>

@@ -201,6 +201,7 @@ export default function RankingScreen() {
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
   const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
+  const [selectedAgfs, setSelectedAgfs] = useState<string[]>([]);
   const [sortField, setSortField] = useState<SortField>("rar");
 
   const { fondosAgrupados, isLoading, isError, refetch } = useFondos();
@@ -209,6 +210,19 @@ export default function RankingScreen() {
     setRefreshing(true);
     try { await refetch(); } finally { setRefreshing(false); }
   }, [refetch]);
+
+  const allAgfs = useMemo(() => {
+    const set = new Set<string>();
+    fondosAgrupados.forEach((f) => { if (f.agf) set.add(f.agf); });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [fondosAgrupados]);
+
+  const toggleAgf = useCallback((agf: string) => {
+    if (Platform.OS !== "web") Haptics.selectionAsync();
+    setSelectedAgfs((prev) =>
+      prev.includes(agf) ? prev.filter((a) => a !== agf) : [...prev, agf]
+    );
+  }, []);
 
   const rankedFondos = useMemo(() => {
     let filtered = fondosAgrupados;
@@ -221,6 +235,9 @@ export default function RankingScreen() {
     if (selectedTipo !== "Todos") {
       filtered = filtered.filter((f) => f.tipoInversion === selectedTipo || f.tipoInversion === "Otros");
     }
+    if (selectedAgfs.length > 0) {
+      filtered = filtered.filter((f) => selectedAgfs.includes(f.agf));
+    }
     return filtered
       .filter((f) => getSortValue(f, sortField) !== null)
       .sort((a, b) => {
@@ -228,15 +245,16 @@ export default function RankingScreen() {
         const vb = getSortValue(b, sortField) ?? -Infinity;
         return vb - va;
       });
-  }, [fondosAgrupados, selectedCategoria, selectedTipo, selectedMoneda, sortField]);
+  }, [fondosAgrupados, selectedCategoria, selectedTipo, selectedMoneda, selectedAgfs, sortField]);
 
   const totalInCategory = useMemo(() => {
     let base = fondosAgrupados;
     if (selectedMoneda !== "Todas") base = base.filter((f) => f.moneda === selectedMoneda);
     if (selectedCategoria !== "Todas") base = base.filter((f) => f.categoria === selectedCategoria);
     if (selectedTipo !== "Todos") base = base.filter((f) => f.tipoInversion === selectedTipo || f.tipoInversion === "Otros");
+    if (selectedAgfs.length > 0) base = base.filter((f) => selectedAgfs.includes(f.agf));
     return base.length;
-  }, [fondosAgrupados, selectedCategoria, selectedTipo, selectedMoneda]);
+  }, [fondosAgrupados, selectedCategoria, selectedTipo, selectedMoneda, selectedAgfs]);
 
   if (isLoading) {
     return (
@@ -435,6 +453,52 @@ export default function RankingScreen() {
             ))}
           </ScrollView>
         </View>
+
+        <View style={styles.filterGroup}>
+          <View style={styles.filterLabelRow}>
+            <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+              Administradora
+            </Text>
+            {selectedAgfs.length > 0 && (
+              <Pressable onPress={() => setSelectedAgfs([])}>
+                <Text style={[styles.clearFilterText, { color: Colors.emerald, fontFamily: "Inter_500Medium" }]}>
+                  Limpiar ({selectedAgfs.length})
+                </Text>
+              </Pressable>
+            )}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {allAgfs.map((agf) => {
+              const isSelected = selectedAgfs.includes(agf);
+              return (
+                <Pressable
+                  key={agf}
+                  onPress={() => toggleAgf(agf)}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: isSelected ? Colors.emerald : colors.chipBg,
+                      borderColor: isSelected ? Colors.emerald : colors.cardBorder,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      {
+                        color: isSelected ? "#FFFFFF" : colors.chipText,
+                        fontFamily: isSelected ? "Inter_600SemiBold" : "Inter_500Medium",
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {agf}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       </View>
 
       <View style={[styles.listHeader, { backgroundColor: colors.background }]}>
@@ -494,6 +558,8 @@ const styles = StyleSheet.create({
   filtersSection: { paddingTop: 12, paddingBottom: 4, gap: 10 },
   filterGroup: { gap: 6 },
   filterLabel: { fontSize: 12, paddingHorizontal: 20 },
+  filterLabelRow: { flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "space-between" as const, paddingHorizontal: 20 },
+  clearFilterText: { fontSize: 12 },
   filterRow: { paddingHorizontal: 16, gap: 8 },
   chip: {
     paddingHorizontal: 14,
