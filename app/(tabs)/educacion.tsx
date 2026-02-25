@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import Colors from "@/constants/colors";
@@ -230,6 +231,7 @@ export default function EducacionScreen() {
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
   return (
@@ -290,6 +292,27 @@ export default function EducacionScreen() {
             Este contenido es educativo y no constituye asesoria financiera. Consulta siempre con un asesor antes de invertir. Regulacion: CMF Chile (cmfchile.cl).
           </Text>
         </View>
+
+        <Pressable
+          style={[styles.legalLink, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+          onPress={() => {
+            Haptics.selectionAsync();
+            router.push("/legal");
+          }}
+        >
+          <View style={[styles.legalLinkIcon, { backgroundColor: isDark ? "rgba(16,185,129,0.12)" : "rgba(16,185,129,0.08)" }]}>
+            <Ionicons name="shield-checkmark" size={20} color={Colors.emerald} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.legalLinkTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+              Legal y Privacidad
+            </Text>
+            <Text style={[styles.legalLinkSub, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+              Politica de privacidad, terminos y gestion de datos
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+        </Pressable>
       </ScrollView>
     </View>
   );
@@ -376,4 +399,24 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   disclaimerText: { flex: 1, fontSize: 12, lineHeight: 17 },
+  legalLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 8,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  legalLinkIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  legalLinkTitle: { fontSize: 15 },
+  legalLinkSub: { fontSize: 12, marginTop: 2 },
 });

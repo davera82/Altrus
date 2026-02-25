@@ -345,6 +345,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete("/api/portfolios/all", async (_req, res) => {
+    try {
+      const all = await storage.getPortfolios();
+      for (const p of all) {
+        await storage.deletePortfolio(p.id);
+      }
+      res.json({ success: true, deleted: all.length });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al eliminar datos", message: err.message });
+    }
+  });
+
   app.post("/api/portfolios", async (req, res) => {
     try {
       const { name, description, inceptionDate, currency } = req.body;
@@ -1322,6 +1334,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err: any) {
       console.error("[API] Error custom returns:", err.message);
       res.status(500).json({ error: "Error al calcular rentabilidades personalizadas", message: err.message });
+    }
+  });
+
+  app.post("/api/portfolios/demo", async (_req, res) => {
+    try {
+      const existing = await storage.getPortfolios();
+      const alreadyHasDemo = existing.some(p => p.name === "Cartera Demo");
+      if (alreadyHasDemo) {
+        return res.status(409).json({ error: "Ya existe una cartera demo" });
+      }
+
+      const portfolio = await storage.createPortfolio({
+        name: "Cartera Demo",
+        description: "Cartera de ejemplo con fondos diversificados",
+        inceptionDate: "2024-06-01",
+        currency: "CLP",
+      });
+
+      const demoHoldings = [
+        { foRun: 8042, serie: "B", purchaseDate: "2024-06-15", amountInvested: "5000000", notes: "Renta variable Chile" },
+        { foRun: 8090, serie: "A", purchaseDate: "2024-07-01", amountInvested: "3000000", notes: "Fondo balanceado" },
+        { foRun: 9697, serie: "A", purchaseDate: "2024-08-10", amountInvested: "2000000", notes: "Fondo en USD" },
+        { foRun: 8318, serie: "A", purchaseDate: "2024-09-01", amountInvested: "4000000", notes: "Renta fija mediano plazo" },
+      ];
+
+      const createdHoldings = [];
+      for (const h of demoHoldings) {
+        const holding = await storage.addHolding({
+          portfolioId: portfolio.id,
+          foRun: h.foRun,
+          serie: h.serie,
+          purchaseDate: h.purchaseDate,
+          amountInvested: h.amountInvested,
+          notes: h.notes,
+        });
+        createdHoldings.push(holding);
+
+        await storage.addTransaction({
+          portfolioId: portfolio.id,
+          holdingId: holding.id,
+          type: "buy",
+          foRun: h.foRun,
+          serie: h.serie,
+          date: h.purchaseDate,
+          amount: h.amountInvested,
+          currency: h.foRun === 9697 ? "USD" : "CLP",
+          exchangeRate: null,
+          notes: "Aporte inicial demo",
+        });
+      }
+
+      const firstHolding = createdHoldings[0];
+      if (firstHolding) {
+        const redeemAmount = "1500000";
+        const newAmount = String(parseFloat(firstHolding.currentAmount || firstHolding.amountInvested) - parseFloat(redeemAmount));
+        await storage.updateHoldingAmount(firstHolding.id, newAmount);
+        await storage.addTransaction({
+          portfolioId: portfolio.id,
+          holdingId: firstHolding.id,
+          type: "sell",
+          foRun: firstHolding.foRun,
+          serie: firstHolding.serie,
+          date: "2025-01-15",
+          amount: redeemAmount,
+          currency: "CLP",
+          exchangeRate: null,
+          notes: "Rescate parcial demo",
+        });
+      }
+
+      res.json({ success: true, portfolioId: portfolio.id, holdingsCreated: createdHoldings.length });
+    } catch (err: any) {
+      console.error("[API] Error creating demo portfolio:", err.message);
+      res.status(500).json({ error: "Error al crear cartera demo", message: err.message });
     }
   });
 

@@ -280,7 +280,7 @@ export default function ComparadorScreen() {
       </LinearGradient>
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : insets.bottom + 84 }]}
         showsVerticalScrollIndicator={false}
         stickyHeaderIndices={selected.length >= 2 ? [1] : []}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
@@ -365,7 +365,8 @@ export default function ComparadorScreen() {
         )}
 
         {selected.length >= 2 && (
-          <View style={[styles.tableContainer, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <ScrollView horizontal={selected.length >= 3} showsHorizontalScrollIndicator={selected.length >= 3} style={selected.length >= 3 ? { marginHorizontal: 16 } : undefined} contentContainerStyle={selected.length >= 3 ? { minWidth: 420 } : undefined}>
+          <View style={[styles.tableContainer, { backgroundColor: colors.card, borderColor: colors.cardBorder }, selected.length >= 3 && { marginHorizontal: 0 }]}>
             <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "rgba(16,185,129,0.05)" }]}>
               <Ionicons name="information-circle-outline" size={14} color={Colors.emerald} />
               <Text style={[styles.sectionDividerText, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>Caracteristicas del Fondo</Text>
@@ -469,6 +470,7 @@ export default function ComparadorScreen() {
             <CompareRow label="Mejor 3A" values={selected.map((f) => f.bestRent3a)} isDark={isDark} formatter={rentFormatter} />
             <CompareRow label="Mejor 5A" values={selected.map((f) => f.bestRent5a)} isDark={isDark} formatter={rentFormatter} />
           </View>
+          </ScrollView>
         )}
 
         {selected.length >= 2 && (
@@ -785,10 +787,10 @@ export default function ComparadorScreen() {
                   testID={`modal-fund-${item.foRun}`}
                 >
                   <View pointerEvents="none" style={{ flex: 1 }}>
-                    <Text style={[styles.modalItemName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+                    <Text style={[styles.modalItemName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>
                       {item.nombre}
                     </Text>
-                    <Text style={[styles.modalItemAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+                    <Text style={[styles.modalItemAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]} numberOfLines={1}>
                       {item.agf} · {item.moneda} · {item.categoria} · {item.seriesCount} series
                     </Text>
                   </View>
@@ -864,7 +866,7 @@ const styles = StyleSheet.create({
   },
   tableHeaderText: { fontSize: 11, textAlign: "center" as const, lineHeight: 15 },
   compareRow: { flexDirection: "row", paddingVertical: 12, paddingHorizontal: 12, borderBottomWidth: 1 },
-  compareLabel: { width: 80, justifyContent: "center" },
+  compareLabel: { width: 80, justifyContent: "center", flexShrink: 0 },
   compareLabelText: { fontSize: 12 },
   compareValue: { flex: 1, justifyContent: "center", alignItems: "center" },
   compareValueText: { fontSize: 12, textAlign: "center" as const },

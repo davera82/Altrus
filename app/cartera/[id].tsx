@@ -26,6 +26,7 @@ import PieChart from "@/components/PieChart";
 import LineChart from "@/components/LineChart";
 import CalendarPicker from "@/components/CalendarPicker";
 import { generatePortfolioReportHTML } from "@/lib/portfolio-report";
+import DisclaimerBanner from "@/components/DisclaimerBanner";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
@@ -168,6 +169,7 @@ function getReturnPeriodRange(key: string, inceptionDate: string | null): string
 }
 
 function fmtCurrency(val: number): string {
+  if (val == null || !isFinite(val) || isNaN(val)) return "$0";
   if (val >= 1_000_000_000) return `$${(val / 1_000_000_000).toFixed(1)}B`;
   if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
   if (val >= 1_000) return `$${(val / 1_000).toFixed(0)}K`;
@@ -175,7 +177,7 @@ function fmtCurrency(val: number): string {
 }
 
 function fmtPct(val: number | null): string {
-  if (val == null) return "—";
+  if (val == null || !isFinite(val) || isNaN(val)) return "—";
   const sign = val > 0 ? "+" : "";
   return `${sign}${val.toFixed(2)}%`;
 }
@@ -227,10 +229,11 @@ export default function PortfolioDetailScreen() {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [txLoading, setTxLoading] = useState(false);
 
-  const { data, isLoading, refetch } = useQuery<PortfolioDetail>({
+  const { data, isLoading, isError, error, refetch } = useQuery<PortfolioDetail>({
     queryKey: ["/api/portfolios", id],
     staleTime: 1000 * 15,
     enabled: !!id,
+    retry: 2,
   });
 
   const twrData = data?.twr;
@@ -438,11 +441,37 @@ export default function PortfolioDetailScreen() {
     }
   }, [txFrom, txTo, id]);
 
-  if (isLoading || !data) {
+  if (isLoading && !data) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
         <ActivityIndicator size="large" color={Colors.emerald} style={{ marginTop: 100 }} />
+      </View>
+    );
+  }
+
+  if (isError || (!isLoading && !data)) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 32 }}>
+          <Ionicons name="warning-outline" size={48} color={colors.textTertiary} />
+          <Text style={{ color: colors.text, fontSize: 18, fontFamily: "Inter_600SemiBold", marginTop: 16, textAlign: "center" }}>
+            No se pudo cargar la cartera
+          </Text>
+          <Text style={{ color: colors.textSecondary, fontSize: 14, fontFamily: "Inter_400Regular", marginTop: 8, textAlign: "center" }}>
+            {error?.message || "Ocurrió un error inesperado. Intenta nuevamente."}
+          </Text>
+          <TouchableOpacity
+            onPress={() => refetch()}
+            style={{ marginTop: 20, backgroundColor: Colors.emerald, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 }}
+          >
+            <Text style={{ color: "#FFF", fontFamily: "Inter_600SemiBold", fontSize: 14 }}>Reintentar</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12 }}>
+            <Text style={{ color: Colors.emerald, fontFamily: "Inter_500Medium", fontSize: 14 }}>Volver</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -498,8 +527,8 @@ export default function PortfolioDetailScreen() {
 
   const InfoRow = ({ label, value, valueColor }: { label: string; value: string; valueColor?: string }) => (
     <View style={[styles.infoRow, { borderBottomColor: colors.separator }]}>
-      <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>{label}</Text>
-      <Text style={[styles.infoValue, { color: valueColor || colors.text }]}>{value}</Text>
+      <Text style={[styles.infoLabel, { color: colors.textSecondary }]} numberOfLines={1}>{label}</Text>
+      <Text style={[styles.infoValue, { color: valueColor || colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{value}</Text>
     </View>
   );
 
@@ -565,7 +594,7 @@ export default function PortfolioDetailScreen() {
                 <View key={p.key} style={[styles.returnCell, { borderColor: colors.separator }]}>
                   <Text style={[styles.returnLabel, { color: colors.textSecondary }]}>{p.label}</Text>
                   {dateRange ? <Text style={{ fontSize: 8, color: colors.textTertiary, marginTop: 1 }}>{dateRange}</Text> : null}
-                  <Text style={[styles.returnValue, { color: val != null ? (val >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
+                  <Text style={[styles.returnValue, { color: val != null ? (val >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {fmtPct(val)}
                   </Text>
                 </View>
@@ -1083,7 +1112,7 @@ export default function PortfolioDetailScreen() {
                     <TouchableOpacity onPress={() => router.push(`/fondo/${h.foRun}`)}>
                       <Text style={[styles.holdingName, { color: Colors.emerald }]} numberOfLines={1}>{h.nombre}</Text>
                     </TouchableOpacity>
-                    <Text style={[styles.holdingMeta, { color: colors.textSecondary }]}>
+                    <Text style={[styles.holdingMeta, { color: colors.textSecondary }]} numberOfLines={2}>
                       {h.agf} · Serie {h.serie} · {h.moneda} · {new Date(h.purchaseDate).toLocaleDateString("es-CL")}
                     </Text>
                   </View>
@@ -1187,6 +1216,8 @@ export default function PortfolioDetailScreen() {
             </Text>
           )}
         </SectionCard>
+
+        <DisclaimerBanner compact />
 
         <TouchableOpacity style={styles.exportBtn} onPress={handleExportPDF} activeOpacity={0.8}>
           <Ionicons name="download-outline" size={20} color="#FFF" />
@@ -1494,7 +1525,7 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 },
   sectionTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold", flex: 1 },
   returnsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  returnCell: { width: "30%" as any, borderWidth: 1, borderRadius: 10, padding: 10, alignItems: "center" },
+  returnCell: { flex: 1, minWidth: "28%" as any, borderWidth: 1, borderRadius: 10, padding: 10, alignItems: "center" },
   returnLabel: { fontSize: 11, fontFamily: "Inter_500Medium" },
   returnValue: { fontSize: 14, fontFamily: "Inter_700Bold", marginTop: 4 },
   fxYtdRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 10, borderWidth: 1, padding: 12, marginTop: 12 },
@@ -1542,9 +1573,9 @@ const styles = StyleSheet.create({
   holdingStatVal: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginTop: 2 },
   emptyHoldings: { alignItems: "center", paddingVertical: 24 },
   emptyHText: { fontSize: 15, fontFamily: "Inter_500Medium", marginTop: 8 },
-  infoRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1 },
-  infoLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  infoValue: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  infoRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1, gap: 8 },
+  infoLabel: { fontSize: 13, fontFamily: "Inter_400Regular", flexShrink: 1 },
+  infoValue: { fontSize: 13, fontFamily: "Inter_600SemiBold", flexShrink: 0 },
   exportBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
     backgroundColor: Colors.emerald, borderRadius: 14, paddingVertical: 16, marginTop: 4,

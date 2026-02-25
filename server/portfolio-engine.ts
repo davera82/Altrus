@@ -68,6 +68,11 @@ function findFx(dolarData: DolarHistorico[], target: string): number | null {
   return d ? d.valor : null;
 }
 
+function safeNum(v: number): number {
+  if (v == null || !isFinite(v) || isNaN(v)) return 0;
+  return v;
+}
+
 function posValueInPortfolioCurrency(
   units: number,
   price: number,
@@ -76,13 +81,13 @@ function posValueInPortfolioCurrency(
   dolarData: DolarHistorico[],
   date: string,
 ): { value: number; fx: number | null } {
-  let value = units * price;
+  let value = safeNum(units * price);
   let fx: number | null = null;
   if (moneda !== portfolioCurrency) {
     fx = findFx(dolarData, date);
-    if (!fx) return { value: 0, fx: null };
-    if (moneda === "USD" && portfolioCurrency === "CLP") value *= fx;
-    else if (moneda === "CLP" && portfolioCurrency === "USD") value /= fx;
+    if (!fx || fx <= 0) return { value: 0, fx: null };
+    if (moneda === "USD" && portfolioCurrency === "CLP") value = safeNum(value * fx);
+    else if (moneda === "CLP" && portfolioCurrency === "USD") value = safeNum(value / fx);
   }
   return { value, fx };
 }
@@ -93,6 +98,7 @@ export async function calculateTWR(
   _foRunCurrencies: Map<number, Set<string>>,
 ): Promise<TWRResult | null> {
   const audit: string[] = [];
+  try {
   audit.push(`=== TWR ENGINE START (portfolio ${portfolioId}) ===`);
 
   const portfolio = await storage.getPortfolio(portfolioId);
@@ -184,11 +190,13 @@ export async function calculateTWR(
         );
 
         if (vPrev.value <= 0) continue;
+        const dayRet = (vToday.value / vPrev.value) - 1;
+        if (!isFinite(dayRet) || isNaN(dayRet)) continue;
         totalValuePrev += vPrev.value;
         posReturns.push({
           key,
           weight: vPrev.value,
-          ret: (vToday.value / vPrev.value) - 1,
+          ret: dayRet,
         });
       }
 
@@ -200,7 +208,8 @@ export async function calculateTWR(
         }
 
         const prevVC = VC;
-        VC = VC * (1 + portfolioReturnDay);
+        VC = safeNum(VC * (1 + portfolioReturnDay));
+        if (VC <= 0) VC = prevVC;
 
         if (dailyValues.length < 10 || Math.abs(portfolioReturnDay) > 0.003) {
           const parts = posReturns.map(pr =>
@@ -319,20 +328,25 @@ export async function calculateTWR(
   const volatility = calculateVolatility(dailyValues, audit);
 
   return {
-    sinceInception,
+    sinceInception: safeNum(sinceInception),
     sinceInceptionCLP: null,
-    mtd: periodReturns.mtd ?? null,
-    ytd: periodReturns.ytd ?? null,
-    m3: periodReturns.m3 ?? null,
-    m6: periodReturns.m6 ?? null,
-    y1: periodReturns.y1 ?? null,
-    y3: periodReturns.y3 ?? null,
-    y5: periodReturns.y5 ?? null,
-    portfolioVolatility: volatility,
-    currentCuota: Math.round(currentCuota * 100) / 100,
+    mtd: periodReturns.mtd != null ? safeNum(periodReturns.mtd) : null,
+    ytd: periodReturns.ytd != null ? safeNum(periodReturns.ytd) : null,
+    m3: periodReturns.m3 != null ? safeNum(periodReturns.m3) : null,
+    m6: periodReturns.m6 != null ? safeNum(periodReturns.m6) : null,
+    y1: periodReturns.y1 != null ? safeNum(periodReturns.y1) : null,
+    y3: periodReturns.y3 != null ? safeNum(periodReturns.y3) : null,
+    y5: periodReturns.y5 != null ? safeNum(periodReturns.y5) : null,
+    portfolioVolatility: volatility != null ? safeNum(volatility) : null,
+    currentCuota: safeNum(Math.round(currentCuota * 100) / 100),
     dailyValues,
     auditLog: audit,
   };
+  } catch (err) {
+    audit.push(`FATAL ERROR: ${(err as Error).message}`);
+    console.error("[TWR] Fatal error in calculateTWR:", (err as Error).message);
+    return null;
+  }
 }
 
 export async function computePositionValues(
@@ -341,6 +355,7 @@ export async function computePositionValues(
   fundDataMap: Map<string, any>,
 ): Promise<PortfolioSnapshot> {
   const audit: string[] = [];
+  try {
   audit.push(`=== POSITION VALUES at ${targetDate} ===`);
 
   const portfolio = await storage.getPortfolio(portfolioId);
@@ -448,7 +463,12 @@ export async function computePositionValues(
   }
 
   audit.push(`TOTAL: ${totalValue.toFixed(2)} ${portfolioCurrency}`);
-  return { totalValue, positions: positionValues, auditLog: audit };
+  return { totalValue: safeNum(totalValue), positions: positionValues, auditLog: audit };
+  } catch (err) {
+    audit.push(`FATAL ERROR: ${(err as Error).message}`);
+    console.error("[PositionValues] Fatal error:", (err as Error).message);
+    return { totalValue: 0, positions: [], auditLog: audit };
+  }
 }
 
 function findSnapshot(values: DailySnapshot[], target: string): DailySnapshot | null {
@@ -484,9 +504,17 @@ function calculateVolatility(values: DailySnapshot[], audit: string[]): number |
 
   const mean = logReturns.reduce((s, v) => s + v, 0) / logReturns.length;
   const variance = logReturns.reduce((s, v) => s + (v - mean) ** 2, 0) / (logReturns.length - 1);
+  if (!isFinite(variance) || isNaN(variance) || variance < 0) {
+    audit.push(`Volatility: SKIP (invalid variance=${variance})`);
+    return null;
+  }
   const dailyStdev = Math.sqrt(variance);
   const annualized = dailyStdev * Math.sqrt(252);
   const result = Math.round(annualized * 10000) / 100;
+  if (!isFinite(result) || isNaN(result)) {
+    audit.push(`Volatility: SKIP (invalid result=${result})`);
+    return null;
+  }
 
   audit.push(`Volatility: ${logReturns.length} log returns, mean=${mean.toFixed(8)}, dailyσ=${dailyStdev.toFixed(8)}, annualizedσ=${result.toFixed(2)}%`);
   return result;
