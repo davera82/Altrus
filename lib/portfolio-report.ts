@@ -294,9 +294,9 @@ export function generatePortfolioReportHTML(data: ReportData): string {
 
   const headerBlock = `<div class="header">
     <div style="display:flex;align-items:center;gap:12px;">
-      <div class="logo-icon">C</div>
+      <div class="logo-icon">A</div>
       <div>
-        <div class="logo">CLARITY</div>
+        <div class="logo">ALTRUS</div>
         <div class="logo-sub">FONDOS MUTUOS CHILE</div>
       </div>
     </div>
@@ -548,14 +548,14 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
   <div class="disclaimer">
     <strong>Aviso Legal:</strong><br>
     Datos al ${longDate}.${metrics.dolarObservado ? ` D\u00f3lar Observado: $${metrics.dolarObservado.toFixed(2).replace(".", ",")}.` : ""}<br><br>
-    Este informe ha sido preparado por Clarity Fondos Chile con el objeto de brindar informaci\u00f3n al inversionista. No es una solicitud ni una oferta para comprar y vender ninguno de los instrumentos financieros que en \u00e9l se mencionan. Esta informaci\u00f3n y aqu\u00e9lla en la que est\u00e1 basado, ha sido obtenida en base a informaci\u00f3n p\u00fablica de fuentes que estimamos confiables (AAFM, CMF, BCCh). Sin embargo, esto no garantiza que ella sea exacta ni completa.<br><br>
+    Este informe ha sido preparado por Altrus con el objeto de brindar informaci\u00f3n al inversionista. No es una solicitud ni una oferta para comprar y vender ninguno de los instrumentos financieros que en \u00e9l se mencionan. Esta informaci\u00f3n y aqu\u00e9lla en la que est\u00e1 basado, ha sido obtenida en base a informaci\u00f3n p\u00fablica de fuentes que estimamos confiables (AAFM, CMF, BCCh). Sin embargo, esto no garantiza que ella sea exacta ni completa.<br><br>
     Inf\u00f3rmese de las caracter\u00edsticas esenciales de la inversi\u00f3n en cuotas de fondos mutuos, las que se encuentran contenidas en su reglamento interno. La rentabilidad o ganancia obtenida en el pasado por los fondos mutuos no garantiza que ella se repita en el futuro. Los valores de las cuotas de los fondos mutuos son variables.<br><br>
     Las rentabilidades se\u00f1aladas son nominales y corresponden a retornos ponderados por patrimonio${useTWR ? ', calculados mediante metodolog\u00eda TWR (Time-Weighted Return) ajustada por flujos de caja' : ''}. Las rentabilidades no consideran comisiones de entrada/salida que pudieren aplicar.
     ${metrics.hasMixedCurrencies ? '<br><br>Para fondos en USD, la conversi\u00f3n a CLP utiliza el tipo de cambio d\u00f3lar observado publicado por el Banco Central de Chile.' : ''}
   </div>
 
   <div class="footer">
-    Clarity Fondos Chile &mdash; ${longDate} &mdash; Fuentes: AAFM &middot; CMF &middot; Mindicador.cl (BCCh)
+    Altrus &mdash; ${longDate} &mdash; Fuentes: AAFM &middot; CMF &middot; Mindicador.cl (BCCh)
   </div>
 </div>
 

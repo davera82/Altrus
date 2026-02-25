@@ -104,7 +104,7 @@ const legalTopics: EducationTopic[] = [
     content: [
       "La informacion contenida en esta aplicacion es de caracter referencial e informativo. No constituye una oferta, solicitud, recomendacion o asesoria de inversion en los terminos de la Ley N° 18.045 de Mercado de Valores, la Ley N° 20.712 de Fondos Mutuos, ni de la Norma de Caracter General N° 311 de la CMF.",
       "Las rentabilidades pasadas no garantizan rentabilidades futuras. Los fondos mutuos no son depositos, no cuentan con garantia estatal, y su valor puede subir o bajar segun las condiciones de mercado.",
-      "Clarity Fondos Chile no es una administradora de fondos, corredora de bolsa, ni entidad regulada por la Comision para el Mercado Financiero (CMF). Esta aplicacion solo recopila y presenta informacion publica disponible.",
+      "Altrus no es una administradora de fondos, corredora de bolsa, ni entidad regulada por la Comision para el Mercado Financiero (CMF). Esta aplicacion solo recopila y presenta informacion publica disponible.",
       "Antes de tomar cualquier decision de inversion, se recomienda consultar con un asesor financiero debidamente inscrito en el Registro de Asesores de Inversion de la CMF, y revisar el Reglamento Interno y el folleto informativo del fondo disponibles en cmfchile.cl.",
     ],
     tip: "Nunca inviertas dinero que necesitas a corto plazo sin consultar con un profesional financiero.",

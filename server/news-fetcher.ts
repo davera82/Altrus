@@ -115,7 +115,7 @@ function fetchRaw(url: string): Promise<string> {
       {
         timeout: 10000,
         headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; ClarityFondos/1.0)",
+          "User-Agent": "Mozilla/5.0 (compatible; Altrus/1.0)",
           Accept: "application/rss+xml, application/xml, text/xml, */*",
         },
       },

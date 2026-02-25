@@ -399,7 +399,7 @@ export default function DashboardScreen() {
         <View style={styles.headerContent}>
           <View>
             <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>
-              Clarity Fondos
+              Altrus
             </Text>
             <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
               {fechaCierre ? `Datos al cierre del ${fechaCierre}` : "Fondos Mutuos Chile"}
@@ -612,7 +612,7 @@ export default function DashboardScreen() {
           colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
           style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
         >
-          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Clarity Fondos</Text>
+          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Altrus</Text>
           <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
             Cargando datos AAFM...
           </Text>

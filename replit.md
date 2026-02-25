@@ -1,7 +1,7 @@
-# Clarity Fondos Chile
+# Altrus
 
 ## Overview
-Clarity Fondos Chile is a mobile application designed for comparing Chilean mutual funds (Fondos Mutuos). It allows users to analyze funds based on profitability, total expense ratio (TAC), volatility, and risk. The project aims to provide comprehensive tools for financial education and portfolio management, leveraging real-time financial data to help users make informed investment decisions. The long-term vision includes becoming a leading platform for mutual fund analysis and personal finance management in Chile, offering transparent and accessible financial insights.
+Altrus is a mobile application designed for comparing Chilean mutual funds (Fondos Mutuos). It allows users to analyze funds based on profitability, total expense ratio (TAC), volatility, and risk. The project aims to provide comprehensive tools for financial education and portfolio management, leveraging real-time financial data to help users make informed investment decisions. The long-term vision includes becoming a leading platform for mutual fund analysis and personal finance management in Chile, offering transparent and accessible financial insights.
 
 ## User Preferences
 - The AI should maintain a formal Spanish communication style ("usted").
@@ -36,7 +36,7 @@ The application is built using Expo + React Native for the frontend and an Expre
 - `server/cmf-cartera-fetcher.ts` scrapes CMF for investment portfolio data, including asset allocation and country of origin, with a 24-hour cache.
 - `server/valor-cuota-fetcher.ts` and `server/dolar-historico-fetcher.ts` fetch historical share prices and exchange rates for custom return calculations.
 - `server/portfolio-engine.ts` implements TWR (Time-Weighted Return) quota-based valuation: VC starts at 100, moves only by weighted fund returns (`VC_t = VC_{t-1} × (1 + Σ(w_i × r_i))`), cash flows add/remove portfolio units at current VC. Includes `computePositionValues()` for market value at any date (used for patrimonio actualizado and market-value-weighted distributions), and volatility from log returns (σ×√252). Contribution analysis uses daily attribution with linking factor: each day computes RL_t = Σ(w_{i,t-1} × r_local_{i,t}) and EFX_t = R_portfolio_t - RL_t; daily contributions are scaled by linking factor L_t = V_{t-1}/V_0 (compoundFactor) before accumulation, making Σ(C_local_i × L_t) + Σ(EFX_t × L_t) = geometric portfolio return exactly. API enforces identity by computing fxContribution = returnPct - assetContribution after rounding. MTD period starts from last day of previous month; YTD from Dec 31 of previous year (financial standard). **T+1 FX Rule**: For CLP portfolios with USD funds, the last day of any report uses the next business day's Dólar Observado (T+1) for valuing USD positions. `findFxForward()` finds the strictly next available FX rate after T. Prior days always use standard (backward-looking) FX. Transactions use trade-date FX. FX data range is extended +7 days to ensure T+1 availability even over weekends/holidays. This applies consistently across `calculateTWR`, `computeDailyAttribution`, and `computePositionValues` (via `useTPlus1Fx` parameter). Audit logs are maintained in backend only (not exposed in UI).
-- An AI chat assistant, "Clarity," powered by OpenAI (gpt-5.2), is integrated via `server/chat-handler.ts`. It provides fund data summaries and streams SSE responses.
+- An AI chat assistant, "Altrus," powered by OpenAI (gpt-5.2), is integrated via `server/chat-handler.ts`. It provides fund data summaries and streams SSE responses.
 
 **Data Model:**
 - `CMFFondo`: Represents individual fund series with detailed return, risk, and metadata.
@@ -58,7 +58,7 @@ The application is built using Expo + React Native for the frontend and an Expre
     - TAC Excel files for fallback TAC data.
     - CMF cartera de inversiones page for portfolio holdings data.
 - **mindicador.cl:** For historical dólar observado and other Chilean market indicators (UF, UTM, Dólar Obs, IPC, TPM).
-- **OpenAI (gpt-5.2):** For the "Clarity" AI chat assistant.
+- **OpenAI (gpt-5.2):** For the "Altrus" AI chat assistant.
 - **PostgreSQL:** Database for portfolio management features, managed with Drizzle ORM.
 - **Google Fonts:** Inter font family via `@expo-google-fonts/inter`.
 - **expo-print & expo-sharing:** For PDF report generation.

@@ -396,7 +396,7 @@ function ChatModal({ onClose }: { onClose: () => void }) {
         <Ionicons name="chatbubbles" size={40} color={colors.tint} />
       </View>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
-        Hola, soy Clarity
+        Hola, soy Altrus
       </Text>
       <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
         Consulta información sobre fondos mutuos chilenos: rentabilidad, riesgo, costos y comparaciones.
@@ -423,7 +423,7 @@ function ChatModal({ onClose }: { onClose: () => void }) {
           <Ionicons name="chevron-down" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Clarity</Text>
+          <Text style={styles.headerTitle}>Altrus</Text>
           <Text style={styles.headerSubtitle}>
             {isTyping ? "escribiendo..." : "Información de Fondos Mutuos"}
           </Text>

@@ -33,7 +33,7 @@ const sections: LegalSection[] = [
     icon: "lock-closed-outline",
     title: "Politica de Privacidad",
     paragraphs: [
-      "Clarity Fondos Chile respeta su privacidad. Esta aplicacion no requiere registro, autenticacion ni creacion de cuentas de usuario.",
+      "Altrus respeta su privacidad. Esta aplicacion no requiere registro, autenticacion ni creacion de cuentas de usuario.",
       "Datos almacenados: La unica informacion que se almacena son las carteras de inversion que usted crea voluntariamente dentro de la aplicacion (nombres de cartera, fondos seleccionados, montos y fechas de transacciones). Estos datos se guardan en un servidor seguro y no estan vinculados a ningun dato personal identificable.",
       "Datos NO recopilados: No recopilamos nombre, correo electronico, telefono, ubicacion, identificadores del dispositivo ni ningun otro dato personal. No utilizamos cookies de seguimiento, analytics de terceros ni herramientas de perfilamiento.",
       "Comparticion de datos: No compartimos, vendemos ni transferimos datos a terceros. Los datos financieros mostrados (rentabilidades, TAC, composicion de cartera) provienen de fuentes publicas oficiales y no contienen informacion personal.",
@@ -48,9 +48,9 @@ const sections: LegalSection[] = [
     icon: "document-text-outline",
     title: "Terminos de Uso",
     paragraphs: [
-      "Clarity Fondos Chile es una herramienta informativa y educativa. Al utilizar esta aplicacion, usted acepta los siguientes terminos:",
+      "Altrus es una herramienta informativa y educativa. Al utilizar esta aplicacion, usted acepta los siguientes terminos:",
       "1. Proposito informativo: La informacion presentada es de caracter referencial. No constituye una oferta, solicitud, recomendacion ni asesoria de inversion en los terminos de la Ley N° 18.045 de Mercado de Valores ni de la Ley N° 20.712 de Fondos Mutuos.",
-      "2. No somos entidad regulada: Clarity Fondos Chile no es una administradora de fondos mutuos, corredora de bolsa, agente de valores ni entidad regulada por la Comision para el Mercado Financiero (CMF).",
+      "2. No somos entidad regulada: Altrus no es una administradora de fondos mutuos, corredora de bolsa, agente de valores ni entidad regulada por la Comision para el Mercado Financiero (CMF).",
       "3. Riesgo de inversion: Las rentabilidades pasadas no garantizan rentabilidades futuras. Los fondos mutuos no son depositos, no cuentan con garantia estatal, y su valor puede subir o bajar segun condiciones de mercado.",
       "4. Responsabilidad del usuario: Las decisiones de inversion son responsabilidad exclusiva del usuario. Se recomienda consultar con un asesor financiero debidamente inscrito en el Registro de Asesores de la CMF antes de invertir.",
       "5. Precision de datos: Si bien nos esforzamos por presentar informacion precisa y actualizada, no garantizamos la exactitud, completitud ni oportunidad de los datos. Para informacion oficial, consulte directamente las fuentes primarias.",
@@ -338,7 +338,7 @@ export default function LegalScreen() {
               { color: colors.textTertiary, fontFamily: "Inter_400Regular" },
             ]}
           >
-            Clarity Fondos Chile v1.0
+            Altrus v1.0
           </Text>
           <Text
             style={[
