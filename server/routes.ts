@@ -1307,8 +1307,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const fundKey = `${h.foRun}-${h.serie}`;
         const fund = fundMap.get(fundKey);
         const serieMoneda2 = fund?.moneda || "CLP";
-        const fundCurr2 = foRunCurrencies2.get(h.foRun);
-        const effectiveMoneda = (serieMoneda2 === "CLP" && fundCurr2 && fundCurr2.has("USD")) ? "USD" : serieMoneda2;
 
         const posStartValue = startValueByFund.get(fundKey) || 0;
         const weightPct = patrimonioInicial > 0 ? posStartValue / patrimonioInicial : 0;
@@ -1336,7 +1334,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               foRun: h.foRun,
               serie: h.serie,
               nombre: fund?.nombre || `Fondo ${h.foRun}`,
-              moneda: effectiveMoneda,
+              moneda: serieMoneda2,
               amountInvested: Math.round(posStartValue * 100) / 100,
               fromDate: returnData.fromDate,
               toDate: returnData.toDate,
@@ -1354,7 +1352,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             holdingResults.push({
               holdingId: h.id, foRun: h.foRun, serie: h.serie,
               nombre: fund?.nombre || `Fondo ${h.foRun}`,
-              moneda: effectiveMoneda,
+              moneda: serieMoneda2,
               amountInvested: Math.round(posStartValue * 100) / 100,
               fromDate, toDate,
               startPrice: null, endPrice: null,
@@ -1369,7 +1367,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           holdingResults.push({
             holdingId: h.id, foRun: h.foRun, serie: h.serie,
             nombre: fund?.nombre || `Fondo ${h.foRun}`,
-            moneda: effectiveMoneda,
+            moneda: serieMoneda2,
             amountInvested: Math.round(posStartValue * 100) / 100,
             fromDate, toDate,
             startPrice: null, endPrice: null,

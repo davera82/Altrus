@@ -1298,13 +1298,17 @@ export default function PortfolioDetailScreen() {
                       style={[styles.fundItem, { borderColor: colors.separator }]}
                       onPress={() => {
                         setSelectedFoRun(item.foRun);
-                        if (item.series.length === 1) setSelectedSerie(item.series[0].serie);
+                        if (item.series.length === 1) {
+                          setSelectedSerie(item.series[0].serie);
+                        } else {
+                          setSelectedSerie("");
+                        }
                         setAddStep("details");
                       }}
                     >
                       <Text style={[styles.fundItemName, { color: colors.text }]} numberOfLines={1}>{item.nombre}</Text>
                       <Text style={[styles.fundItemMeta, { color: colors.textSecondary }]}>
-                        {item.agf} · {item.categoria} · {item.seriesCount} serie{item.seriesCount !== 1 ? "s" : ""}
+                        {item.agf} · {item.categoria} · {[...new Set(item.series.map((s: any) => s.moneda || "CLP"))].join("/")} · {item.seriesCount} serie{item.seriesCount !== 1 ? "s" : ""}
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -1316,7 +1320,9 @@ export default function PortfolioDetailScreen() {
             ) : (
               <ScrollView>
                 <Text style={[styles.detailFundName, { color: colors.text }]}>{selectedFund?.nombre}</Text>
-                <Text style={[styles.detailFundMeta, { color: colors.textSecondary }]}>{selectedFund?.agf}</Text>
+                <Text style={[styles.detailFundMeta, { color: colors.textSecondary }]}>
+                  {selectedFund?.agf} · {selectedFund ? [...new Set(selectedFund.series.map((s: any) => s.moneda || "CLP"))].join("/") : ""}
+                </Text>
 
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Serie</Text>
                 <View style={styles.seriesChips}>
@@ -1327,7 +1333,7 @@ export default function PortfolioDetailScreen() {
                       onPress={() => setSelectedSerie(s.serie)}
                     >
                       <Text style={[styles.serieChipText, { color: selectedSerie === s.serie ? "#FFF" : colors.chipText }]}>
-                        {s.serie}
+                        {s.serie} · {s.moneda || "CLP"}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -1344,7 +1350,11 @@ export default function PortfolioDetailScreen() {
                 </View>
 
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  Monto Invertido ({selectedSerie && selectedFund ? (selectedFund.series.find(s => s.serie === selectedSerie)?.moneda || "CLP") : "CLP"})
+                  Monto Invertido {selectedSerie && selectedFund
+                    ? `(${selectedFund.series.find(s => s.serie === selectedSerie)?.moneda || "CLP"})`
+                    : selectedFund && selectedFund.series.length > 1
+                      ? ""
+                      : `(${selectedFund?.moneda || "CLP"})`}
                 </Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
