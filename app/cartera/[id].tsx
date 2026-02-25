@@ -802,7 +802,8 @@ export default function PortfolioDetailScreen() {
                 const withData = customReturns.holdings?.filter((h: any) => h.returnPct != null) || [];
                 if (withData.length === 0) return null;
                 const fxTotal = customReturns.consolidated?.fxContribution || 0;
-                const totalReturn = customReturns.consolidated?.twrReturnPct ?? customReturns.consolidated?.returnPct ?? 0;
+                const assetTotal = customReturns.consolidated?.assetContribution ?? 0;
+                const totalReturn = assetTotal + fxTotal;
                 const allBars: { label: string; value: number; foRun: number | null; isFx: boolean }[] = [
                   ...withData.map((h: any) => ({ label: h.nombre as string, value: (h.contribution || 0) as number, foRun: h.foRun as number, isFx: false })),
                   { label: "FX Contribution", value: fxTotal, foRun: null, isFx: true },

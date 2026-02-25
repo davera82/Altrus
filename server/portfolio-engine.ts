@@ -583,6 +583,7 @@ export async function computeDailyAttribution(
   const fundContribAccum = new Map<string, number>();
   let fxContribAccum = 0;
   let cumulativeReturn = 0;
+  let compoundFactor = 1;
   let prevDate: string | null = null;
   let initialized = false;
   let inPeriod = false;
@@ -593,7 +594,7 @@ export async function computeDailyAttribution(
     if (initialized && prevDate && positions.size > 0 && date >= fromDate) {
       inPeriod = true;
       let totalValuePrev = 0;
-      const posData: { key: string; wLocal: number; wTotal: number; rLocal: number; rTotal: number }[] = [];
+      const posData: { key: string; wLocal: number; rLocal: number; rTotal: number }[] = [];
 
       for (const [key, pos] of positions) {
         if (pos.units <= 0) continue;
@@ -615,31 +616,33 @@ export async function computeDailyAttribution(
         if (!isFinite(rTotal) || isNaN(rTotal)) continue;
 
         totalValuePrev += vPrev.value;
-        posData.push({ key, wLocal: vPrev.value, wTotal: vPrev.value, rLocal, rTotal });
+        posData.push({ key, wLocal: vPrev.value, rLocal, rTotal });
       }
 
       if (totalValuePrev > 0) {
         let RL_t = 0;
         let R_portfolio_t = 0;
 
+        const L_t = compoundFactor;
+
         for (const p of posData) {
           const w = p.wLocal / totalValuePrev;
           const cLocal = w * p.rLocal;
-          const cTotal = w * p.rTotal;
 
           RL_t += cLocal;
-          R_portfolio_t += cTotal;
+          R_portfolio_t += w * p.rTotal;
 
           const prev = fundContribAccum.get(p.key) || 0;
-          fundContribAccum.set(p.key, prev + cLocal * 100);
+          fundContribAccum.set(p.key, prev + cLocal * L_t * 100);
         }
 
         const EFX_t = R_portfolio_t - RL_t;
-        fxContribAccum += EFX_t * 100;
-        cumulativeReturn = ((1 + cumulativeReturn / 100) * (1 + R_portfolio_t) - 1) * 100;
+        fxContribAccum += EFX_t * L_t * 100;
+
+        compoundFactor *= (1 + R_portfolio_t);
+        cumulativeReturn = (compoundFactor - 1) * 100;
       }
     } else if (initialized && prevDate && positions.size > 0 && date < fromDate) {
-      // pre-period: just track positions, no attribution
     }
 
     while (txIdx < sortedTx.length && sortedTx[txIdx].date <= date) {
@@ -679,10 +682,13 @@ export async function computeDailyAttribution(
     audit.push(`${key}: C_local = ${val.toFixed(4)}%`);
     sumFundContrib += val;
   }
+  const linkedTotal = sumFundContrib + fxContribAccum;
+  const residual = linkedTotal - cumulativeReturn;
   audit.push(`Σ C_local = ${sumFundContrib.toFixed(4)}%`);
   audit.push(`FX_Contribution = ${fxContribAccum.toFixed(4)}%`);
-  audit.push(`Σ total = ${(sumFundContrib + fxContribAccum).toFixed(4)}%`);
+  audit.push(`Σ total (linked) = ${linkedTotal.toFixed(4)}%`);
   audit.push(`Cumulative portfolio return = ${cumulativeReturn.toFixed(4)}%`);
+  audit.push(`Linking factor residual = ${residual.toFixed(10)}%`);
 
   return {
     fundContributions: fundContribAccum,

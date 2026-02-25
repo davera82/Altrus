@@ -1379,9 +1379,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      const sumLocalContributions = holdingResults.reduce((s: number, h: any) => s + h.contribution, 0);
-      const fxContributionDaily = Math.round(dailyAttr.fxContribution * 10000) / 10000;
-      const portfolioReturn = Math.round(dailyAttr.portfolioReturn * 10000) / 10000;
+      const sumLocalContributionsRaw = Array.from(dailyAttr.fundContributions.values()).reduce((s, v) => s + v, 0);
+      const fxContributionRaw = dailyAttr.fxContribution;
+      const portfolioReturnRaw = dailyAttr.portfolioReturn;
+      const portfolioReturn = Math.round(portfolioReturnRaw * 10000) / 10000;
+      const assetContributionFinal = Math.round(sumLocalContributionsRaw * 10000) / 10000;
+      const fxContributionDaily = Math.round((portfolioReturn - assetContributionFinal) * 10000) / 10000;
 
       let twrCustomReturn: number | null = null;
       try {
@@ -1396,10 +1399,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch {}
 
       auditLog.push(`--- VERIFICATION ---`);
-      auditLog.push(`Σ C_local_i (daily) = ${sumLocalContributions.toFixed(4)}%`);
-      auditLog.push(`FX_Contribution (daily residual) = ${fxContributionDaily.toFixed(4)}%`);
-      auditLog.push(`Σ total = ${(sumLocalContributions + fxContributionDaily).toFixed(4)}%`);
-      auditLog.push(`Portfolio return (daily cumulative) = ${portfolioReturn.toFixed(4)}%`);
+      auditLog.push(`Σ C_local_i (raw) = ${sumLocalContributionsRaw.toFixed(8)}%`);
+      auditLog.push(`FX_Contribution (raw) = ${fxContributionRaw.toFixed(8)}%`);
+      auditLog.push(`Σ total (raw) = ${(sumLocalContributionsRaw + fxContributionRaw).toFixed(8)}%`);
+      auditLog.push(`Portfolio return (raw) = ${portfolioReturnRaw.toFixed(8)}%`);
+      auditLog.push(`Residual (raw) = ${(sumLocalContributionsRaw + fxContributionRaw - portfolioReturnRaw).toFixed(10)}%`);
+      auditLog.push(`API: asset=${assetContributionFinal} fx=${fxContributionDaily} sum=${assetContributionFinal + fxContributionDaily} ret=${portfolioReturn}`);
       auditLog.push(`TWR custom return: ${twrCustomReturn?.toFixed(2) ?? "N/A"}%`);
       auditLog.push(`Rentabilidad neta (patrimonio-based) = ${rentabilidadNeta?.toFixed(2) ?? "N/A"}%`);
 
@@ -1416,7 +1421,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           holdingsWithData: holdingResults.filter((h: any) => h.returnPct != null).length,
           totalHoldings: holdingResults.length,
           fxContribution: fxContributionDaily,
-          assetContribution: Math.round(sumLocalContributions * 10000) / 10000,
+          assetContribution: assetContributionFinal,
         },
         periodSummary: {
           patrimonioInicial: Math.round(patrimonioInicial * 100) / 100,
