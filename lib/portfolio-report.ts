@@ -70,18 +70,47 @@ function ageLabel(days: number): string {
   return m > 0 ? `${y} a\u00f1o${y > 1 ? "s" : ""} ${m} mes${m > 1 ? "es" : ""}` : `${y} a\u00f1o${y > 1 ? "s" : ""}`;
 }
 
-function donutCSS(slices: { label: string; pct: number; color: string }[], size: number): string {
+function donutSVG(slices: { label: string; pct: number; color: string }[], size: number): string {
   if (slices.length === 0) return "";
-  let gradientParts: string[] = [];
-  let cumPct = 0;
+  const cx = size / 2;
+  const cy = size / 2;
+  const outerR = size / 2 - 1;
+  const innerR = outerR * 0.52;
+  let cumAngle = -90;
+  const paths: string[] = [];
+
   for (const s of slices) {
-    const start = cumPct;
-    cumPct += s.pct;
-    gradientParts.push(`${s.color} ${start}% ${cumPct}%`);
+    if (s.pct <= 0) continue;
+    const sweepAngle = (s.pct / 100) * 360;
+    const startRad = (cumAngle * Math.PI) / 180;
+    const endRad = ((cumAngle + sweepAngle) * Math.PI) / 180;
+
+    const x1o = cx + outerR * Math.cos(startRad);
+    const y1o = cy + outerR * Math.sin(startRad);
+    const x2o = cx + outerR * Math.cos(endRad);
+    const y2o = cy + outerR * Math.sin(endRad);
+    const x1i = cx + innerR * Math.cos(endRad);
+    const y1i = cy + innerR * Math.sin(endRad);
+    const x2i = cx + innerR * Math.cos(startRad);
+    const y2i = cy + innerR * Math.sin(startRad);
+
+    const largeArc = sweepAngle > 180 ? 1 : 0;
+
+    if (s.pct >= 99.9) {
+      paths.push(
+        `<circle cx="${cx}" cy="${cy}" r="${outerR}" fill="${s.color}" />` +
+        `<circle cx="${cx}" cy="${cy}" r="${innerR}" fill="#FFFFFF" />`
+      );
+    } else {
+      paths.push(
+        `<path d="M ${x1o} ${y1o} A ${outerR} ${outerR} 0 ${largeArc} 1 ${x2o} ${y2o} L ${x1i} ${y1i} A ${innerR} ${innerR} 0 ${largeArc} 0 ${x2i} ${y2i} Z" fill="${s.color}" />`
+      );
+    }
+
+    cumAngle += sweepAngle;
   }
-  return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:conic-gradient(${gradientParts.join(", ")});display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-    <div style="width:${size * 0.52}px;height:${size * 0.52}px;border-radius:50%;background:#FFFFFF;"></div>
-  </div>`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="flex-shrink:0;">${paths.join("")}</svg>`;
 }
 
 function legendHTML(slices: { label: string; pct: number; color: string }[]): string {
@@ -445,14 +474,14 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
     <div>
       <div class="sub-title">Renta Variable vs Deuda</div>
       <div class="chart-block">
-        ${donutCSS(allocSlices, 110)}
+        ${donutSVG(allocSlices, 110)}
         <div class="chart-legend">${legendHTML(allocSlices)}</div>
       </div>
     </div>
     <div>
       <div class="sub-title">Moneda de los Fondos</div>
       <div class="chart-block">
-        ${donutCSS(currSlices, 110)}
+        ${donutSVG(currSlices, 110)}
         <div class="chart-legend">${legendHTML(currSlices)}</div>
       </div>
     </div>
@@ -463,14 +492,14 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
     ${catSlices.length > 0 ? `<div>
       <div class="sub-title">Categor\u00eda</div>
       <div class="chart-block">
-        ${donutCSS(catSlices.slice(0, 8), 100)}
+        ${donutSVG(catSlices.slice(0, 8), 100)}
         <div class="chart-legend">${legendHTML(catSlices.slice(0, 8))}</div>
       </div>
     </div>` : '<div></div>'}
     ${agfSlices.length > 0 ? `<div>
       <div class="sub-title">Administradora (AGF)</div>
       <div class="chart-block">
-        ${donutCSS(agfSlices.slice(0, 8), 100)}
+        ${donutSVG(agfSlices.slice(0, 8), 100)}
         <div class="chart-legend">${legendHTML(agfSlices.slice(0, 8))}</div>
       </div>
     </div>` : '<div></div>'}
@@ -481,14 +510,14 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
     ${instSlices.length > 0 ? `<div>
       <div class="sub-title">Clase de Activo</div>
       <div class="chart-block">
-        ${donutCSS(instSlices.slice(0, 8), 100)}
+        ${donutSVG(instSlices.slice(0, 8), 100)}
         <div class="chart-legend">${legendHTML(instSlices.slice(0, 8))}</div>
       </div>
     </div>` : '<div></div>'}
     ${riskSlices.length > 0 ? `<div>
       <div class="sub-title">Clasificaci\u00f3n de Riesgo</div>
       <div class="chart-block">
-        ${donutCSS(riskSlices.slice(0, 7), 100)}
+        ${donutSVG(riskSlices.slice(0, 7), 100)}
         <div class="chart-legend">${legendHTML(riskSlices.slice(0, 7))}</div>
       </div>
     </div>` : '<div></div>'}
