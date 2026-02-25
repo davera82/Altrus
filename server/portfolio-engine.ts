@@ -304,8 +304,8 @@ export async function calculateTWR(
 
   const now = new Date();
   const periodDates: Record<string, string> = {
-    mtd: new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split("T")[0],
-    ytd: `${now.getFullYear()}-01-01`,
+    mtd: new Date(now.getFullYear(), now.getMonth(), 0).toISOString().split("T")[0],
+    ytd: `${now.getFullYear() - 1}-12-31`,
     m3: new Date(new Date(now).setMonth(now.getMonth() - 3)).toISOString().split("T")[0],
     m6: new Date(new Date(now).setMonth(now.getMonth() - 6)).toISOString().split("T")[0],
     y1: new Date(new Date(now).setFullYear(now.getFullYear() - 1)).toISOString().split("T")[0],

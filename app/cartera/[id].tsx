@@ -36,8 +36,8 @@ interface TWRData {
   returns?: Record<string, number | null>;
   portfolioVolatility?: number | null;
   dataPoints?: number;
+  lastDataDate?: string | null;
   chartValues?: { date: string; cuota: number }[];
-  auditLog?: string[];
 }
 
 interface PortfolioDetail {
@@ -47,6 +47,7 @@ interface PortfolioDetail {
   metrics: {
     totalInvested: number;
     totalInvestedCLP: number;
+    patrimonioActualizado: number | null;
     holdingsCount: number;
     sinceInceptionReturn: number | null;
     sinceInceptionReturnCLP: number | null;
@@ -141,7 +142,7 @@ function getReturnPeriodRange(key: string, inceptionDate: string | null): string
   let start: Date;
   switch (key) {
     case "mtd":
-      start = new Date(now.getFullYear(), now.getMonth(), 1);
+      start = new Date(now.getFullYear(), now.getMonth(), 0);
       break;
     case "m3":
       start = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
@@ -150,7 +151,7 @@ function getReturnPeriodRange(key: string, inceptionDate: string | null): string
       start = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate());
       break;
     case "ytd":
-      start = new Date(now.getFullYear(), 0, 1);
+      start = new Date(now.getFullYear() - 1, 11, 31);
       break;
     case "y1":
       start = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
@@ -214,7 +215,6 @@ export default function PortfolioDetailScreen() {
   const [editCurrency, setEditCurrency] = useState("CLP");
 
   const [showRedeemModal, setShowRedeemModal] = useState(false);
-  const [showAuditLog, setShowAuditLog] = useState(false);
   const [redeemHoldingId, setRedeemHoldingId] = useState<string>("");
   const [redeemAmount, setRedeemAmount] = useState("");
   const [redeemDate, setRedeemDate] = useState("");
@@ -579,12 +579,12 @@ export default function PortfolioDetailScreen() {
             <InfoRow label="Fecha de Inicio" value={new Date(portfolio.inceptionDate + "T12:00:00").toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
           )}
           <InfoRow label="Fondos Activos" value={String(metrics.holdingsCount)} />
-          <InfoRow label={`Patrimonio al ${(() => { const d = new Date(); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; })()}`} value={fmtCurrency(displayAmount)} />
+          <InfoRow label={`Patrimonio al ${(() => { const dateStr = twrData?.lastDataDate; if (dateStr) { const d = new Date(dateStr + "T12:00:00"); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; } const d = new Date(); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; })()}`} value={fmtCurrency(metrics.patrimonioActualizado ?? displayAmount)} />
         </SectionCard>
 
         <SectionCard
           icon="bar-chart-2"
-          title="Rentabilidad Consolidada (TWR)"
+          title={`Rentabilidad Consolidada en ${displayCurrency}`}
         >
           <View style={styles.returnsGrid}>
             {activeReturnPeriods.map((p) => {
@@ -627,21 +627,6 @@ export default function PortfolioDetailScreen() {
             <Text style={[styles.twrNote, { color: colors.textTertiary, marginTop: 6 }]}>
               Basado en {twrData.dataPoints} observaciones diarias
             </Text>
-          )}
-          {twrData?.auditLog && twrData.auditLog.length > 0 && (
-            <View style={{ marginTop: 8 }}>
-              <TouchableOpacity onPress={() => setShowAuditLog(!showAuditLog)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}>
-                <Feather name={showAuditLog ? "chevron-down" : "chevron-right"} size={14} color={colors.textTertiary} />
-                <Text style={{ fontSize: 11, color: colors.textTertiary }}>Pasos de cálculo ({twrData.auditLog.length} líneas)</Text>
-              </TouchableOpacity>
-              {showAuditLog && (
-                <ScrollView style={{ maxHeight: 300, backgroundColor: isDark ? "#0D1117" : "#F8FAFC", borderRadius: 8, padding: 8, marginTop: 4 }} nestedScrollEnabled>
-                  {twrData.auditLog.map((line: string, idx: number) => (
-                    <Text key={idx} style={{ fontSize: 9, fontFamily: "monospace", color: colors.textSecondary, lineHeight: 14 }}>{line}</Text>
-                  ))}
-                </ScrollView>
-              )}
-            </View>
           )}
         </SectionCard>
 
@@ -726,11 +711,11 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Patrimonio Final</Text>
                     <Text style={[styles.customConsValue, { color: colors.text }]}>{fmtCurrency(customReturns.periodSummary.patrimonioFinal)}</Text>
                   </View>
-                  {customReturns.periodSummary.rentabilidadNeta != null && (
+                  {(customReturns.consolidated?.twrReturnPct ?? customReturns.periodSummary.rentabilidadNeta) != null && (
                     <View style={[styles.customConsRow, { borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8, marginTop: 4 }]}>
-                      <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Rentabilidad Neta</Text>
-                      <Text style={[styles.customConsValue, { color: customReturns.periodSummary.rentabilidadNeta >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
-                        {fmtPct(customReturns.periodSummary.rentabilidadNeta)}
+                      <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Rentabilidad Cartera</Text>
+                      <Text style={[styles.customConsValue, { color: (customReturns.consolidated?.twrReturnPct ?? customReturns.periodSummary.rentabilidadNeta) >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
+                        {fmtPct(customReturns.consolidated?.twrReturnPct ?? customReturns.periodSummary.rentabilidadNeta)}
                       </Text>
                     </View>
                   )}
@@ -744,43 +729,12 @@ export default function PortfolioDetailScreen() {
               )}
               {customReturns.consolidated && (
                 <View style={[styles.customConsolidated, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
-                  {customReturns.consolidated.twrReturnPct != null && (
-                    <View style={styles.customConsRow}>
-                      <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Retorno TWR</Text>
-                      <Text style={[styles.customConsValue, { color: customReturns.consolidated.twrReturnPct >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
-                        {fmtPct(customReturns.consolidated.twrReturnPct)}
-                      </Text>
-                    </View>
-                  )}
-                  <View style={styles.customConsRow}>
-                    <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Retorno Consolidado</Text>
-                    <Text style={[styles.customConsValue, { color: customReturns.consolidated.returnPct != null ? (customReturns.consolidated.returnPct >= 0 ? colors.positive : colors.negative) : colors.textTertiary }]}>
-                      {fmtPct(customReturns.consolidated.returnPct)}
-                    </Text>
-                  </View>
-                  {customReturns.consolidated.returnCLPPct != null && customReturns.consolidated.returnCLPPct !== customReturns.consolidated.returnPct && (
-                    <View style={styles.customConsRow}>
-                      <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Retorno en CLP</Text>
-                      <Text style={[styles.customConsValue, { color: customReturns.consolidated.returnCLPPct >= 0 ? colors.positive : colors.negative }]}>
-                        {fmtPct(customReturns.consolidated.returnCLPPct)}
-                      </Text>
-                    </View>
-                  )}
                   <View style={styles.customConsRow}>
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Fondos con datos</Text>
                     <Text style={[styles.customConsValue, { color: colors.text }]}>
                       {customReturns.consolidated.holdingsWithData}/{customReturns.consolidated.totalHoldings}
                     </Text>
                   </View>
-                  {customReturns.dolar?.variacion != null && (
-                    <View style={styles.customConsRow}>
-                      <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Var. Dólar Obs.</Text>
-                      <Text style={[styles.customConsValue, { color: customReturns.dolar.variacion >= 0 ? colors.positive : colors.negative }]}>
-                        {fmtPct(customReturns.dolar.variacion)}
-                        {customReturns.dolar.start && customReturns.dolar.end ? ` ($${customReturns.dolar.start.valor.toFixed(0)} → $${customReturns.dolar.end.valor.toFixed(0)})` : ""}
-                      </Text>
-                    </View>
-                  )}
                 </View>
               )}
 
@@ -890,21 +844,6 @@ export default function PortfolioDetailScreen() {
                 </View>
               )}
 
-              {customReturns?.auditLog && customReturns.auditLog.length > 0 && (
-                <View style={{ marginTop: 12 }}>
-                  <TouchableOpacity onPress={() => setShowAuditLog(!showAuditLog)} style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}>
-                    <Feather name={showAuditLog ? "chevron-down" : "chevron-right"} size={14} color={colors.textTertiary} />
-                    <Text style={{ fontSize: 11, color: colors.textTertiary }}>Pasos de cálculo ({customReturns.auditLog.length} líneas)</Text>
-                  </TouchableOpacity>
-                  {showAuditLog && (
-                    <ScrollView style={{ maxHeight: 300, backgroundColor: isDark ? "#0D1117" : "#F8FAFC", borderRadius: 8, padding: 8, marginTop: 4 }} nestedScrollEnabled>
-                      {customReturns.auditLog.map((line: string, idx: number) => (
-                        <Text key={idx} style={{ fontSize: 9, fontFamily: "monospace", color: colors.textSecondary, lineHeight: 14 }}>{line}</Text>
-                      ))}
-                    </ScrollView>
-                  )}
-                </View>
-              )}
             </View>
           )}
         </SectionCard>
@@ -1064,7 +1003,7 @@ export default function PortfolioDetailScreen() {
                 );
               })}
               <View style={[styles.tableRow, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderBottomColor: colors.separator }]}>
-                <Text style={[styles.tableCell, styles.tableFundCol, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>Consolidado (TWR)</Text>
+                <Text style={[styles.tableCell, styles.tableFundCol, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>Cartera</Text>
                 <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textTertiary }]}>—</Text>
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.textTertiary }]}>—</Text>
                 <Text style={[styles.tableCell, styles.tableColSm, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>100%</Text>

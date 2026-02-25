@@ -1,0 +1,41 @@
+Actúa como un Senior Fintech Developer. Necesito realizar ajustes precisos en el módulo de carteras para corregir errores de lógica, nombres de etiquetas y fallos en la interfaz de usuario.
+
+1. Ajustes en "Resumen de Cartera" (Dashboard Inicial):
+
+Título Dinámico: Cambiar la etiqueta de "Patrimonio" a: "Patrimonio al [Última Fecha de Datos Disponibles]". La fecha debe extraerse automáticamente del último registro de Valor Cuota disponible en la base de datos.
+
+Cálculo de Patrimonio: Asegúrate de que el monto mostrado sea el Patrimonio Actualizado (Unidades de cuotas actuales × Valor Cuota actual). No debe ser la suma nominal de aportes y rescates.
+
+2. Rentabilidad Consolidada y TWR:
+
+Título: Cambiar el título a "Rentabilidad Consolidada en [Moneda de la Cartera]".
+
+Limpieza de UI: Eliminar cualquier texto o log que muestre los pasos intermedios del cálculo. La interfaz debe mostrar solo el resultado final, manteniendo el código de cálculo en el backend.
+
+3. Sección "Principales Instrumentos" (Look-through):
+
+Cálculo Ponderado: En esta sección, el porcentaje (%) de cada instrumento debe calcularse ponderando el peso que tiene cada fondo dentro de la cartera total a la fecha del informe. (Ej: Si el Fondo A representa el 50% de la cartera y este tiene un 10% en Apple, la cartera muestra un 5% en Apple).
+
+4. Corrección de Bug en Calendarios:
+
+Sincronización de Fechas: Los calendarios de selección de fechas tienen un error de desfase (el día de la semana no coincide con el número del día). Debes asegurar que el componente de calendario utilice una librería de fechas estándar (como datetime de Python o el estándar de Streamlit) que garantice que los días (Lunes, Martes, etc.) correspondan exactamente a fechas reales del calendario gregoriano.
+
+5. Lógica de Períodos de Rentabilidad (Estándar Financiero):
+
+Rentabilidad MTD (Month-To-Date): Debe calcularse tomando como base el último día del mes anterior.
+
+Rentabilidad YTD (Year-To-Date): Debe calcularse tomando como base el último día del año anterior.
+
+6. Tabla de Rentabilidad por Fondo:
+
+Renombramiento: En la columna o fila donde dice "Consolidado (TWR)", cambiar el texto por "Cartera".
+
+7. Sección "Rentabilidad por Periodo Personalizado":
+
+Etiqueta Principal: Cambiar "Rentabilidad Neta" por "Rentabilidad Cartera". Este campo debe poblarse con los datos del retorno TWR calculado.
+
+Simplificación de la Sección: * Eliminar las subsecciones: "Retorno TWR", "Retorno Consolidado" y "Var Dólar Obs".
+
+Mantener únicamente la sección de "Fondos con Datos".
+
+Instrucción Adicional: Revisa que al aplicar estos cambios no se rompa la consistencia de los datos entre las diferentes pantallas de la aplicación. Prioriza una visualización limpia y profesional.

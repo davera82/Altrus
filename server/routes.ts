@@ -418,7 +418,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const srriAmounts = new Map<string, number>();
       const allInstrumentSlices = new Map<string, number>();
       const allRiskSlices = new Map<string, number>();
-      const allTopHoldings: { nombre: string; tipo: string; riesgo: string; moneda: string; pct: number; fundWeight: number }[] = [];
+      const allTopHoldings: { nombre: string; tipo: string; riesgo: string; moneda: string; pct: number; fundWeight: number; holdingKey: string }[] = [];
 
       const returnFields = ["rentMtd", "rent3m", "rent6m", "rentYtd", "rentNominal1a", "rentNominal3a", "rentNominal5a"] as const;
 
@@ -470,7 +470,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               allPaisSlices.set(s.label, (allPaisSlices.get(s.label) || 0) + (s.pct / 100) * amt);
             }
             for (const th of (cartera.topHoldings || [])) {
-              allTopHoldings.push({ ...th, fundWeight: amt });
+              allTopHoldings.push({ ...th, fundWeight: amt, holdingKey: fundKey });
             }
           }
 
@@ -522,11 +522,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         (enrichedHoldings[i] as any).currentAmount = amounts[i];
       }
 
+      let patrimonioActualizado: number | null = null;
+      let posValueMap = new Map<string, number>();
       try {
         const todayStr = new Date().toISOString().split("T")[0];
         const snap = await computePositionValues(req.params.id, todayStr, fundMap as any);
         if (snap.totalValue > 0) {
-          const posValueMap = new Map<string, number>();
+          patrimonioActualizado = Math.round(snap.totalValue * 100) / 100;
           for (const pos of snap.positions) {
             const key = `${pos.foRun}-${pos.serie}`;
             posValueMap.set(key, (posValueMap.get(key) || 0) + pos.valueInPortfolioCurrency);
@@ -537,6 +539,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             (enrichedHoldings[i] as any).weightPct = Math.round((marketVal / snap.totalValue) * 1000) / 10;
             (enrichedHoldings[i] as any).marketValue = Math.round(marketVal * 100) / 100;
           }
+          for (const th of allTopHoldings) {
+            const mktVal = posValueMap.get(th.holdingKey);
+            if (mktVal != null) th.fundWeight = mktVal;
+          }
         }
       } catch {}
 
@@ -544,7 +550,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const consolidatedVol = weightedVolTotal > 0 ? Math.round((weightedVolSum / weightedVolTotal) * 100) / 100 : null;
       const consolidatedRar = weightedRarTotal > 0 ? Math.round((weightedRarSum / weightedRarTotal) * 100) / 100 : null;
       const weightedSrri = weightedSrriTotal > 0 ? Math.round((weightedSrriSum / weightedSrriTotal) * 10) / 10 : null;
-      const allocationTotal = totalInvested || 1;
+      const allocationTotal = patrimonioActualizado || totalInvested || 1;
       const allocation = {
         rentaVariable: allocationRV.reduce((s, v) => s + v, 0) / allocationTotal,
         rentaFija: allocationRF.reduce((s, v) => s + v, 0) / allocationTotal,
@@ -682,13 +688,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (dolarObservado && currencyAmounts.has("USD")) {
         const periodStartDates: Record<string, string> = {};
         const now = new Date();
-        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-        periodStartDates["rentMtd"] = monthStart.toISOString().split("T")[0];
+        const lastDayPrevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+        periodStartDates["rentMtd"] = lastDayPrevMonth.toISOString().split("T")[0];
         const d3m = new Date(now); d3m.setMonth(d3m.getMonth() - 3);
         periodStartDates["rent3m"] = d3m.toISOString().split("T")[0];
         const d6m = new Date(now); d6m.setMonth(d6m.getMonth() - 6);
         periodStartDates["rent6m"] = d6m.toISOString().split("T")[0];
-        periodStartDates["rentYtd"] = `${now.getFullYear()}-01-01`;
+        periodStartDates["rentYtd"] = `${now.getFullYear() - 1}-12-31`;
         const d1a = new Date(now); d1a.setFullYear(d1a.getFullYear() - 1);
         periodStartDates["rentNominal1a"] = d1a.toISOString().split("T")[0];
         const d3a = new Date(now); d3a.setFullYear(d3a.getFullYear() - 3);
@@ -727,7 +733,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let fxEffectYtd: number | null = null;
       if (dolarObservado && currencyAmounts.has("USD")) {
         try {
-          const ytdStart = `${new Date().getFullYear()}-01-01`;
+          const ytdStart = `${new Date().getFullYear() - 1}-12-31`;
           const dolarYtdMap = await getDolarForDates([ytdStart]);
           const dolarAtYtdStart = dolarYtdMap.get(ytdStart);
           if (dolarAtYtdStart && dolarAtYtdStart > 0) {
@@ -779,6 +785,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           sampled.push(chartValues[chartValues.length - 1]);
           chartValues = sampled;
         }
+        const lastDailyValue = twr.dailyValues[twr.dailyValues.length - 1];
         twrResponse = {
           available: true,
           currentCuota: twr.currentCuota,
@@ -794,8 +801,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
           portfolioVolatility: twr.portfolioVolatility,
           dataPoints: twr.dailyValues.length,
+          lastDataDate: lastDailyValue?.date || null,
           chartValues,
-          auditLog: twr.auditLog,
         };
       }
 
@@ -806,6 +813,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         metrics: {
           totalInvested,
           totalInvestedCLP,
+          patrimonioActualizado,
           holdingsCount: enrichedHoldings.length,
           sinceInceptionReturn,
           sinceInceptionReturnCLP,

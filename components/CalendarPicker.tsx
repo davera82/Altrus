@@ -29,11 +29,11 @@ const MONTHS_ES = [
 function pad(n: number) { return n < 10 ? `0${n}` : `${n}`; }
 
 function getDaysInMonth(year: number, month: number) {
-  return new Date(year, month + 1, 0).getDate();
+  return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 }
 
 function getFirstDayOfWeek(year: number, month: number) {
-  const d = new Date(year, month, 1).getDay();
+  const d = new Date(Date.UTC(year, month, 1)).getUTCDay();
   return d === 0 ? 6 : d - 1;
 }
 
