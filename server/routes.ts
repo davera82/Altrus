@@ -530,6 +530,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         (enrichedHoldings[i] as any).currentAmount = amounts[i];
       }
 
+      const allTx = await storage.getTransactions(req.params.id);
+      for (const eh of enrichedHoldings) {
+        const holdingTxs = allTx.filter(t => t.holdingId === (eh as any).id);
+        let unitBalance = 0;
+        let hasUnits = false;
+        for (const t of holdingTxs) {
+          if (t.units != null) {
+            hasUnits = true;
+            const u = parseFloat(t.units);
+            unitBalance += t.type === "buy" ? u : -u;
+          }
+        }
+        (eh as any).availableUnits = hasUnits ? Math.max(0, unitBalance) : null;
+        (eh as any).holdingUnits = (eh as any).units ? parseFloat((eh as any).units) : null;
+        (eh as any).holdingValorCuota = (eh as any).valorCuota ? parseFloat((eh as any).valorCuota) : null;
+      }
+
       let patrimonioActualizado: number | null = null;
       let posValueMap = new Map<string, number>();
       try {
@@ -983,13 +1000,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/valor-cuota/:foRun/day-price", async (req, res) => {
+    try {
+      const foRun = parseInt(req.params.foRun, 10);
+      const { serie, date } = req.query as { serie: string; date: string };
+      if (!serie || !date) return res.status(400).json({ error: "serie y date son requeridos" });
+
+      const series = await getValorCuota(foRun, serie, date, date);
+      if (series.length === 0 || series[0].days.length === 0) {
+        const extended = await getValorCuota(foRun, serie, (() => {
+          const d = new Date(date + "T12:00:00");
+          d.setDate(d.getDate() - 10);
+          return localDateStr(d);
+        })(), date);
+        if (extended.length === 0 || extended[0].days.length === 0) {
+          return res.status(404).json({ error: "No se encontró valor cuota para la fecha indicada" });
+        }
+        const lastDay = extended[0].days[extended[0].days.length - 1];
+        return res.json({ price: lastDay.price, date: lastDay.date, serie: extended[0].serieName });
+      }
+      const day = series[0].days[series[0].days.length - 1];
+      res.json({ price: day.price, date: day.date, serie: series[0].serieName });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al obtener valor cuota", message: err.message });
+    }
+  });
+
   app.post("/api/portfolios/:id/holdings", async (req, res) => {
     try {
-      const { foRun, serie, purchaseDate, amountInvested, notes } = req.body;
-      if (!foRun || !serie || !purchaseDate || !amountInvested) {
-        return res.status(400).json({ error: "foRun, serie, purchaseDate y amountInvested son requeridos" });
+      const { foRun, serie, purchaseDate, amountInvested, units, valorCuota, notes } = req.body;
+      if (!foRun || !serie || !purchaseDate) {
+        return res.status(400).json({ error: "foRun, serie y purchaseDate son requeridos" });
       }
       const parsedFoRun = parseInt(foRun, 10);
+
+      let computedAmount: number;
+      let computedUnits: string | null = null;
+      let computedVC: string | null = null;
+
+      if (units != null && valorCuota != null) {
+        computedUnits = String(units);
+        computedVC = String(valorCuota);
+        computedAmount = parseFloat(computedUnits) * parseFloat(computedVC);
+      } else if (amountInvested != null) {
+        computedAmount = parseFloat(String(amountInvested));
+      } else {
+        return res.status(400).json({ error: "Se requiere units+valorCuota o amountInvested" });
+      }
 
       let fundCurrency = "CLP";
       try {
@@ -1016,7 +1073,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         foRun: parsedFoRun,
         serie,
         purchaseDate,
-        amountInvested: String(amountInvested),
+        amountInvested: String(computedAmount),
+        units: computedUnits,
+        valorCuota: computedVC,
         notes: notes || null,
       });
       await storage.addTransaction({
@@ -1026,7 +1085,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         foRun: parsedFoRun,
         serie,
         date: purchaseDate,
-        amount: String(amountInvested),
+        amount: String(computedAmount),
+        units: computedUnits,
+        valorCuota: computedVC,
         currency: fundCurrency,
         exchangeRate,
         notes: notes || null,
@@ -1049,22 +1110,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/portfolios/:id/holdings/:holdingId/redeem", async (req, res) => {
     try {
-      const { amount, date, notes } = req.body;
-      if (!amount || !date) {
-        return res.status(400).json({ error: "amount y date son requeridos" });
+      const { amount, units, valorCuota, date, notes } = req.body;
+      if (!date) {
+        return res.status(400).json({ error: "date es requerido" });
       }
 
       const holding = await storage.getHolding(req.params.holdingId);
       if (!holding) return res.status(404).json({ error: "Fondo no encontrado" });
       if (holding.portfolioId !== req.params.id) return res.status(400).json({ error: "Holding no pertenece a esta cartera" });
 
-      const redeemAmount = parseFloat(amount);
+      let redeemAmount: number;
+      let redeemUnits: string | null = null;
+      let redeemVC: string | null = null;
+
+      if (units != null && valorCuota != null) {
+        redeemUnits = String(units);
+        redeemVC = String(valorCuota);
+        redeemAmount = parseFloat(redeemUnits) * parseFloat(redeemVC);
+      } else if (amount != null) {
+        redeemAmount = parseFloat(String(amount));
+      } else {
+        return res.status(400).json({ error: "Se requiere units+valorCuota o amount" });
+      }
+
       const currentAmt = parseFloat(holding.currentAmount || holding.amountInvested);
-      if (redeemAmount <= 0 || redeemAmount > currentAmt) {
+      if (redeemAmount <= 0 || redeemAmount > currentAmt * 1.005) {
         return res.status(400).json({ error: `Monto inválido. Máximo rescatable: ${currentAmt}` });
       }
 
-      const newAmount = currentAmt - redeemAmount;
+      const newAmount = Math.max(0, currentAmt - redeemAmount);
 
       let fundCurrency = "CLP";
       let exchangeRate: string | null = null;
@@ -1088,6 +1162,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         serie: holding.serie,
         date,
         amount: String(redeemAmount),
+        units: redeemUnits,
+        valorCuota: redeemVC,
         currency: fundCurrency,
         exchangeRate,
         notes: notes || null,

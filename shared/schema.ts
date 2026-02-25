@@ -33,6 +33,8 @@ export const portfolioHoldings = pgTable("portfolio_holdings", {
   purchaseDate: date("purchase_date").notNull(),
   amountInvested: decimal("amount_invested", { precision: 18, scale: 2 }).notNull(),
   currentAmount: decimal("current_amount", { precision: 18, scale: 2 }),
+  units: decimal("units", { precision: 18, scale: 6 }),
+  valorCuota: decimal("valor_cuota", { precision: 18, scale: 6 }),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -48,6 +50,8 @@ export const portfolioTransactions = pgTable("portfolio_transactions", {
   serie: text("serie").notNull(),
   date: date("date").notNull(),
   amount: decimal("amount", { precision: 18, scale: 2 }).notNull(),
+  units: decimal("units", { precision: 18, scale: 6 }),
+  valorCuota: decimal("valor_cuota", { precision: 18, scale: 6 }),
   currency: text("currency"),
   exchangeRate: decimal("exchange_rate", { precision: 12, scale: 4 }),
   notes: text("notes"),
@@ -72,6 +76,8 @@ export const insertHoldingSchema = createInsertSchema(portfolioHoldings).pick({
   serie: true,
   purchaseDate: true,
   amountInvested: true,
+  units: true,
+  valorCuota: true,
   notes: true,
 });
 
@@ -83,6 +89,8 @@ export const insertTransactionSchema = createInsertSchema(portfolioTransactions)
   serie: true,
   date: true,
   amount: true,
+  units: true,
+  valorCuota: true,
   currency: true,
   exchangeRate: true,
   notes: true,

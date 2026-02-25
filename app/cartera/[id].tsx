@@ -210,7 +210,10 @@ export default function PortfolioDetailScreen() {
   const [selectedFoRun, setSelectedFoRun] = useState<number | null>(null);
   const [selectedSerie, setSelectedSerie] = useState<string>("");
   const [purchaseDate, setPurchaseDate] = useState("");
-  const [amount, setAmount] = useState("");
+  const [cuotas, setCuotas] = useState("");
+  const [fetchedVC, setFetchedVC] = useState<{ price: number; date: string; serie: string } | null>(null);
+  const [vcLoading, setVcLoading] = useState(false);
+  const [vcError, setVcError] = useState("");
   const [addStep, setAddStep] = useState<"search" | "details">("search");
   const [showCLP, setShowCLP] = useState(false);
   const [customFrom, setCustomFrom] = useState(() => `${new Date().getFullYear()}-01-01`);
@@ -228,11 +231,13 @@ export default function PortfolioDetailScreen() {
 
   const [showRedeemModal, setShowRedeemModal] = useState(false);
   const [redeemHoldingId, setRedeemHoldingId] = useState<string>("");
-  const [redeemAmount, setRedeemAmount] = useState("");
+  const [redeemCuotas, setRedeemCuotas] = useState("");
   const [redeemDate, setRedeemDate] = useState("");
   const [redeemHolding, setRedeemHolding] = useState<any>(null);
   const [redeemError, setRedeemError] = useState("");
   const [isPartialRedeem, setIsPartialRedeem] = useState(false);
+  const [redeemVC, setRedeemVC] = useState<{ price: number; date: string } | null>(null);
+  const [redeemVCLoading, setRedeemVCLoading] = useState(false);
   const [processingMsg, setProcessingMsg] = useState("");
 
   const [txFrom, setTxFrom] = useState(() => {
@@ -259,7 +264,7 @@ export default function PortfolioDetailScreen() {
   }, [refetch]);
 
   const addHoldingMutation = useMutation({
-    mutationFn: async (body: { foRun: number; serie: string; purchaseDate: string; amountInvested: number }) => {
+    mutationFn: async (body: { foRun: number; serie: string; purchaseDate: string; units: number; valorCuota: number }) => {
       const res = await apiRequest("POST", `/api/portfolios/${id}/holdings`, body);
       return res.json();
     },
@@ -300,9 +305,10 @@ export default function PortfolioDetailScreen() {
   });
 
   const redeemMutation = useMutation({
-    mutationFn: async (body: { holdingId: string; amount: number; date: string }) => {
+    mutationFn: async (body: { holdingId: string; units: number; valorCuota: number; date: string }) => {
       const res = await apiRequest("POST", `/api/portfolios/${id}/holdings/${body.holdingId}/redeem`, {
-        amount: body.amount,
+        units: body.units,
+        valorCuota: body.valorCuota,
         date: body.date,
       });
       return res.json();
@@ -316,9 +322,10 @@ export default function PortfolioDetailScreen() {
       setShowRedeemModal(false);
       setShowAdminMenu(false);
       setRedeemHoldingId("");
-      setRedeemAmount("");
+      setRedeemCuotas("");
       setRedeemDate("");
       setRedeemHolding(null);
+      setRedeemVC(null);
       setIsPartialRedeem(false);
       Alert.alert(
         "Rescate Exitoso",
@@ -338,7 +345,10 @@ export default function PortfolioDetailScreen() {
     setSelectedFoRun(null);
     setSelectedSerie("");
     setPurchaseDate("");
-    setAmount("");
+    setCuotas("");
+    setFetchedVC(null);
+    setVcLoading(false);
+    setVcError("");
     setAddStep("search");
   }, []);
 
@@ -367,14 +377,56 @@ export default function PortfolioDetailScreen() {
   }, [removeHoldingMutation]);
 
   const handleAddFund = useCallback(() => {
-    if (!selectedFoRun || !selectedSerie || !purchaseDate || !amount) return;
+    if (!selectedFoRun || !selectedSerie || !purchaseDate || !cuotas || !fetchedVC) return;
+    const parsedCuotas = parseFloat(cuotas);
+    if (isNaN(parsedCuotas) || parsedCuotas <= 0) return;
     addHoldingMutation.mutate({
       foRun: selectedFoRun,
       serie: selectedSerie,
       purchaseDate,
-      amountInvested: parseFloat(amount),
+      units: parsedCuotas,
+      valorCuota: fetchedVC.price,
     });
-  }, [selectedFoRun, selectedSerie, purchaseDate, amount, addHoldingMutation]);
+  }, [selectedFoRun, selectedSerie, purchaseDate, cuotas, fetchedVC, addHoldingMutation]);
+
+  const fetchValorCuota = useCallback(async (foRun: number, serie: string, date: string) => {
+    setFetchedVC(null);
+    setVcError("");
+    if (!foRun || !serie || !date) return;
+    setVcLoading(true);
+    try {
+      const res = await apiRequest("GET", `/api/valor-cuota/${foRun}/day-price?serie=${encodeURIComponent(serie)}&date=${date}`);
+      const data = await res.json();
+      setFetchedVC(data);
+    } catch (err: any) {
+      setVcError("No se encontró valor cuota para esta fecha");
+    } finally {
+      setVcLoading(false);
+    }
+  }, []);
+
+  const handlePurchaseDateChange = useCallback((date: string) => {
+    setPurchaseDate(date);
+    if (selectedFoRun && selectedSerie && date) {
+      fetchValorCuota(selectedFoRun, selectedSerie, date);
+    }
+  }, [selectedFoRun, selectedSerie, fetchValorCuota]);
+
+  const handleSerieChange = useCallback((serie: string) => {
+    setSelectedSerie(serie);
+    setFetchedVC(null);
+    setCuotas("");
+    if (selectedFoRun && serie && purchaseDate) {
+      fetchValorCuota(selectedFoRun, serie, purchaseDate);
+    }
+  }, [selectedFoRun, purchaseDate, fetchValorCuota]);
+
+  const computedMonto = useMemo(() => {
+    if (!fetchedVC || !cuotas) return null;
+    const c = parseFloat(cuotas);
+    if (isNaN(c) || c <= 0) return null;
+    return c * fetchedVC.price;
+  }, [fetchedVC, cuotas]);
 
   const handleCustomReturns = useCallback(async () => {
     if (!customFrom || !customTo || !id) return;
@@ -463,53 +515,90 @@ export default function PortfolioDetailScreen() {
     setShowAdminMenu(false);
     setRedeemHolding(null);
     setRedeemHoldingId("");
-    setRedeemAmount("");
+    setRedeemCuotas("");
     setRedeemError("");
     setRedeemDate(todayLocal());
+    setRedeemVC(null);
     setShowRedeemModal(true);
   }, []);
 
   const handleSelectRedeemHolding = useCallback((holding: any) => {
     setRedeemHolding(holding);
     setRedeemHoldingId(holding.id);
-    setRedeemAmount("");
+    setRedeemCuotas("");
     setRedeemError("");
+    setRedeemVC(null);
+    if (holding && redeemDate) {
+      fetchRedeemVC(holding.foRun, holding.serie, redeemDate);
+    }
+  }, [redeemDate]);
+
+  const fetchRedeemVC = useCallback(async (foRun: number, serie: string, date: string) => {
+    setRedeemVC(null);
+    if (!foRun || !serie || !date) return;
+    setRedeemVCLoading(true);
+    try {
+      const res = await apiRequest("GET", `/api/valor-cuota/${foRun}/day-price?serie=${encodeURIComponent(serie)}&date=${date}`);
+      const data = await res.json();
+      setRedeemVC(data);
+    } catch {
+      setRedeemVC(null);
+    } finally {
+      setRedeemVCLoading(false);
+    }
   }, []);
+
+  const handleRedeemDateChange = useCallback((date: string) => {
+    setRedeemDate(date);
+    if (redeemHolding && date) {
+      fetchRedeemVC(redeemHolding.foRun, redeemHolding.serie, date);
+    }
+  }, [redeemHolding, fetchRedeemVC]);
 
   const handleOpenRedeem = useCallback((holding: any) => {
     setRedeemHolding(holding);
     setRedeemHoldingId(holding.id);
-    setRedeemAmount("");
+    setRedeemCuotas("");
     setRedeemError("");
     setRedeemDate(todayLocal());
+    setRedeemVC(null);
     setShowRedeemModal(true);
-  }, []);
+    fetchRedeemVC(holding.foRun, holding.serie, todayLocal());
+  }, [fetchRedeemVC]);
 
-  const redeemAvailable = useMemo(() => {
+  const redeemAvailableUnits = useMemo(() => {
     if (!redeemHolding) return 0;
-    return redeemHolding.marketValue != null
-      ? redeemHolding.marketValue
-      : parseFloat(redeemHolding.currentAmount || redeemHolding.amountInvested) || 0;
+    return redeemHolding.availableUnits != null ? redeemHolding.availableUnits : null;
   }, [redeemHolding]);
 
-  const redeemAmountValid = useMemo(() => {
-    if (!redeemAmount) return true;
-    const amt = parseFloat(redeemAmount);
-    if (isNaN(amt) || amt <= 0) return false;
-    return amt <= redeemAvailable + 0.01;
-  }, [redeemAmount, redeemAvailable]);
+  const redeemComputedMonto = useMemo(() => {
+    if (!redeemVC || !redeemCuotas) return null;
+    const c = parseFloat(redeemCuotas);
+    if (isNaN(c) || c <= 0) return null;
+    return c * redeemVC.price;
+  }, [redeemVC, redeemCuotas]);
+
+  const redeemCuotasValid = useMemo(() => {
+    if (!redeemCuotas) return true;
+    const c = parseFloat(redeemCuotas);
+    if (isNaN(c) || c <= 0) return false;
+    if (redeemAvailableUnits != null) {
+      return c <= redeemAvailableUnits * 1.001;
+    }
+    return true;
+  }, [redeemCuotas, redeemAvailableUnits]);
 
   const handleRedeem = useCallback(() => {
-    if (!redeemHoldingId || !redeemAmount || !redeemDate) return;
-    const amt = parseFloat(redeemAmount);
-    if (isNaN(amt) || amt <= 0) return;
-    if (amt > redeemAvailable + 0.01) {
-      setRedeemError("Monto excede el patrimonio disponible en este fondo");
+    if (!redeemHoldingId || !redeemCuotas || !redeemDate || !redeemVC) return;
+    const c = parseFloat(redeemCuotas);
+    if (isNaN(c) || c <= 0) return;
+    if (redeemAvailableUnits != null && c > redeemAvailableUnits * 1.001) {
+      setRedeemError("Cantidad de cuotas excede el saldo disponible");
       return;
     }
     setRedeemError("");
-    redeemMutation.mutate({ holdingId: redeemHoldingId, amount: amt, date: redeemDate });
-  }, [redeemHoldingId, redeemAmount, redeemDate, redeemAvailable, redeemMutation]);
+    redeemMutation.mutate({ holdingId: redeemHoldingId, units: c, valorCuota: redeemVC.price, date: redeemDate });
+  }, [redeemHoldingId, redeemCuotas, redeemDate, redeemVC, redeemAvailableUnits, redeemMutation]);
 
   const handleFetchTransactions = useCallback(async () => {
     if (!txFrom || !txTo || !id) return;
@@ -1343,7 +1432,7 @@ export default function PortfolioDetailScreen() {
                     <TouchableOpacity
                       key={s.serie}
                       style={[styles.serieChip, { backgroundColor: selectedSerie === s.serie ? Colors.emerald : colors.chipBg }]}
-                      onPress={() => setSelectedSerie(s.serie)}
+                      onPress={() => handleSerieChange(s.serie)}
                     >
                       <Text style={[styles.serieChipText, { color: selectedSerie === s.serie ? "#FFF" : colors.chipText }]}>
                         {s.serie} · {s.moneda || "CLP"}
@@ -1356,29 +1445,58 @@ export default function PortfolioDetailScreen() {
                 <View style={{ marginBottom: 12 }}>
                   <CalendarPicker
                     value={purchaseDate}
-                    onChange={setPurchaseDate}
+                    onChange={handlePurchaseDateChange}
                     placeholder="Seleccionar fecha"
                     maxDate={todayLocal()}
                   />
                 </View>
 
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  Monto Invertido {selectedSerie && selectedFund
-                    ? `(${selectedFund.series.find(s => s.serie === selectedSerie)?.moneda || "CLP"})`
-                    : selectedFund && selectedFund.series.length > 1
-                      ? ""
-                      : `(${selectedFund?.moneda || "CLP"})`}
-                </Text>
+                {vcLoading && (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                    <ActivityIndicator size="small" color={Colors.emerald} />
+                    <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Obteniendo valor cuota...</Text>
+                  </View>
+                )}
+                {vcError ? (
+                  <Text style={{ color: colors.negative, fontSize: 12, marginBottom: 8 }}>{vcError}</Text>
+                ) : null}
+                {fetchedVC && (
+                  <View style={{ backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }}>
+                    <Text style={{ color: colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Valor Cuota al {new Date(fetchedVC.date + "T12:00:00").toLocaleDateString("es-CL")}</Text>
+                    <Text style={{ color: Colors.emerald, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                      {(selectedFund?.series.find(s => s.serie === selectedSerie)?.moneda || selectedFund?.moneda || "CLP") === "USD"
+                        ? `US$ ${fetchedVC.price.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
+                        : `$ ${fetchedVC.price.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`}
+                    </Text>
+                  </View>
+                )}
+
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Cantidad de Cuotas</Text>
                 <TextInput
-                  style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text }]}
-                  placeholder={selectedSerie && selectedFund && (selectedFund.series.find(s => s.serie === selectedSerie)?.moneda === "USD") ? "10000" : "1000000"}
+                  style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text, opacity: fetchedVC ? 1 : 0.5 }]}
+                  placeholder="Ej: 150.5432"
                   placeholderTextColor={colors.textTertiary}
-                  value={amount}
-                  onChangeText={setAmount}
+                  value={cuotas}
+                  onChangeText={setCuotas}
                   keyboardType="numeric"
+                  editable={!!fetchedVC}
                 />
 
-                <View style={styles.addActions}>
+                {computedMonto != null && (
+                  <View style={{ backgroundColor: isDark ? "rgba(59,130,246,0.08)" : "#EFF6FF", borderRadius: 8, padding: 12, marginTop: 8, borderWidth: 1, borderColor: isDark ? "rgba(59,130,246,0.2)" : "#BFDBFE" }}>
+                    <Text style={{ color: colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Monto de la Operación</Text>
+                    <Text style={{ color: isDark ? "#60A5FA" : "#1D4ED8", fontSize: 18, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                      {(selectedFund?.series.find(s => s.serie === selectedSerie)?.moneda || selectedFund?.moneda || "CLP") === "USD"
+                        ? `US$ ${computedMonto.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        : `$ ${Math.round(computedMonto).toLocaleString("es-CL")}`}
+                    </Text>
+                    <Text style={{ color: colors.textTertiary, fontSize: 10, marginTop: 2 }}>
+                      {cuotas} cuotas × {fetchedVC?.price.toLocaleString("es-CL", { minimumFractionDigits: 4 })}
+                    </Text>
+                  </View>
+                )}
+
+                <View style={[styles.addActions, { marginTop: 16 }]}>
                   <TouchableOpacity
                     style={[styles.modalBtn, { backgroundColor: colors.searchBg }]}
                     onPress={() => setAddStep("search")}
@@ -1386,14 +1504,14 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Atrás</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.modalBtn, { backgroundColor: Colors.emerald, opacity: selectedSerie && purchaseDate && amount ? 1 : 0.5 }]}
+                    style={[styles.modalBtn, { backgroundColor: Colors.emerald, opacity: selectedSerie && purchaseDate && cuotas && fetchedVC && computedMonto ? 1 : 0.5 }]}
                     onPress={handleAddFund}
-                    disabled={!selectedSerie || !purchaseDate || !amount || addHoldingMutation.isPending}
+                    disabled={!selectedSerie || !purchaseDate || !cuotas || !fetchedVC || !computedMonto || addHoldingMutation.isPending}
                   >
                     {addHoldingMutation.isPending ? (
                       <ActivityIndicator size="small" color="#FFF" />
                     ) : (
-                      <Text style={[styles.modalBtnText, { color: "#FFF" }]}>Agregar</Text>
+                      <Text style={[styles.modalBtnText, { color: "#FFF" }]}>Confirmar Compra</Text>
                     )}
                   </TouchableOpacity>
                 </View>
@@ -1536,61 +1654,100 @@ export default function PortfolioDetailScreen() {
                   {redeemHolding && (
                     <>
                       <View style={[styles.redeemAvailable, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }]}>
-                        <Text style={[styles.redeemAvailLabel, { color: colors.textSecondary }]}>Saldo Disponible</Text>
+                        <Text style={[styles.redeemAvailLabel, { color: colors.textSecondary }]}>
+                          {redeemAvailableUnits != null ? "Cuotas Disponibles" : "Saldo Disponible"}
+                        </Text>
                         <Text style={[styles.redeemAvailVal, { color: colors.text }]}>
-                          {fmtCurrency(redeemAvailable)} {redeemHolding.moneda}
+                          {redeemAvailableUnits != null
+                            ? `${redeemAvailableUnits.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 6 })} cuotas`
+                            : `${fmtCurrency(parseFloat(redeemHolding.currentAmount || redeemHolding.amountInvested) || 0)} ${redeemHolding.moneda}`}
                         </Text>
                       </View>
-
-                      <View style={styles.redeemQuickBtns}>
-                        <TouchableOpacity
-                          style={[styles.redeemQuickBtn, { backgroundColor: colors.negative + "18", borderColor: colors.negative + "40" }]}
-                          onPress={() => { setRedeemAmount(String(redeemAvailable)); setRedeemError(""); setIsPartialRedeem(false); }}
-                        >
-                          <Text style={[styles.redeemQuickBtnText, { color: colors.negative }]}>Rescate Total</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.redeemQuickBtn, {
-                            backgroundColor: isPartialRedeem ? (isDark ? "rgba(251,191,36,0.12)" : "#FFFBEB") : colors.chipBg,
-                            borderColor: isPartialRedeem ? "#F59E0B" : colors.separator,
-                          }]}
-                          onPress={() => { setRedeemAmount(""); setRedeemError(""); setIsPartialRedeem(true); }}
-                        >
-                          <Text style={[styles.redeemQuickBtnText, { color: isPartialRedeem ? "#D97706" : colors.text }]}>Rescate Parcial</Text>
-                        </TouchableOpacity>
-                      </View>
-
-                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Monto a Rescatar ({redeemHolding.moneda})</Text>
-                      <TextInput
-                        style={[styles.input, {
-                          backgroundColor: isPartialRedeem ? (isDark ? "rgba(251,191,36,0.06)" : "#FFFBEB") : colors.searchBg,
-                          borderColor: !redeemAmountValid ? colors.negative : (isPartialRedeem ? "#F59E0B" : colors.searchBorder),
-                          color: colors.text,
-                        }]}
-                        value={redeemAmount}
-                        onChangeText={(t) => { setRedeemAmount(t); setRedeemError(""); }}
-                        keyboardType="numeric"
-                        placeholder={redeemHolding.moneda === "USD" ? "1000" : "500000"}
-                        placeholderTextColor={colors.textTertiary}
-                      />
-                      {(!redeemAmountValid || redeemError) && (
-                        <Text style={[styles.redeemErrorText, { color: colors.negative }]}>
-                          {redeemError || "Monto excede el patrimonio disponible en este fondo"}
-                        </Text>
-                      )}
 
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Fecha de Rescate</Text>
                       <View style={{ marginBottom: 12 }}>
                         <CalendarPicker
                           value={redeemDate}
-                          onChange={setRedeemDate}
+                          onChange={handleRedeemDateChange}
                           placeholder="Seleccionar fecha"
                           minDate={redeemHolding.purchaseDate}
                           maxDate={todayLocal()}
                         />
                       </View>
 
-                      <View style={styles.addActions}>
+                      {redeemVCLoading && (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                          <ActivityIndicator size="small" color={Colors.emerald} />
+                          <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Obteniendo valor cuota...</Text>
+                        </View>
+                      )}
+                      {redeemVC && (
+                        <View style={{ backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "#F0FDF4", borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: isDark ? "rgba(16,185,129,0.2)" : "#D1FAE5" }}>
+                          <Text style={{ color: colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Valor Cuota al {new Date(redeemVC.date + "T12:00:00").toLocaleDateString("es-CL")}</Text>
+                          <Text style={{ color: Colors.emerald, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                            {redeemHolding.moneda === "USD"
+                              ? `US$ ${redeemVC.price.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
+                              : `$ ${redeemVC.price.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`}
+                          </Text>
+                        </View>
+                      )}
+
+                      <View style={styles.redeemQuickBtns}>
+                        {redeemAvailableUnits != null && (
+                          <TouchableOpacity
+                            style={[styles.redeemQuickBtn, { backgroundColor: colors.negative + "18", borderColor: colors.negative + "40" }]}
+                            onPress={() => { setRedeemCuotas(String(redeemAvailableUnits)); setRedeemError(""); setIsPartialRedeem(false); }}
+                          >
+                            <Text style={[styles.redeemQuickBtnText, { color: colors.negative }]}>Rescate Total</Text>
+                          </TouchableOpacity>
+                        )}
+                        <TouchableOpacity
+                          style={[styles.redeemQuickBtn, {
+                            backgroundColor: isPartialRedeem ? (isDark ? "rgba(251,191,36,0.12)" : "#FFFBEB") : colors.chipBg,
+                            borderColor: isPartialRedeem ? "#F59E0B" : colors.separator,
+                          }]}
+                          onPress={() => { setRedeemCuotas(""); setRedeemError(""); setIsPartialRedeem(true); }}
+                        >
+                          <Text style={[styles.redeemQuickBtnText, { color: isPartialRedeem ? "#D97706" : colors.text }]}>Rescate Parcial</Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Cantidad de Cuotas a Rescatar</Text>
+                      <TextInput
+                        style={[styles.input, {
+                          backgroundColor: isPartialRedeem ? (isDark ? "rgba(251,191,36,0.06)" : "#FFFBEB") : colors.searchBg,
+                          borderColor: !redeemCuotasValid ? colors.negative : (isPartialRedeem ? "#F59E0B" : colors.searchBorder),
+                          color: colors.text,
+                          opacity: redeemVC ? 1 : 0.5,
+                        }]}
+                        value={redeemCuotas}
+                        onChangeText={(t) => { setRedeemCuotas(t); setRedeemError(""); }}
+                        keyboardType="numeric"
+                        placeholder="Ej: 150.5432"
+                        placeholderTextColor={colors.textTertiary}
+                        editable={!!redeemVC}
+                      />
+                      {(!redeemCuotasValid || redeemError) && (
+                        <Text style={[styles.redeemErrorText, { color: colors.negative }]}>
+                          {redeemError || "Cantidad de cuotas excede el saldo disponible"}
+                        </Text>
+                      )}
+
+                      {redeemComputedMonto != null && (
+                        <View style={{ backgroundColor: isDark ? "rgba(239,68,68,0.08)" : "#FEF2F2", borderRadius: 8, padding: 12, marginTop: 8, borderWidth: 1, borderColor: isDark ? "rgba(239,68,68,0.2)" : "#FECACA" }}>
+                          <Text style={{ color: colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Monto del Rescate</Text>
+                          <Text style={{ color: colors.negative, fontSize: 18, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                            {redeemHolding.moneda === "USD"
+                              ? `US$ ${redeemComputedMonto.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              : `$ ${Math.round(redeemComputedMonto).toLocaleString("es-CL")}`}
+                          </Text>
+                          <Text style={{ color: colors.textTertiary, fontSize: 10, marginTop: 2 }}>
+                            {redeemCuotas} cuotas × {redeemVC?.price.toLocaleString("es-CL", { minimumFractionDigits: 4 })}
+                          </Text>
+                        </View>
+                      )}
+
+                      <View style={[styles.addActions, { marginTop: 16 }]}>
                         <TouchableOpacity
                           style={[styles.modalBtn, { backgroundColor: colors.searchBg }]}
                           onPress={() => setShowRedeemModal(false)}
@@ -1598,9 +1755,9 @@ export default function PortfolioDetailScreen() {
                           <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Cancelar</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          style={[styles.modalBtn, { backgroundColor: colors.negative, opacity: redeemAmount && redeemDate && redeemAmountValid ? 1 : 0.5 }]}
+                          style={[styles.modalBtn, { backgroundColor: colors.negative, opacity: redeemCuotas && redeemDate && redeemVC && redeemCuotasValid && redeemComputedMonto ? 1 : 0.5 }]}
                           onPress={handleRedeem}
-                          disabled={!redeemAmount || !redeemDate || !redeemAmountValid || redeemMutation.isPending}
+                          disabled={!redeemCuotas || !redeemDate || !redeemVC || !redeemCuotasValid || !redeemComputedMonto || redeemMutation.isPending}
                         >
                           {redeemMutation.isPending ? (
                             <ActivityIndicator size="small" color="#FFF" />
