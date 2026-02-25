@@ -78,6 +78,58 @@ function findFx(dolarData: DolarHistorico[], target: string): number | null {
   return d ? d.valor : null;
 }
 
+function addDaysStr(dateStr: string, days: number): string {
+  const d = new Date(dateStr + "T12:00:00");
+  d.setDate(d.getDate() + days);
+  return localDateStr(d);
+}
+
+function findFxForward(dolarData: DolarHistorico[], afterDate: string): number | null {
+  let best: DolarHistorico | null = null;
+  for (const d of dolarData) {
+    if (d.fecha > afterDate) {
+      if (!best || d.fecha < best.fecha) best = d;
+    }
+  }
+  if (!best) return null;
+  const diffMs = new Date(best.fecha).getTime() - new Date(afterDate).getTime();
+  if (diffMs > 7 * 86400000) return null;
+  return best.valor;
+}
+
+function getFxForDate(
+  dolarData: DolarHistorico[],
+  date: string,
+  isLastDate: boolean,
+  needsTPlus1: boolean,
+): number | null {
+  if (isLastDate && needsTPlus1) {
+    return findFxForward(dolarData, date);
+  }
+  return findFx(dolarData, date);
+}
+
+function posValueInPortfolioCurrencyEx(
+  units: number,
+  price: number,
+  moneda: string,
+  portfolioCurrency: string,
+  dolarData: DolarHistorico[],
+  date: string,
+  isLastDate: boolean,
+  needsTPlus1: boolean,
+): { value: number; fx: number | null } {
+  let value = safeNum(units * price);
+  let fx: number | null = null;
+  if (moneda !== portfolioCurrency) {
+    fx = getFxForDate(dolarData, date, isLastDate, needsTPlus1);
+    if (!fx || fx <= 0) return { value: 0, fx: null };
+    if (moneda === "USD" && portfolioCurrency === "CLP") value = safeNum(value * fx);
+    else if (moneda === "CLP" && portfolioCurrency === "USD") value = safeNum(value / fx);
+  }
+  return { value, fx };
+}
+
 function safeNum(v: number): number {
   if (v == null || !isFinite(v) || isNaN(v)) return 0;
   return v;
@@ -149,11 +201,17 @@ export async function calculateTWR(
     return (fund?.moneda || "CLP") !== portfolioCurrency;
   });
 
+  const needsTPlus1 = portfolioCurrency === "CLP" && holdings.some(h => {
+    const fund = fundDataMap.get(`${h.foRun}-${h.serie}`);
+    return (fund?.moneda || "CLP") === "USD";
+  });
+
   let dolarData: DolarHistorico[] = [];
   if (needsFX) {
     try {
-      dolarData = await getDolarHistorico(inceptionDate, today);
-      audit.push(`FX data loaded: ${dolarData.length} entries`);
+      const fxEndDate = needsTPlus1 ? addDaysStr(today, 7) : today;
+      dolarData = await getDolarHistorico(inceptionDate, fxEndDate);
+      audit.push(`FX data loaded: ${dolarData.length} entries (T+1=${needsTPlus1}, fxEnd=${fxEndDate})`);
     } catch (err) {
       audit.push(`ERROR fetching FX: ${(err as Error).message}`);
     }
@@ -178,7 +236,11 @@ export async function calculateTWR(
 
   audit.push(`--- DAILY LOOP (${dateList.length} dates) ---`);
 
+  const reportEndDate = today;
+
   for (const date of dateList) {
+    const isLast = (date === dateList[dateList.length - 1]) && (date <= reportEndDate);
+
     if (initialized && prevDate && positions.size > 0) {
       let totalValuePrev = 0;
       const posReturns: { key: string; weight: number; ret: number }[] = [];
@@ -192,11 +254,11 @@ export async function calculateTWR(
         const priceToday = findPrice(days, date);
         if (!pricePrev || !priceToday || pricePrev <= 0) continue;
 
-        const vPrev = posValueInPortfolioCurrency(
-          pos.units, pricePrev, pos.moneda, portfolioCurrency, dolarData, prevDate
+        const vPrev = posValueInPortfolioCurrencyEx(
+          pos.units, pricePrev, pos.moneda, portfolioCurrency, dolarData, prevDate, false, needsTPlus1
         );
-        const vToday = posValueInPortfolioCurrency(
-          pos.units, priceToday, pos.moneda, portfolioCurrency, dolarData, date
+        const vToday = posValueInPortfolioCurrencyEx(
+          pos.units, priceToday, pos.moneda, portfolioCurrency, dolarData, date, isLast, needsTPlus1
         );
 
         if (vPrev.value <= 0) continue;
@@ -363,10 +425,11 @@ export async function computePositionValues(
   portfolioId: string,
   targetDate: string,
   fundDataMap: Map<string, any>,
+  useTPlus1Fx: boolean = false,
 ): Promise<PortfolioSnapshot> {
   const audit: string[] = [];
   try {
-  audit.push(`=== POSITION VALUES at ${targetDate} ===`);
+  audit.push(`=== POSITION VALUES at ${targetDate} (T+1=${useTPlus1Fx}) ===`);
 
   const portfolio = await storage.getPortfolio(portfolioId);
   if (!portfolio) return { totalValue: 0, positions: [], auditLog: audit };
@@ -402,9 +465,17 @@ export async function computePositionValues(
     return (fund?.moneda || "CLP") !== portfolioCurrency;
   });
 
+  const needsTPlus1 = useTPlus1Fx && portfolioCurrency === "CLP" && txBefore.some(t => {
+    const fund = fundDataMap.get(`${t.foRun}-${t.serie}`);
+    return (fund?.moneda || "CLP") === "USD";
+  });
+
   let dolarData: DolarHistorico[] = [];
   if (needsFX) {
-    try { dolarData = await getDolarHistorico(earliestDate, targetDate); } catch {}
+    try {
+      const fxEndDate = needsTPlus1 ? addDaysStr(targetDate, 7) : targetDate;
+      dolarData = await getDolarHistorico(earliestDate, fxEndDate);
+    } catch {}
   }
 
   const posMap = new Map<string, FundPosition>();
@@ -452,8 +523,8 @@ export async function computePositionValues(
     }
 
     const valueInFundCurrency = pos.units * price;
-    const { value: valueInPortCcy, fx } = posValueInPortfolioCurrency(
-      pos.units, price, pos.moneda, portfolioCurrency, dolarData, targetDate
+    const { value: valueInPortCcy, fx } = posValueInPortfolioCurrencyEx(
+      pos.units, price, pos.moneda, portfolioCurrency, dolarData, targetDate, true, needsTPlus1
     );
 
     totalValue += valueInPortCcy;
@@ -574,9 +645,17 @@ export async function computeDailyAttribution(
     return (fund?.moneda || "CLP") !== portfolioCurrency;
   });
 
+  const needsTPlus1 = portfolioCurrency === "CLP" && holdings.some(h => {
+    const fund = fundDataMap.get(`${h.foRun}-${h.serie}`);
+    return (fund?.moneda || "CLP") === "USD";
+  });
+
   let dolarData: DolarHistorico[] = [];
   if (needsFX) {
-    try { dolarData = await getDolarHistorico(earliestTx, toDate); } catch {}
+    try {
+      const fxEndDate = needsTPlus1 ? addDaysStr(toDate, 7) : toDate;
+      dolarData = await getDolarHistorico(earliestTx, fxEndDate);
+    } catch {}
   }
 
   const allDates = new Set<string>();
@@ -586,6 +665,7 @@ export async function computeDailyAttribution(
     }
   }
   const dateList = Array.from(allDates).sort();
+  const reportEndDate = toDate;
 
   const positions = new Map<string, FundPosition>();
   let txIdx = 0;
@@ -600,6 +680,7 @@ export async function computeDailyAttribution(
 
   for (const date of dateList) {
     if (date > toDate) break;
+    const isLast = (date === dateList[dateList.length - 1]) && (date <= reportEndDate);
 
     if (initialized && prevDate && positions.size > 0 && date >= fromDate) {
       inPeriod = true;
@@ -618,8 +699,8 @@ export async function computeDailyAttribution(
         const rLocal = (priceToday / pricePrev) - 1;
         if (!isFinite(rLocal) || isNaN(rLocal)) continue;
 
-        const vPrev = posValueInPortfolioCurrency(pos.units, pricePrev, pos.moneda, portfolioCurrency, dolarData, prevDate);
-        const vToday = posValueInPortfolioCurrency(pos.units, priceToday, pos.moneda, portfolioCurrency, dolarData, date);
+        const vPrev = posValueInPortfolioCurrencyEx(pos.units, pricePrev, pos.moneda, portfolioCurrency, dolarData, prevDate, false, needsTPlus1);
+        const vToday = posValueInPortfolioCurrencyEx(pos.units, priceToday, pos.moneda, portfolioCurrency, dolarData, date, isLast, needsTPlus1);
         if (vPrev.value <= 0) continue;
 
         const rTotal = (vToday.value / vPrev.value) - 1;

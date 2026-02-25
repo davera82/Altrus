@@ -551,7 +551,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let posValueMap = new Map<string, number>();
       try {
         const todayStr = todayChile();
-        const snap = await computePositionValues(req.params.id, todayStr, fundMap as any);
+        const snap = await computePositionValues(req.params.id, todayStr, fundMap as any, true);
         if (snap.totalValue > 0) {
           patrimonioActualizado = Math.round(snap.totalValue * 100) / 100;
           for (const pos of snap.positions) {
@@ -1328,7 +1328,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         foRunCurrencies2.get(f.foRun)!.add(f.moneda || "CLP");
       }
 
-      const dolarData = await getDolarHistorico(fromDate, toDate);
+      const needsTPlus1Route = (portfolio.currency || "CLP") === "CLP" && holdings.some(h => {
+        const fund = fundMap.get(`${h.foRun}-${h.serie}`);
+        return (fund?.moneda || "CLP") === "USD";
+      });
+      const fxEndDate = needsTPlus1Route
+        ? new Date(new Date(toDate + "T12:00:00").getTime() + 7 * 86400000).toISOString().split("T")[0]
+        : toDate;
+      const dolarData = await getDolarHistorico(fromDate, fxEndDate);
 
       const transactions = await storage.getTransactions(portfolioId, fromDate, toDate);
       const portfolioCurrency = portfolio.currency || "CLP";
@@ -1357,11 +1364,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const flujosNetos = flujosAportes - flujosRescates;
       auditLog.push(`Flows (${portfolioCurrency}): aportes=${flujosAportes.toFixed(2)} rescates=${flujosRescates.toFixed(2)} netos=${flujosNetos.toFixed(2)}`);
       const dolarStart = findClosestDolar(dolarData, fromDate);
-      const dolarEnd = findClosestDolar(dolarData, toDate);
+      let dolarEnd = findClosestDolar(dolarData, toDate);
+      if (needsTPlus1Route) {
+        const fwdRates = dolarData
+          .filter(d => d.fecha > toDate && d.valor > 0)
+          .sort((a, b) => a.fecha.localeCompare(b.fecha));
+        if (fwdRates.length > 0) {
+          const diffMs = new Date(fwdRates[0].fecha).getTime() - new Date(toDate).getTime();
+          if (diffMs <= 7 * 86400000) {
+            dolarEnd = fwdRates[0];
+            auditLog.push(`T+1 FX: using dólar ${fwdRates[0].fecha} = ${fwdRates[0].valor} (next biz day after ${toDate})`);
+          }
+        }
+      }
 
       const [snapStart, snapEnd] = await Promise.all([
-        computePositionValues(portfolioId, fromDate, fundMap),
-        computePositionValues(portfolioId, toDate, fundMap),
+        computePositionValues(portfolioId, fromDate, fundMap, false),
+        computePositionValues(portfolioId, toDate, fundMap, true),
       ]);
 
       const patrimonioInicial = snapStart.totalValue;
