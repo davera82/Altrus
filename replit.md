@@ -46,6 +46,8 @@ The application is built using Expo + React Native for the frontend and an Expre
 - Return periods covered are MTD, 3M, 6M, YTD, 1Y, 3Y, 5Y (nominal only).
 - Fund metadata includes `antiguedadAnos`, `tipoFondo`, and `registroCMF`.
 - CMF Reglamento Interno URLs are dynamically generated.
+- Currency formatting uses full Chilean format ($9.200.000) with dots as thousands separators, no abbreviations.
+- Contribution analysis uses Brinson attribution with 4-decimal precision to ensure Σ(C_i) + FX = Total Return identity.
 
 ## External Dependencies
 - **AAFM API:** `api.dashboardffmm.abaqus.cl` for fund series returns and statistics.

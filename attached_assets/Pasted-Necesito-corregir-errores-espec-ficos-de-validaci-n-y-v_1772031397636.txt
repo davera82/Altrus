@@ -1,0 +1,29 @@
+Necesito corregir errores específicos de validación y visualización en mi app de fondos mutuos para asegurar un reporte profesional y preciso.
+
+1. Ajustes en el Administrador (Ventas/Rescates):
+
+Cierre Automático: Al hacer clic en el botón de "Confirmar Rescate", la ventana modal o el menú del administrador debe cerrarse automáticamente y refrescar la pantalla principal para mostrar los datos actualizados.
+
+Validación de Fechas: En la sección "Rentabilidad por Período Personalizado", el selector de fecha "Hasta" debe estar estrictamente limitado. El valor máximo permitido (max_value) debe ser la fecha del último dato de valor cuota disponible en el sistema (ej: si hoy es 25 de febrero pero el último dato es del 24, el calendario no debe permitir seleccionar el 25).
+
+2. Formato de Moneda y Números (Estilo Chileno):
+
+Visualización de Montos: En el resumen del período (Patrimonio, Aportes, Rescates, Flujos Netos y Patrimonio Total), los números deben mostrarse con todos sus dígitos y separadores de miles (puntos).
+
+Ejemplo: Si el monto es 9.2 millones, debe renderizarse como $9.200.000 (evitar formatos abreviados como "9.2M"). Asegúrate de aplicar esto a todas las métricas nominales del resumen.
+
+3. Análisis de Contribución y Lógica Matemática:
+
+Layout de Contribución: En la sección de "Analysis of Contribution", mueve el "Contribution FX" para que aparezca al lado (o integrado en el mismo gráfico) del "Contribution de los Fondos", eliminando la disposición actual donde aparece abajo.
+
+Identidad Financiera (Ecuación de Cierre): Es crítico que el motor de cálculo asegure la siguiente igualdad:
+
+Rentabilidad Total de la Cartera (%) = Σ (Contribución de cada Fondo) + Contribución FX.
+
+Revisa que los pesos y retornos utilizados en el cálculo de contribución correspondan exactamente al período seleccionado para que la suma sea perfecta y coincida con la Rentabilidad Consolidada.
+
+4. Instrucciones Técnicas:
+
+Para el formato de números, utiliza format(valor, ",d").replace(",", ".") o la configuración de locale para Chile en los f-strings.
+
+Para el cierre automático en Streamlit, asegúrate de actualizar el estado (st.session_state) y forzar un st.rerun() tras confirmar la transacción.

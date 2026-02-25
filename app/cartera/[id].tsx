@@ -172,10 +172,10 @@ function getReturnPeriodRange(key: string, inceptionDate: string | null): string
 
 function fmtCurrency(val: number): string {
   if (val == null || !isFinite(val) || isNaN(val)) return "$0";
-  if (val >= 1_000_000_000) return `$${(val / 1_000_000_000).toFixed(1)}B`;
-  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
-  if (val >= 1_000) return `$${(val / 1_000).toFixed(0)}K`;
-  return `$${val.toFixed(0)}`;
+  const sign = val < 0 ? "-" : "";
+  const abs = Math.abs(Math.round(val));
+  const formatted = abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${sign}$${formatted}`;
 }
 
 function fmtPct(val: number | null): string {
@@ -260,6 +260,7 @@ export default function PortfolioDetailScreen() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/portfolios", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/portfolios"] });
+      setShowAdminMenu(false);
       resetAddForm();
     },
     onSettled: () => {
@@ -304,6 +305,7 @@ export default function PortfolioDetailScreen() {
       queryClient.invalidateQueries({ queryKey: ["/api/portfolios", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/portfolios"] });
       setShowRedeemModal(false);
+      setShowAdminMenu(false);
       setRedeemHoldingId("");
       setRedeemAmount("");
       setRedeemDate("");
@@ -845,30 +847,57 @@ export default function PortfolioDetailScreen() {
                         );
                       })}
                     </View>
-                    {withData.some((h: any) => h.moneda === "USD" && h.fxContribution != null && h.fxContribution !== 0) && (
-                      <View style={styles.contribLegend}>
-                        <View style={styles.contribLegendItem}>
-                          <View style={[styles.contribLegendDot, { backgroundColor: Colors.emerald }]} />
-                          <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>Local</Text>
+                    {(() => {
+                      const hasFx = withData.some((h: any) => h.moneda === "USD" && h.fxContribution != null && h.fxContribution !== 0);
+                      const fxTotal = customReturns.consolidated?.fxContribution;
+                      const sumContrib = withData.reduce((s: number, h: any) => s + (h.contribution || 0), 0);
+                      const totalReturn = customReturns.consolidated?.twrReturnPct ?? customReturns.consolidated?.returnPct;
+                      if (!hasFx && fxTotal == null) return null;
+                      return (
+                        <View style={[styles.contribSummaryRow, { borderColor: colors.separator }]}>
+                          {hasFx && (
+                            <View style={styles.contribLegend}>
+                              <View style={styles.contribLegendItem}>
+                                <View style={[styles.contribLegendDot, { backgroundColor: Colors.emerald }]} />
+                                <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>Local</Text>
+                              </View>
+                              <View style={styles.contribLegendItem}>
+                                <View style={[styles.contribLegendDot, { backgroundColor: "#3B82F6" }]} />
+                                <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>FX (+)</Text>
+                              </View>
+                              <View style={styles.contribLegendItem}>
+                                <View style={[styles.contribLegendDot, { backgroundColor: "#F97316" }]} />
+                                <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>FX (−)</Text>
+                              </View>
+                            </View>
+                          )}
+                          <View style={styles.contribFooterRow}>
+                            <View style={styles.contribFooterItem}>
+                              <Text style={[styles.contribFooterLabel, { color: colors.textSecondary }]}>Σ Contribuciones</Text>
+                              <Text style={[styles.contribFooterVal, { color: sumContrib >= 0 ? colors.positive : colors.negative }]}>
+                                {sumContrib >= 0 ? "+" : ""}{sumContrib.toFixed(2)}%
+                              </Text>
+                            </View>
+                            {fxTotal != null && fxTotal !== 0 && (
+                              <View style={styles.contribFooterItem}>
+                                <Text style={[styles.contribFooterLabel, { color: colors.textSecondary }]}>Contribución FX</Text>
+                                <Text style={[styles.contribFooterVal, { color: fxTotal >= 0 ? "#3B82F6" : "#F97316" }]}>
+                                  {fxTotal >= 0 ? "+" : ""}{fxTotal.toFixed(2)}%
+                                </Text>
+                              </View>
+                            )}
+                            {totalReturn != null && (
+                              <View style={styles.contribFooterItem}>
+                                <Text style={[styles.contribFooterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Rent. Total</Text>
+                                <Text style={[styles.contribFooterVal, { color: totalReturn >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
+                                  {fmtPct(totalReturn)}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
                         </View>
-                        <View style={styles.contribLegendItem}>
-                          <View style={[styles.contribLegendDot, { backgroundColor: "#3B82F6" }]} />
-                          <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>FX (+)</Text>
-                        </View>
-                        <View style={styles.contribLegendItem}>
-                          <View style={[styles.contribLegendDot, { backgroundColor: "#F97316" }]} />
-                          <Text style={[styles.contribLegendText, { color: colors.textSecondary }]}>FX (−)</Text>
-                        </View>
-                      </View>
-                    )}
-                    {customReturns.consolidated?.fxContribution != null && customReturns.consolidated.fxContribution !== 0 && (
-                      <View style={[styles.contribTotalFx, { backgroundColor: isDark ? "rgba(59,130,246,0.08)" : "#EFF6FF", borderColor: isDark ? "rgba(59,130,246,0.2)" : "#BFDBFE" }]}>
-                        <Text style={[styles.contribTotalFxLabel, { color: colors.textSecondary }]}>Contribución FX Total</Text>
-                        <Text style={[styles.contribTotalFxVal, { color: customReturns.consolidated.fxContribution >= 0 ? colors.positive : colors.negative }]}>
-                          {fmtPct(customReturns.consolidated.fxContribution)}
-                        </Text>
-                      </View>
-                    )}
+                      );
+                    })()}
                   </View>
                 );
               })()}
@@ -1745,9 +1774,11 @@ const styles = StyleSheet.create({
   contribLegendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   contribLegendDot: { width: 8, height: 8, borderRadius: 2 },
   contribLegendText: { fontSize: 10, fontFamily: "Inter_400Regular" },
-  contribTotalFx: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderRadius: 10, borderWidth: 1, padding: 12, marginTop: 10 },
-  contribTotalFxLabel: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  contribTotalFxVal: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  contribSummaryRow: { borderTopWidth: 1, marginTop: 10, paddingTop: 8 },
+  contribFooterRow: { flexDirection: "row" as const, justifyContent: "space-between" as const, marginTop: 6, gap: 8 },
+  contribFooterItem: { alignItems: "center" as const, flex: 1 },
+  contribFooterLabel: { fontSize: 10, fontFamily: "Inter_400Regular", marginBottom: 2 },
+  contribFooterVal: { fontSize: 13, fontFamily: "Inter_700Bold" },
   redeemAvailable: { borderRadius: 12, borderWidth: 1, padding: 14, marginTop: 12 },
   redeemAvailLabel: { fontSize: 12, fontFamily: "Inter_400Regular" },
   redeemAvailVal: { fontSize: 18, fontFamily: "Inter_700Bold", marginTop: 4 },

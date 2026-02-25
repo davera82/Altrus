@@ -1238,10 +1238,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
 
             const totalReturnForContrib = returnCLP ?? returnData.returnPct;
-            const contribution = Math.round(weightPct * totalReturnForContrib * 100) / 100;
-            const contributionAsset = Math.round(weightPct * returnData.returnPct * 100) / 100;
+            const contribution = weightPct * totalReturnForContrib;
+            const contributionAsset = weightPct * returnData.returnPct;
             const fxContribution = fxEffect != null
-              ? Math.round(weightPct * (totalReturnForContrib - returnData.returnPct) * 100) / 100
+              ? weightPct * (totalReturnForContrib - returnData.returnPct)
               : 0;
 
             auditLog.push(`${fundKey}: w=${(weightPct * 100).toFixed(1)}% startVal=${posStartValue.toFixed(0)} r_local=${returnData.returnPct.toFixed(2)}%` +
@@ -1263,9 +1263,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               returnCLP,
               fxEffect,
               weightPct: Math.round(weightPct * 1000) / 10,
-              contribution,
-              contributionAsset,
-              fxContribution,
+              contribution: Math.round(contribution * 10000) / 10000,
+              contributionAsset: Math.round(contributionAsset * 10000) / 10000,
+              fxContribution: Math.round(fxContribution * 10000) / 10000,
             });
           } else {
             holdingResults.push({
@@ -1300,7 +1300,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const sumContributions = holdingResults.reduce((s: number, h: any) => s + h.contribution, 0);
       const sumFxContributions = holdingResults.reduce((s: number, h: any) => s + (h.fxContribution || 0), 0);
-      const consolidatedReturn = Math.round(sumContributions * 100) / 100;
+      const sumAssetContributions = holdingResults.reduce((s: number, h: any) => s + (h.contributionAsset || 0), 0);
+      const consolidatedReturn = Math.round(sumContributions * 10000) / 10000;
 
       auditLog.push(`--- VERIFICATION ---`);
       auditLog.push(`Σ C_i = ${sumContributions.toFixed(4)}% (consolidated from contributions)`);
@@ -1333,7 +1334,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalInvested: Math.round(patrimonioInicial * 100) / 100,
           holdingsWithData: holdingResults.filter((h: any) => h.returnPct != null).length,
           totalHoldings: holdingResults.length,
-          fxContribution: Math.round(sumFxContributions * 100) / 100,
+          fxContribution: Math.round(sumFxContributions * 10000) / 10000,
+          assetContribution: Math.round(sumAssetContributions * 10000) / 10000,
         },
         periodSummary: {
           patrimonioInicial: Math.round(patrimonioInicial * 100) / 100,

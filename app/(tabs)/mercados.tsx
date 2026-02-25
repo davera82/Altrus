@@ -429,11 +429,8 @@ export default function MercadosScreen() {
           ))
         )}
 
-        <View style={[styles.sourcesBox, { backgroundColor: isDark ? "rgba(148,163,184,0.06)" : "rgba(148,163,184,0.08)" }]}>
-          <Ionicons name="information-circle-outline" size={13} color={colors.textTertiary} />
-          <Text style={[styles.sourcesText, { color: colors.textTertiary }]}>
-            Indicadores: mindicador.cl (Banco Central de Chile). Mercados internacionales: Yahoo Finance. Informacion referencial con delay, no constituye asesoria de inversion.
-          </Text>
+        <View style={{ marginHorizontal: 12, marginTop: 16 }}>
+          <DisclaimerBanner compact />
         </View>
       </ScrollView>
     </View>
