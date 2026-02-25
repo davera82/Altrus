@@ -1,0 +1,51 @@
+Necesito refactorizar el cálculo de rentabilidad para que el FX Contribution sea matemáticamente exacto. El objetivo es que la suma de la contribución de los fondos (en su moneda local) y la contribución del tipo de cambio (FX) sumen exactamente la rentabilidad total de la cartera, considerando que los pesos y el tipo de cambio varían día a día.
+
+1. Metodología Matemática de Atribución (Factor de Encadenamiento):
+
+Para evitar que queden residuos sin explicar, implementa la atribución diaria utilizando la siguiente lógica:
+
+Paso 1: Retorno Diario por Componente:
+
+Por cada día $t$, define:
+
+$R_{p,t}$: Rentabilidad diaria de la cartera en la moneda base (ej. CLP).
+
+$r_{i,L,t}$: Rentabilidad diaria del fondo $i$ en su moneda original (ej. USD).
+
+$w_{i,t-1}$: Peso del fondo $i$ al cierre del día anterior.
+
+Contribución Local Diaria: $C_{L,t} = \sum (w_{i,t-1} \times r_{i,L,t})$
+
+Contribución FX Diaria: $C_{FX,t} = R_{p,t} - C_{L,t}$
+
+Paso 2: Factor de Encadenamiento (Linking Factor):
+
+Para que las contribuciones diarias sean aditivas en un periodo largo, utiliza el factor de suavizado:
+
+$$L_t = \frac{V_{t-1}}{V_0}$$
+Donde $V_{t-1}$ es el Valor Cuota de la cartera al inicio del día $t$, y $V_0$ es el Valor Cuota al inicio del periodo analizado.
+
+Paso 3: Contribución Acumulada del Periodo:
+
+Contribution Local Total: $\sum (C_{L,t} \times L_t)$
+
+Contribution FX Total: $\sum (C_{FX,t} \times L_t)$
+
+2. Implementación en el Código:
+
+Itera día por día sobre el historial de la cartera.
+
+En cada paso, calcula el impacto nominal de la moneda y del activo sobre el Valor Cuota inicial de 100.
+
+Validación Final: El sistema debe verificar internamente que:
+
+$$\text{Rentabilidad Total Cartera} (\%) = \text{Sumatoria Contribuciones Locales} + \text{Contribución FX}$$
+3. Visualización y Gráfico:
+
+Muestra estos resultados en el gráfico de barras divergente (verde derecha/positivo, rojo izquierda/negativo).
+
+La barra de "FX Contribution" debe ser el resultado exacto de la sumatoria de los efectos $C_{FX,t}$ ajustados por el factor de encadenamiento.
+
+4. Instrucción Técnica:
+
+Si el periodo seleccionado es YTD o personalizado, el cálculo debe reconstruir la serie diaria desde la fecha de inicio para asegurar la precisión del factor $L_t$. No utilices promedios simples de pesos.
