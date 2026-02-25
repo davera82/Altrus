@@ -1,0 +1,41 @@
+El "Analysis of Contribution" debe separar estrictamente la gestión del fondo de la variación cambiaria. Necesito que el gráfico de barras refleje el aporte de cada fondo en su moneda de origen y que el ajuste por tipo de cambio se consolide en una única barra de "FX Contribution".
+
+1. Lógica Matemática de Atribución (CRÍTICA):
+
+Refactoriza el cálculo para que se cumpla la siguiente identidad matemática en el período analizado:
+
+Contribución por Fondo ($C_{i,local}$): Es el retorno del fondo en su moneda base multiplicado por su peso promedio diario.
+
+Fórmula: $\sum (Peso_{i,t-1} \times Retorno\_Local_{i,t})$
+
+Contribución FX ($C_{fx}$): Es la diferencia residual que explica el ajuste entre la rentabilidad de la cartera (en CLP) y la suma de las contribuciones locales.
+
+Fórmula: $Retorno\_Cartera_{total} - \sum (C_{i,local})$
+
+Validación: La suma de todas las barras de fondos ($C_{i,local}$) + la barra de $C_{fx}$ debe ser exactamente igual a la rentabilidad total de la cartera.
+
+2. Visualización de Gráfico de Barras Divergente:
+
+Contenido de las Barras:
+
+Cada fondo debe tener una barra que represente su aporte en moneda de origen.
+
+Debe haber una barra adicional claramente etiquetada como "FX Contribution".
+
+Direccionamiento y Color (REFORZADO):
+
+Prohibición: No uses valores absolutos. El eje $X$ debe ser un eje real donde el centro es 0.
+
+Si el valor es Negativo (< 0): La barra DEBE extenderse hacia la IZQUIERDA del eje cero y ser de color ROJO.
+
+Si el valor es Positivo (> 0): La barra DEBE extenderse hacia la DERECHA del eje cero y ser de color VERDE.
+
+Formato: Asegúrate de que el eje $Y$ (nombres de fondos) no obstruya la visualización de las barras negativas.
+
+3. Instrucciones Técnicas para Replit:
+
+Al configurar el gráfico (Plotly o similar), utiliza el valor real (con su signo $+/-$) para el parámetro del eje $X$.
+
+Usa una función condicional para el color: color = 'green' if valor > 0 else 'red'.
+
+Ajusta los márgenes para que los nombres de los fondos sean legibles incluso si hay muchas barras negativas.

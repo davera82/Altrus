@@ -800,48 +800,51 @@ export default function PortfolioDetailScreen() {
                 if (withData.length === 0) return null;
                 const fxTotal = customReturns.consolidated?.fxContribution || 0;
                 const totalReturn = customReturns.consolidated?.twrReturnPct ?? customReturns.consolidated?.returnPct ?? 0;
-                const allBars = [
-                  ...withData.map((h: any) => ({ label: h.nombre, value: h.contribution || 0, foRun: h.foRun, isFx: false })),
-                  ...(fxTotal !== 0 ? [{ label: "Efecto FX", value: fxTotal, foRun: null, isFx: true }] : []),
+                const allBars: { label: string; value: number; foRun: number | null; isFx: boolean }[] = [
+                  ...withData.map((h: any) => ({ label: h.nombre as string, value: (h.contribution || 0) as number, foRun: h.foRun as number, isFx: false })),
+                  { label: "FX Contribution", value: fxTotal, foRun: null, isFx: true },
                 ];
-                const maxAbs = Math.max(...allBars.map(b => Math.abs(b.value)), 0.01);
-                const barMaxW = 55;
+                const maxNeg = Math.min(...allBars.map(b => b.value), 0);
+                const maxPos = Math.max(...allBars.map(b => b.value), 0);
+                const range = Math.max(Math.abs(maxNeg), Math.abs(maxPos), 0.01);
+                const zeroPos = 50;
                 return (
                   <View style={{ marginTop: 16 }}>
                     <Text style={[styles.contribTitle, { color: colors.text }]}>Análisis de Contribución</Text>
-                    <View style={[styles.contribChartArea, { borderColor: colors.separator }]}>
-                      {allBars.map((bar, idx) => {
-                        const w = Math.abs(bar.value / maxAbs) * barMaxW;
-                        const isPos = bar.value >= 0;
-                        const barColor = isPos ? Colors.emerald : "#EF4444";
-                        return (
-                          <View key={bar.foRun ?? `fx-${idx}`} style={[styles.contribBarRow, bar.isFx && { borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8, marginTop: 4 }]}>
-                            {bar.foRun ? (
-                              <TouchableOpacity onPress={() => router.push(`/fondo/${bar.foRun}`)} style={styles.contribBarLabel}>
-                                <Text style={[styles.contribBarName, { color: Colors.emerald }]} numberOfLines={2}>{bar.label}</Text>
+                    {allBars.map((bar, idx) => {
+                      const pct = (Math.abs(bar.value) / range) * 45;
+                      const isPos = bar.value >= 0;
+                      const barColor = isPos ? Colors.emerald : "#EF4444";
+                      return (
+                        <View key={bar.foRun ?? `fx-${idx}`} style={{ marginBottom: bar.isFx ? 0 : 6 }}>
+                          {bar.isFx && <View style={{ height: 1, backgroundColor: colors.separator, marginVertical: 6 }} />}
+                          <View style={styles.divBarRow}>
+                            {bar.foRun != null ? (
+                              <TouchableOpacity onPress={() => router.push(`/fondo/${bar.foRun}`)} style={styles.divBarLabel}>
+                                <Text style={[styles.divBarName, { color: Colors.emerald }]} numberOfLines={2}>{bar.label}</Text>
                               </TouchableOpacity>
                             ) : (
-                              <View style={styles.contribBarLabel}>
-                                <Text style={[styles.contribBarName, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>{bar.label}</Text>
+                              <View style={styles.divBarLabel}>
+                                <Text style={[styles.divBarName, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>{bar.label}</Text>
                               </View>
                             )}
-                            <View style={styles.contribBarChart}>
-                              <View style={styles.contribBarTrack}>
-                                <View style={[styles.contribBarSegment, {
-                                  width: `${w}%`,
-                                  backgroundColor: barColor,
-                                  borderRadius: 4,
-                                  alignSelf: isPos ? "flex-start" : "flex-end",
-                                }]} />
-                              </View>
+                            <View style={styles.divBarArea}>
+                              <View style={[styles.divBarZeroLine, { left: `${zeroPos}%`, backgroundColor: colors.separator }]} />
+                              <View style={[
+                                styles.divBarFill,
+                                isPos
+                                  ? { left: `${zeroPos}%`, width: `${pct}%` }
+                                  : { right: `${100 - zeroPos}%`, width: `${pct}%` },
+                                { backgroundColor: barColor },
+                              ]} />
                             </View>
-                            <Text style={[styles.contribBarValue, { color: isPos ? colors.positive : colors.negative }]}>
-                              {bar.value >= 0 ? "+" : ""}{bar.value.toFixed(2)}
+                            <Text style={[styles.divBarVal, { color: isPos ? colors.positive : colors.negative }]}>
+                              {bar.value >= 0 ? "+" : ""}{bar.value.toFixed(2)}%
                             </Text>
                           </View>
-                        );
-                      })}
-                    </View>
+                        </View>
+                      );
+                    })}
                     <View style={[styles.contribSummaryRow, { borderColor: colors.separator }]}>
                       <View style={styles.contribFooterRow}>
                         <View style={styles.contribFooterItem}>
@@ -852,7 +855,7 @@ export default function PortfolioDetailScreen() {
                         </View>
                         {fxTotal !== 0 && (
                           <View style={styles.contribFooterItem}>
-                            <Text style={[styles.contribFooterLabel, { color: colors.textSecondary }]}>Efecto FX</Text>
+                            <Text style={[styles.contribFooterLabel, { color: colors.textSecondary }]}>FX</Text>
                             <Text style={[styles.contribFooterVal, { color: fxTotal >= 0 ? colors.positive : colors.negative }]}>
                               {fxTotal >= 0 ? "+" : ""}{fxTotal.toFixed(2)}%
                             </Text>
@@ -1730,18 +1733,13 @@ const styles = StyleSheet.create({
   customHoldingPct: { fontSize: 14, fontFamily: "Inter_700Bold" },
   customHoldingCLP: { fontSize: 11, fontFamily: "Inter_500Medium", marginTop: 2 },
   contribTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", marginBottom: 10 },
-  contribChartArea: { borderTopWidth: 1, paddingTop: 8 },
-  contribBarRow: { flexDirection: "row", alignItems: "center", paddingVertical: 6, gap: 8 },
-  contribBarLabel: { width: 120 },
-  contribBarName: { fontSize: 10, fontFamily: "Inter_500Medium" },
-  contribBarChart: { flex: 1 },
-  contribBarTrack: { height: 16, borderRadius: 4, overflow: "hidden" },
-  contribBarSegment: { height: "100%" as any },
-  contribBarValue: { width: 48, textAlign: "right" as any, fontSize: 12, fontFamily: "Inter_700Bold" },
-  contribLegend: { flexDirection: "row" as const, gap: 14, marginTop: 8, paddingTop: 6 },
-  contribLegendItem: { flexDirection: "row" as const, alignItems: "center" as const, gap: 4 },
-  contribLegendDot: { width: 8, height: 8, borderRadius: 2 },
-  contribLegendText: { fontSize: 10, fontFamily: "Inter_400Regular" },
+  divBarRow: { flexDirection: "row" as const, alignItems: "center" as const, gap: 6 },
+  divBarLabel: { width: 110 },
+  divBarName: { fontSize: 10, fontFamily: "Inter_500Medium", lineHeight: 13 },
+  divBarArea: { flex: 1, height: 18, position: "relative" as const },
+  divBarZeroLine: { position: "absolute" as const, top: 0, bottom: 0, width: 1 },
+  divBarFill: { position: "absolute" as const, top: 1, bottom: 1, borderRadius: 3 },
+  divBarVal: { width: 54, textAlign: "right" as const, fontSize: 11, fontFamily: "Inter_700Bold" },
   contribSummaryRow: { borderTopWidth: 1, marginTop: 10, paddingTop: 8 },
   contribFooterRow: { flexDirection: "row" as const, justifyContent: "space-between" as const, marginTop: 6, gap: 8 },
   contribFooterItem: { alignItems: "center" as const, flex: 1 },
