@@ -311,7 +311,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
 
       const minAmountStr = sc.min_amount || stats?.min_amount;
       const minAmount = minAmountStr ? parseFloat(minAmountStr) : null;
-      const minAmountMoneda = stats?.currency || fund.currency || "CLP";
+      const minAmountMoneda = fund.currency || stats?.currency || "CLP";
 
       const patrimonioVal = fund.net_worth ? parseFloat(fund.net_worth) : null;
       const cacheKey = `${fund.run}-${serieName}`;
@@ -382,7 +382,7 @@ async function fetchAllFundsData(): Promise<CMFFondo[]> {
         claseInversionista: sc.is_institutional ? "Calificado" : (serieType === "APV" ? "APV" : "General"),
         serieDigital: false,
         fechaReporte: dataDateStr,
-        moneda: stats?.currency || fund.currency || "CLP",
+        moneda: fund.currency || stats?.currency || "CLP",
         rentMtd: r["mtd"] ?? null,
         rent3m: r["3m"] ?? null,
         rent6m: r["6m"] ?? null,

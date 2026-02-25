@@ -28,7 +28,7 @@ The application is built using Expo + React Native for the frontend and an Expre
 
 **Backend:**
 - An Express TypeScript server running on port 5000.
-- Data fetching is handled by `server/aafm-fetcher.ts`, which batch-fetches fund-series-returns and fund statistics (TAC/volatility/SRRI) from the AAFM API.
+- Data fetching is handled by `server/aafm-fetcher.ts`, which batch-fetches fund-series-returns and fund statistics (TAC/volatility/SRRI) from the AAFM API. Currency (moneda) uses fund-level `fund.currency` as primary source (not per-serie `stats.currency` which is unreliable), verified against CMF valor cuota data.
 - A 6-hour TTL cache persists data in `/tmp/aafm_fondos_parsed.json`.
 - `lib/fondos-data.ts` groups multiple fund series into `FondoAgrupado` objects.
 - `FondosContext` provides fund data via React Context and React Query.
