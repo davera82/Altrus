@@ -1,9 +1,10 @@
 interface ReportData {
-  portfolio: { id: string; name: string; description: string | null; createdAt: string };
+  portfolio: { id: string; name: string; description: string | null; createdAt: string; currency?: string };
   holdings: any[];
   metrics: {
     totalInvested: number;
     totalInvestedCLP: number;
+    patrimonioActualizado: number | null;
     holdingsCount: number;
     sinceInceptionReturn: number | null;
     portfolioAgeDays: number;
@@ -47,7 +48,10 @@ function fPSigned(val: number | null): string {
   return sign + val.toFixed(2).replace(".", ",") + "%";
 }
 
-function fC(val: number): string {
+function fC(val: number, currency: string = "CLP"): string {
+  if (currency === "USD") {
+    return "$ " + val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
   return "$ " + Math.round(val).toLocaleString("es-CL");
 }
 
@@ -82,6 +86,8 @@ const COLORS = ["#0D47A1", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899"
 
 export function generatePortfolioReportHTML(data: ReportData): string {
   const { portfolio, holdings, metrics } = data;
+  const pCurr = portfolio.currency || "CLP";
+  const fc = (val: number) => fC(val, pCurr);
   const now = new Date();
   const dateStr = now.toLocaleDateString("es-CL", { day: "2-digit", month: "2-digit", year: "numeric" });
   const longDate = now.toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" });
@@ -173,7 +179,7 @@ export function generatePortfolioReportHTML(data: ReportData): string {
       <td>${h.agf}</td>
       <td>${h.moneda}</td>
       <td>${new Date(h.purchaseDate).toLocaleDateString("es-CL")}</td>
-      <td style="text-align:right;">${fC(parseFloat(h.amountInvested))}</td>
+      <td style="text-align:right;">${fc(h.marketValue ?? parseFloat(h.amountInvested))}</td>
       <td style="text-align:right;color:${pColor(h.applicableReturn?.value)};font-weight:600;">${h.applicableReturn ? fPSigned(h.applicableReturn.value) : "—"}</td>
       <td style="text-align:right;color:#F59E0B;">${h.tac != null ? fP(h.tac) : "—"}</td>
       <td style="text-align:center;">${h.srri != null ? h.srri + "/7" : "—"}</td>
@@ -290,7 +296,7 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
   <div class="section-title">Balance Patrimonial</div>
   <div class="balance-row">
     <div class="balance-box">
-      <div class="balance-val">${fC(metrics.totalInvested)}</div>
+      <div class="balance-val">${fc(metrics.patrimonioActualizado || metrics.totalInvested)} ${pCurr}</div>
       <div class="balance-label">Patrimonio al ${dateStr}</div>
     </div>
     <div class="balance-box">
@@ -301,10 +307,6 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
       <div class="balance-val">${ageLabel(metrics.portfolioAgeDays)}</div>
       <div class="balance-label">Antigüedad</div>
     </div>
-    ${metrics.hasMixedCurrencies ? `<div class="balance-box">
-      <div class="balance-val">${fC(metrics.totalInvestedCLP)}</div>
-      <div class="balance-label">Total en CLP</div>
-    </div>` : ""}
   </div>
 
   ${metrics.twr?.available ? `
@@ -492,7 +494,7 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
   <div class="section-title">Detalle de Fondos en Cartera</div>
   <table class="data-table">
     <thead>
-      <tr><th>Fondo</th><th>Serie</th><th>AGF</th><th>Moneda</th><th>Compra</th><th style="text-align:right;">Monto</th><th style="text-align:right;">Rent.</th><th style="text-align:right;">TAC</th><th style="text-align:center;">SRRI</th></tr>
+      <tr><th>Fondo</th><th>Serie</th><th>AGF</th><th>Moneda</th><th>Compra</th><th style="text-align:right;">Monto (${pCurr})</th><th style="text-align:right;">Rent.</th><th style="text-align:right;">TAC</th><th style="text-align:center;">SRRI</th></tr>
     </thead>
     <tbody>${holdingsDetailRows}</tbody>
   </table>

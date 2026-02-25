@@ -1099,6 +1099,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/portfolios/:id/transactions", async (req, res) => {
     try {
+      const portfolio = await storage.getPortfolio(req.params.id);
+      if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+
       const fromDate = req.query.from as string | undefined;
       const toDate = req.query.to as string | undefined;
       const transactions = await storage.getTransactions(req.params.id, fromDate, toDate);
@@ -1106,14 +1109,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let data;
       try { data = await getAAFMData(); } catch { data = await getCMFData(); }
       const fundMap = new Map<number, string>();
+      const fundMonedaMap = new Map<string, string>();
       for (const f of data) {
         if (!fundMap.has(f.foRun)) fundMap.set(f.foRun, f.nombre);
+        fundMonedaMap.set(`${f.foRun}-${f.serie}`, f.moneda || "CLP");
       }
 
-      const enriched = transactions.map(t => ({
-        ...t,
-        nombre: fundMap.get(t.foRun) || `Fondo ${t.foRun}`,
-      }));
+      const portfolioCurrency = portfolio.currency || "CLP";
+      const txDates = transactions.map(t => t.date);
+      let dolarByDate = new Map<string, number>();
+      if (portfolioCurrency !== "CLP" || txDates.length > 0) {
+        try {
+          dolarByDate = await getDolarForDates(txDates);
+        } catch {}
+      }
+
+      const enriched = transactions.map(t => {
+        const txAmt = parseFloat(t.amount);
+        const txMoneda = t.currency || fundMonedaMap.get(`${t.foRun}-${t.serie}`) || "CLP";
+        let amountInPortfolioCurrency = txAmt;
+
+        if (txMoneda !== portfolioCurrency) {
+          const fx = dolarByDate.get(t.date) || (t as any).exchangeRate;
+          if (fx && fx > 0) {
+            if (txMoneda === "CLP" && portfolioCurrency === "USD") amountInPortfolioCurrency = txAmt / fx;
+            else if (txMoneda === "USD" && portfolioCurrency === "CLP") amountInPortfolioCurrency = txAmt * fx;
+          }
+        }
+
+        return {
+          ...t,
+          nombre: fundMap.get(t.foRun) || `Fondo ${t.foRun}`,
+          moneda: txMoneda,
+          amountInPortfolioCurrency: Math.round(amountInPortfolioCurrency * 100) / 100,
+          portfolioCurrency,
+        };
+      });
 
       res.json(enriched);
     } catch (err: any) {
@@ -1201,28 +1232,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const auditLog: string[] = [];
       auditLog.push(`=== CUSTOM RETURNS ${fromDate} → ${toDate} ===`);
 
-      const transactions = await storage.getTransactions(portfolioId, fromDate, toDate);
-      let flujosAportes = 0;
-      let flujosRescates = 0;
-      for (const tx of transactions) {
-        const txAmt = parseFloat(tx.amount);
-        if (tx.type === "buy") flujosAportes += txAmt;
-        else if (tx.type === "sell") flujosRescates += txAmt;
-      }
-      const flujosNetos = flujosAportes - flujosRescates;
-      auditLog.push(`Flows: aportes=${flujosAportes} rescates=${flujosRescates} netos=${flujosNetos}`);
-
       let data;
       try { data = await getAAFMData(); } catch { data = await getCMFData(); }
       const fundMap = new Map<string, any>();
       const foRunCurrencies2 = new Map<number, Set<string>>();
+      const fundMonedaMap2 = new Map<string, string>();
       for (const f of data) {
         fundMap.set(`${f.foRun}-${f.serie}`, f);
+        fundMonedaMap2.set(`${f.foRun}-${f.serie}`, f.moneda || "CLP");
         if (!foRunCurrencies2.has(f.foRun)) foRunCurrencies2.set(f.foRun, new Set());
         foRunCurrencies2.get(f.foRun)!.add(f.moneda || "CLP");
       }
 
       const dolarData = await getDolarHistorico(fromDate, toDate);
+
+      const transactions = await storage.getTransactions(portfolioId, fromDate, toDate);
+      const portfolioCurrency = portfolio.currency || "CLP";
+      const txDates2 = transactions.map(t => t.date);
+      let dolarByTxDate = new Map<string, number>();
+      if (txDates2.length > 0) {
+        try { dolarByTxDate = await getDolarForDates(txDates2); } catch {}
+      }
+
+      let flujosAportes = 0;
+      let flujosRescates = 0;
+      for (const tx of transactions) {
+        const txAmt = parseFloat(tx.amount);
+        const txMoneda = tx.currency || fundMonedaMap2.get(`${tx.foRun}-${tx.serie}`) || "CLP";
+        let converted = txAmt;
+        if (txMoneda !== portfolioCurrency) {
+          const fx = dolarByTxDate.get(tx.date) || (tx as any).exchangeRate;
+          if (fx && fx > 0) {
+            if (txMoneda === "CLP" && portfolioCurrency === "USD") converted = txAmt / fx;
+            else if (txMoneda === "USD" && portfolioCurrency === "CLP") converted = txAmt * fx;
+          }
+        }
+        if (tx.type === "buy") flujosAportes += converted;
+        else if (tx.type === "sell") flujosRescates += converted;
+      }
+      const flujosNetos = flujosAportes - flujosRescates;
+      auditLog.push(`Flows (${portfolioCurrency}): aportes=${flujosAportes.toFixed(2)} rescates=${flujosRescates.toFixed(2)} netos=${flujosNetos.toFixed(2)}`);
       const dolarStart = findClosestDolar(dolarData, fromDate);
       const dolarEnd = findClosestDolar(dolarData, toDate);
 

@@ -47,6 +47,7 @@ The application is built using Expo + React Native for the frontend and an Expre
 - Fund metadata includes `antiguedadAnos`, `tipoFondo`, and `registroCMF`.
 - CMF Reglamento Interno URLs are dynamically generated.
 - Currency formatting uses full Chilean format ($9.200.000) with dots as thousands separators, no abbreviations.
+- Portfolio "master currency" (CLP or USD) dictates all monetary displays: patrimonio, flows, transactions, and PDF report amounts are converted to portfolio currency using historical exchange rates (Dólar Observado at transaction date for flows, latest rate for current values). USD uses US format ($1,250.50), CLP uses Chilean format ($9.200.000).
 - Contribution analysis uses Brinson attribution with 4-decimal precision to ensure Σ(C_i) + FX = Total Return identity.
 
 ## External Dependencies

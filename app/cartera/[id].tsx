@@ -169,9 +169,14 @@ function getReturnPeriodRange(key: string, inceptionDate: string | null): string
   return `${fmtD(start)} - ${endStr}`;
 }
 
-function fmtCurrency(val: number): string {
+function fmtCurrency(val: number, currency: string = "CLP"): string {
   if (val == null || !isFinite(val) || isNaN(val)) return "$0";
   const sign = val < 0 ? "-" : "";
+  if (currency === "USD") {
+    const abs = Math.abs(val);
+    const formatted = abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${sign}$${formatted}`;
+  }
   const abs = Math.abs(Math.round(val));
   const formatted = abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return `${sign}$${formatted}`;
@@ -578,8 +583,10 @@ export default function PortfolioDetailScreen() {
     label: c.currency, value: c.amount, pct: c.pct,
   }));
 
-  const displayAmount = allFundsUSD ? metrics.totalInvested : (hasCLPFunds ? metrics.totalInvestedCLP : metrics.totalInvested);
-  const displayCurrency = allFundsUSD ? "USD" : "CLP";
+  const portfolioCurrency = portfolio.currency || "CLP";
+  const displayAmount = portfolioCurrency === "USD" ? metrics.totalInvested : metrics.totalInvestedCLP;
+  const displayCurrency = portfolioCurrency;
+  const fmt = (val: number) => fmtCurrency(val, portfolioCurrency);
 
   const SectionCard = ({ icon, title, children, right }: { icon: string; title: string; children: React.ReactNode; right?: React.ReactNode }) => (
     <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
@@ -643,7 +650,7 @@ export default function PortfolioDetailScreen() {
             <InfoRow label="Fecha de Inicio" value={new Date(portfolio.inceptionDate + "T12:00:00").toLocaleDateString("es-CL", { day: "2-digit", month: "long", year: "numeric" })} />
           )}
           <InfoRow label="Fondos Activos" value={String(metrics.holdingsCount)} />
-          <InfoRow label={`Patrimonio al ${(() => { const dateStr = twrData?.lastDataDate; if (dateStr) { const d = new Date(dateStr + "T12:00:00"); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; } const d = new Date(); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; })()}`} value={fmtCurrency(metrics.patrimonioActualizado ?? displayAmount)} />
+          <InfoRow label={`Patrimonio al ${(() => { const dateStr = twrData?.lastDataDate; if (dateStr) { const d = new Date(dateStr + "T12:00:00"); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; } const d = new Date(); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; })()}`} value={`${fmt(metrics.patrimonioActualizado ?? displayAmount)} ${displayCurrency}`} />
         </SectionCard>
 
         <SectionCard
@@ -740,29 +747,29 @@ export default function PortfolioDetailScreen() {
                   <Text style={[styles.contribTitle, { color: colors.text, marginBottom: 8 }]}>Resumen del Período</Text>
                   <View style={styles.customConsRow}>
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Patrimonio Inicial</Text>
-                    <Text style={[styles.customConsValue, { color: colors.text }]}>{fmtCurrency(customReturns.periodSummary.patrimonioInicial)}</Text>
+                    <Text style={[styles.customConsValue, { color: colors.text }]}>{fmt(customReturns.periodSummary.patrimonioInicial)} {displayCurrency}</Text>
                   </View>
                   <View style={styles.customConsRow}>
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Aportes</Text>
                     <Text style={[styles.customConsValue, { color: customReturns.periodSummary.flujosAportes > 0 ? colors.positive : colors.textTertiary }]}>
-                      {customReturns.periodSummary.flujosAportes > 0 ? `+${fmtCurrency(customReturns.periodSummary.flujosAportes)}` : "—"}
+                      {customReturns.periodSummary.flujosAportes > 0 ? `+${fmt(customReturns.periodSummary.flujosAportes)} ${displayCurrency}` : "—"}
                     </Text>
                   </View>
                   <View style={styles.customConsRow}>
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Rescates</Text>
                     <Text style={[styles.customConsValue, { color: customReturns.periodSummary.flujosRescates > 0 ? colors.negative : colors.textTertiary }]}>
-                      {customReturns.periodSummary.flujosRescates > 0 ? `-${fmtCurrency(customReturns.periodSummary.flujosRescates)}` : "—"}
+                      {customReturns.periodSummary.flujosRescates > 0 ? `-${fmt(customReturns.periodSummary.flujosRescates)} ${displayCurrency}` : "—"}
                     </Text>
                   </View>
                   <View style={[styles.customConsRow, { borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8, marginTop: 4 }]}>
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Flujos Netos</Text>
                     <Text style={[styles.customConsValue, { color: customReturns.periodSummary.flujosNetos >= 0 ? colors.positive : colors.negative }]}>
-                      {customReturns.periodSummary.flujosNetos >= 0 ? "+" : ""}{fmtCurrency(customReturns.periodSummary.flujosNetos)}
+                      {customReturns.periodSummary.flujosNetos >= 0 ? "+" : ""}{fmt(customReturns.periodSummary.flujosNetos)} {displayCurrency}
                     </Text>
                   </View>
                   <View style={styles.customConsRow}>
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Patrimonio Final</Text>
-                    <Text style={[styles.customConsValue, { color: colors.text }]}>{fmtCurrency(customReturns.periodSummary.patrimonioFinal)}</Text>
+                    <Text style={[styles.customConsValue, { color: colors.text }]}>{fmt(customReturns.periodSummary.patrimonioFinal)} {displayCurrency}</Text>
                   </View>
                   {(customReturns.consolidated?.twrReturnPct ?? customReturns.periodSummary.rentabilidadNeta) != null && (
                     <View style={[styles.customConsRow, { borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8, marginTop: 4 }]}>
@@ -1099,8 +1106,8 @@ export default function PortfolioDetailScreen() {
                 </View>
                 <View style={styles.holdingStats}>
                   <View style={styles.holdingStat}>
-                    <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>Monto ({h.moneda || "CLP"})</Text>
-                    <Text style={[styles.holdingStatVal, { color: colors.text }]}>{fmtCurrency(parseFloat(h.currentAmount || h.amountInvested))}</Text>
+                    <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>Monto ({displayCurrency})</Text>
+                    <Text style={[styles.holdingStatVal, { color: colors.text }]}>{fmt(h.marketValue ?? (portfolioCurrency === "CLP" ? h.amountInCLP : parseFloat(h.currentAmount || h.amountInvested)))}</Text>
                   </View>
                   <View style={styles.holdingStat}>
                     <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>Peso</Text>
@@ -1175,9 +1182,9 @@ export default function PortfolioDetailScreen() {
                   </View>
                   <View style={styles.txAmountWrap}>
                     <Text style={[styles.txAmount, { color: tx.type === "buy" ? colors.positive : colors.negative }]}>
-                      {tx.type === "buy" ? "+" : "-"}{fmtCurrency(parseFloat(tx.amount))}
+                      {tx.type === "buy" ? "+" : "-"}{fmt(tx.amountInPortfolioCurrency ?? parseFloat(tx.amount))}
                     </Text>
-                    <Text style={[styles.txCurrency, { color: colors.textTertiary }]}>{tx.moneda || "CLP"}</Text>
+                    <Text style={[styles.txCurrency, { color: colors.textTertiary }]}>{displayCurrency}</Text>
                   </View>
                 </View>
               ))}
