@@ -55,7 +55,6 @@ interface PortfolioDetail {
     portfolioAgeDays: number;
     oldestPurchaseDate: string | null;
     consolidatedVol: number | null;
-    consolidatedRar: number | null;
     weightedTac: number | null;
     weightedSrri: number | null;
     allocation: { rentaVariable: number; rentaFija: number; otros: number };
@@ -628,11 +627,8 @@ export default function PortfolioDetailScreen() {
               {metrics.dolarObservado ? ` · USD ${metrics.dolarObservado.toFixed(0)}` : ""}
             </Text>
           </View>
-          <TouchableOpacity onPress={handleOpenAdmin} style={styles.pdfBtn}>
+          <TouchableOpacity onPress={handleOpenAdmin} style={styles.gearBtn}>
             <Ionicons name="settings-outline" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleExportPDF} style={styles.pdfBtn}>
-            <Ionicons name="document-text-outline" size={20} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </View>
@@ -916,12 +912,6 @@ export default function PortfolioDetailScreen() {
               <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>Vol. Real</Text>
               <Text style={[styles.riskValue, { color: colors.text }]}>
                 {realVolatility != null ? `${realVolatility.toFixed(2)}%` : "—"}
-              </Text>
-            </View>
-            <View style={styles.riskItem}>
-              <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>RAR Pond.</Text>
-              <Text style={[styles.riskValue, { color: colors.text }]}>
-                {metrics.consolidatedRar != null ? metrics.consolidatedRar.toFixed(2) : "—"}
               </Text>
             </View>
           </View>
@@ -1619,6 +1609,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#FFFFFF" },
   headerSub: { fontSize: 13, fontFamily: "Inter_400Regular", color: "#94A3B8", marginTop: 2 },
   pdfBtn: { padding: 8, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)" },
+  gearBtn: { padding: 8, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.12)", marginLeft: 4 },
   scroll: { padding: 16, gap: 16 },
   metricsRow: { flexDirection: "row", gap: 10 },
   metricCard: { flex: 1, borderRadius: 14, borderWidth: 1, padding: 14, alignItems: "center" },

@@ -9,7 +9,6 @@ interface ReportData {
     portfolioAgeDays: number;
     oldestPurchaseDate: string | null;
     consolidatedVol: number | null;
-    consolidatedRar: number | null;
     weightedTac: number | null;
     tacRange: { min: number; max: number } | null;
     srriRange: { min: number; max: number } | null;
@@ -351,10 +350,6 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
     <div class="risk-box">
       <div class="risk-val">${metrics.twr?.portfolioVolatility != null ? fP(metrics.twr.portfolioVolatility) : (metrics.consolidatedVol != null ? fP(metrics.consolidatedVol) : "—")}</div>
       <div class="risk-label">Volatilidad Real Anualizada</div>
-    </div>
-    <div class="risk-box">
-      <div class="risk-val">${metrics.consolidatedRar != null ? metrics.consolidatedRar.toFixed(2) : "—"}</div>
-      <div class="risk-label">RAR Ponderado</div>
     </div>
     <div class="risk-box">
       <div class="risk-val">${metrics.srriRange ? (metrics.srriRange.min === metrics.srriRange.max ? metrics.srriRange.min + "/7" : metrics.srriRange.min + " – " + metrics.srriRange.max + "/7") : "—"}</div>

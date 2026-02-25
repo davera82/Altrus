@@ -337,7 +337,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const result = [];
       for (const p of all) {
         const holdings = await storage.getHoldings(p.id);
-        result.push({ ...p, holdingsCount: holdings.length, totalInvested: holdings.reduce((s, h) => s + parseFloat(h.amountInvested), 0) });
+        result.push({ ...p, holdingsCount: holdings.length });
       }
       res.json(result);
     } catch (err: any) {
@@ -543,33 +543,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const mktVal = posValueMap.get(th.holdingKey);
             if (mktVal != null) th.fundWeight = mktVal;
           }
+
+          categoryAmounts.clear();
+          agfAmounts.clear();
+          srriAmounts.clear();
+          currencyAmounts.clear();
+          allInstrumentSlices.clear();
+          allRiskSlices.clear();
+          allPaisSlices.clear();
+          weightedTacSum = 0; weightedTacTotal = 0;
+          weightedVolSum = 0; weightedVolTotal = 0;
+          weightedSrriSum = 0; weightedSrriTotal = 0;
+          allocationRV.length = 0;
+          allocationRF.length = 0;
+          allocationOtros.length = 0;
+
+          for (let i = 0; i < enrichedHoldings.length; i++) {
+            const h = holdings[i];
+            const fundKey = `${h.foRun}-${h.serie}`;
+            const fund = fundMap.get(fundKey);
+            const mv = posValueMap.get(fundKey) || 0;
+            if (!fund || mv <= 0) continue;
+
+            categoryAmounts.set(fund.categoria, (categoryAmounts.get(fund.categoria) || 0) + mv);
+            agfAmounts.set(fund.agf, (agfAmounts.get(fund.agf) || 0) + mv);
+            currencyAmounts.set(fund.moneda, (currencyAmounts.get(fund.moneda) || 0) + mv);
+            if (fund.srri != null) {
+              const srriKey = `SRRI ${fund.srri}`;
+              srriAmounts.set(srriKey, (srriAmounts.get(srriKey) || 0) + mv);
+            }
+            if (fund.tac != null) { weightedTacSum += fund.tac * mv; weightedTacTotal += mv; }
+            if (fund.volatilidad != null) { weightedVolSum += fund.volatilidad * mv; weightedVolTotal += mv; }
+            if (fund.srri != null) { weightedSrriSum += fund.srri * mv; weightedSrriTotal += mv; }
+
+            const cartera = getCachedCartera(h.foRun);
+            if (cartera) {
+              allocationRV.push((cartera.pctRentaVariable || 0) / 100 * mv);
+              allocationRF.push((cartera.pctRentaFija || 0) / 100 * mv);
+              allocationOtros.push((cartera.pctOtros || 0) / 100 * mv);
+              for (const s of (cartera.tipoInstrumentoBreakdown || [])) {
+                allInstrumentSlices.set(s.label, (allInstrumentSlices.get(s.label) || 0) + (s.pct / 100) * mv);
+              }
+              for (const s of (cartera.riesgoBreakdown || [])) {
+                allRiskSlices.set(s.label, (allRiskSlices.get(s.label) || 0) + (s.pct / 100) * mv);
+              }
+              for (const s of ((cartera as any).paisBreakdown || [])) {
+                allPaisSlices.set(s.label, (allPaisSlices.get(s.label) || 0) + (s.pct / 100) * mv);
+              }
+            }
+          }
         }
       } catch {}
 
+      const distDenominator = patrimonioActualizado || totalInvested || 1;
       const weightedTac = weightedTacTotal > 0 ? Math.round((weightedTacSum / weightedTacTotal) * 100) / 100 : null;
       const consolidatedVol = weightedVolTotal > 0 ? Math.round((weightedVolSum / weightedVolTotal) * 100) / 100 : null;
-      const consolidatedRar = weightedRarTotal > 0 ? Math.round((weightedRarSum / weightedRarTotal) * 100) / 100 : null;
       const weightedSrri = weightedSrriTotal > 0 ? Math.round((weightedSrriSum / weightedSrriTotal) * 10) / 10 : null;
-      const allocationTotal = patrimonioActualizado || totalInvested || 1;
+      const allocationTotal = distDenominator;
       const allocation = {
         rentaVariable: allocationRV.reduce((s, v) => s + v, 0) / allocationTotal,
         rentaFija: allocationRF.reduce((s, v) => s + v, 0) / allocationTotal,
         otros: allocationOtros.reduce((s, v) => s + v, 0) / allocationTotal,
       };
 
-      const currencyMarketAmounts = new Map<string, number>();
-      if (posValueMap.size > 0) {
-        for (let i = 0; i < enrichedHoldings.length; i++) {
-          const h = holdings[i];
-          const fund = fundMap.get(`${h.foRun}-${h.serie}`);
-          const moneda = fund?.moneda || "CLP";
-          const mv = (enrichedHoldings[i] as any).marketValue || amounts[i];
-          currencyMarketAmounts.set(moneda, (currencyMarketAmounts.get(moneda) || 0) + mv);
-        }
-      }
-      const currDistMap = currencyMarketAmounts.size > 0 ? currencyMarketAmounts : currencyAmounts;
-      const currDistTotal = Array.from(currDistMap.values()).reduce((s, v) => s + v, 0) || 1;
-      const currencyDistribution = Array.from(currDistMap.entries()).map(([currency, amount]) => ({
+      const currDistTotal = Array.from(currencyAmounts.values()).reduce((s, v) => s + v, 0) || 1;
+      const currencyDistribution = Array.from(currencyAmounts.entries()).map(([currency, amount]) => ({
         currency,
         amount,
         pct: Math.round((amount / currDistTotal) * 1000) / 10,
@@ -577,17 +615,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const categoryDistribution = Array.from(categoryAmounts.entries()).map(([cat, amount]) => ({
         label: cat, value: amount,
-        pct: totalInvested > 0 ? Math.round((amount / totalInvested) * 1000) / 10 : 0,
+        pct: distDenominator > 0 ? Math.round((amount / distDenominator) * 1000) / 10 : 0,
       })).sort((a, b) => b.value - a.value);
 
       const agfDistribution = Array.from(agfAmounts.entries()).map(([agf, amount]) => ({
         label: agf, value: amount,
-        pct: totalInvested > 0 ? Math.round((amount / totalInvested) * 1000) / 10 : 0,
+        pct: distDenominator > 0 ? Math.round((amount / distDenominator) * 1000) / 10 : 0,
       })).sort((a, b) => b.value - a.value);
 
       const srriDistribution = Array.from(srriAmounts.entries()).map(([label, amount]) => ({
         label, value: amount,
-        pct: totalInvested > 0 ? Math.round((amount / totalInvested) * 1000) / 10 : 0,
+        pct: distDenominator > 0 ? Math.round((amount / distDenominator) * 1000) / 10 : 0,
       })).sort((a, b) => {
         const aNum = parseInt(a.label.replace("SRRI ", ""));
         const bNum = parseInt(b.label.replace("SRRI ", ""));
@@ -596,17 +634,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const instrumentDistribution = Array.from(allInstrumentSlices.entries()).map(([label, wAmt]) => ({
         label, value: wAmt,
-        pct: totalInvested > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
+        pct: distDenominator > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
       })).sort((a, b) => b.value - a.value);
 
       const riskDistribution = Array.from(allRiskSlices.entries()).map(([label, wAmt]) => ({
         label, value: wAmt,
-        pct: totalInvested > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
+        pct: distDenominator > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
       })).sort((a, b) => b.value - a.value);
 
       const paisDistribution = Array.from(allPaisSlices.entries()).map(([label, wAmt]) => ({
         label, value: wAmt,
-        pct: totalInvested > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
+        pct: distDenominator > 0 ? Math.round((wAmt / allocationTotal) * 1000) / 10 : 0,
       })).sort((a, b) => b.value - a.value);
 
       const holdingsByName = new Map<string, { nombre: string; pct: number }>();
@@ -832,7 +870,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           portfolioAgeDays,
           oldestPurchaseDate,
           consolidatedVol,
-          consolidatedRar,
           weightedTac,
           weightedSrri,
           allocation,

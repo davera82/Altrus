@@ -26,8 +26,8 @@ interface PortfolioSummary {
   name: string;
   description: string | null;
   holdingsCount: number;
-  totalInvested: number;
   createdAt: string;
+  inceptionDate: string | null;
 }
 
 function formatCurrency(val: number): string {
@@ -138,16 +138,18 @@ export default function CarterasScreen() {
         </View>
         <View style={[styles.statDivider, { backgroundColor: colors.separator }]} />
         <View style={styles.statItem}>
-          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Invertido</Text>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Creada</Text>
           <Text style={[styles.statValue, { color: colors.text }]}>
-            {item.totalInvested > 0 ? formatCurrency(item.totalInvested) : "—"}
+            {new Date(item.createdAt).toLocaleDateString("es-CL", { day: "2-digit", month: "short", year: "numeric" })}
           </Text>
         </View>
         <View style={[styles.statDivider, { backgroundColor: colors.separator }]} />
         <View style={styles.statItem}>
-          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Creada</Text>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Inicio</Text>
           <Text style={[styles.statValue, { color: colors.text }]}>
-            {new Date(item.createdAt).toLocaleDateString("es-CL", { day: "2-digit", month: "short" })}
+            {item.inceptionDate
+              ? new Date(item.inceptionDate + "T12:00:00").toLocaleDateString("es-CL", { day: "2-digit", month: "short", year: "numeric" })
+              : "—"}
           </Text>
         </View>
       </View>
