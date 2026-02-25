@@ -1,5 +1,6 @@
 import * as https from "https";
 import ExcelJS from "exceljs";
+import { parseXLSToRows } from "./xls-parser";
 
 export interface ValorCuotaDay {
   date: string;
@@ -58,6 +59,60 @@ function getCellRawValue(cell: ExcelJS.Cell): any {
   return v;
 }
 
+function isXLSBinary(buffer: Buffer): boolean {
+  return buffer.length >= 4 && buffer[0] === 0xD0 && buffer[1] === 0xCF && buffer[2] === 0x11 && buffer[3] === 0xE0;
+}
+
+function extractSeriesFromRows(rows: any[][], foRun: number, fromDate: string, toDate: string): ValorCuotaSeries[] {
+  const seriesMap = new Map<string, ValorCuotaDay[]>();
+
+  for (const row of rows) {
+    if (!row || row.length < 9) continue;
+    const dateCell = row[0];
+    const serieCell = row[4];
+    const valorCuotaCell = row[8];
+
+    let dateStr: string | null = null;
+    if (typeof dateCell === "string") {
+      dateStr = dateCell;
+    } else if (dateCell instanceof Date) {
+      const d = dateCell;
+      dateStr = `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1).toString().padStart(2, "0")}/${d.getFullYear()}`;
+    }
+
+    if (!dateStr) continue;
+
+    const numVal = typeof valorCuotaCell === "number" ? valorCuotaCell : null;
+    if (numVal === null || numVal <= 0) continue;
+
+    const isoDate = parseDateDMY(dateStr);
+    if (!isoDate) continue;
+    if (isoDate < fromDate || isoDate > toDate) continue;
+
+    const serieName = String(serieCell ?? "").trim();
+    if (!seriesMap.has(serieName)) {
+      seriesMap.set(serieName, []);
+    }
+    seriesMap.get(serieName)!.push({
+      date: isoDate,
+      price: numVal,
+    });
+  }
+
+  const results: ValorCuotaSeries[] = [];
+  for (const [serieName, days] of seriesMap) {
+    days.sort((a, b) => a.date.localeCompare(b.date));
+    results.push({
+      serieId: `${foRun}-${serieName}`,
+      serieName,
+      symbol: `FFMM-${foRun}-${serieName}`,
+      days,
+    });
+  }
+
+  return results;
+}
+
 async function fetchCMFValorCuota(
   foRun: number,
   fromDate: string,
@@ -85,6 +140,16 @@ async function fetchCMFValorCuota(
     return [];
   }
 
+  if (isXLSBinary(buffer)) {
+    try {
+      const rows = parseXLSToRows(buffer);
+      return extractSeriesFromRows(rows, foRun, fromDate, toDate);
+    } catch (xlsErr: any) {
+      console.warn(`[ValorCuota-CMF] XLS parse failed for foRun ${foRun}: ${xlsErr.message}`);
+      return [];
+    }
+  }
+
   const wb = new ExcelJS.Workbook();
   try {
     await wb.xlsx.load(buffer);
@@ -98,52 +163,16 @@ async function fetchCMFValorCuota(
   const ws = wb.worksheets[0];
   if (!ws) return [];
 
-  const seriesMap = new Map<string, ValorCuotaDay[]>();
-
+  const rows: any[][] = [];
   ws.eachRow((row) => {
-    const cell0 = getCellRawValue(row.getCell(1));
-    const cell4 = getCellRawValue(row.getCell(5));
-    const cell8 = getCellRawValue(row.getCell(9));
-
-    let dateStr: string | null = null;
-    if (typeof cell0 === "string") {
-      dateStr = cell0;
-    } else if (cell0 instanceof Date) {
-      const d = cell0;
-      dateStr = `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1).toString().padStart(2, "0")}/${d.getFullYear()}`;
+    const values: any[] = [];
+    for (let i = 1; i <= row.cellCount; i++) {
+      values.push(getCellRawValue(row.getCell(i)));
     }
-
-    if (!dateStr) return;
-
-    const valorCuotaCell = typeof cell8 === "number" ? cell8 : null;
-    if (valorCuotaCell === null || valorCuotaCell <= 0) return;
-
-    const isoDate = parseDateDMY(dateStr);
-    if (!isoDate) return;
-    if (isoDate < fromDate || isoDate > toDate) return;
-
-    const serieName = String(cell4 ?? "").trim();
-    if (!seriesMap.has(serieName)) {
-      seriesMap.set(serieName, []);
-    }
-    seriesMap.get(serieName)!.push({
-      date: isoDate,
-      price: valorCuotaCell,
-    });
+    rows.push(values);
   });
 
-  const results: ValorCuotaSeries[] = [];
-  for (const [serieName, days] of seriesMap) {
-    days.sort((a, b) => a.date.localeCompare(b.date));
-    results.push({
-      serieId: `${foRun}-${serieName}`,
-      serieName,
-      symbol: `FFMM-${foRun}-${serieName}`,
-      days,
-    });
-  }
-
-  return results;
+  return extractSeriesFromRows(rows, foRun, fromDate, toDate);
 }
 
 export async function getValorCuota(
