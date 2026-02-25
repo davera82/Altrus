@@ -193,22 +193,6 @@ export function generatePortfolioReportHTML(data: ReportData): string {
     </tr>`;
   }).join("");
 
-  const consolidatedCells = metrics.applicableReturnPeriods.map(p => {
-    const v = metrics.weightedReturns[p.key];
-    return `<td style="text-align:right;color:${pColor(v)};font-weight:700;">${fPSigned(v)}</td>`;
-  }).join("");
-
-  let clpRow = "";
-  if (metrics.weightedReturnsCLP && metrics.hasMixedCurrencies) {
-    const clpCells = metrics.applicableReturnPeriods.map(p => {
-      const v = metrics.weightedReturnsCLP![p.key];
-      return `<td style="text-align:right;color:${pColor(v)};font-weight:700;">${fPSigned(v)}</td>`;
-    }).join("");
-    clpRow = `<tr class="consolidated-row" style="background:#EFF6FF;">
-      <td class="fund-name" style="color:#1E40AF;">Consolidado (CLP)</td>
-      <td style="text-align:center;">\u2014</td><td style="text-align:center;">CLP</td>${clpCells}
-    </tr>`;
-  }
 
   const holdingsDetailRows = holdings.map((h: any, idx: number) => {
     const bg = idx % 2 === 1 ? ' style="background:#F8FAFC;"' : '';
@@ -389,9 +373,6 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
 .data-table th { padding:5px 6px; text-align:left; font-size:7.5px; color:#475569; text-transform:uppercase; letter-spacing:0.3px; border-bottom:2px solid #94A3B8; font-weight:700; background:#F1F5F9; }
 .data-table td { padding:4px 6px; border-bottom:1px solid #E2E8F0; font-size:8.5px; font-variant-numeric:tabular-nums; }
 .data-table .fund-name { font-weight:600; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.consolidated-row { background:#F0FDF4; }
-.consolidated-row td { border-top:2px solid #10B981; font-weight:700; }
-.consolidated-row .fund-name { color:#10B981; }
 
 .disclaimer { margin-top:14px; padding:10px 14px; background:#FFFBEB; border:1px solid #FDE68A; border-radius:4px; font-size:6.5px; color:#92400E; line-height:1.5; }
 .footer { margin-top:10px; text-align:center; font-size:7px; color:#94A3B8; padding-top:8px; border-top:1px solid #E2E8F0; }
@@ -466,11 +447,6 @@ body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color:#1E293
     <thead><tr><th>Fondo</th><th style="text-align:center;">Serie</th><th style="text-align:center;">Mon.</th>${returnsHeaderCells}</tr></thead>
     <tbody>
       ${holdingRows}
-      <tr class="consolidated-row">
-        <td class="fund-name">Consolidado (ponderado)</td>
-        <td style="text-align:center;">\u2014</td><td style="text-align:center;">\u2014</td>${consolidatedCells}
-      </tr>
-      ${clpRow}
     </tbody>
   </table>
 </div>
