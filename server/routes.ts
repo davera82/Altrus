@@ -10,7 +10,7 @@ import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
 import { getValorCuota, getCustomReturn, calculateReturn } from "./valor-cuota-fetcher";
 import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-historico-fetcher";
-import { calculateTWR, computePositionValues } from "./portfolio-engine";
+import { calculateTWR, computePositionValues, computeDailyAttribution } from "./portfolio-engine";
 import { storage } from "./storage";
 
 const reglamentoCache = new Map<number, { url: string; ts: number }>();
@@ -1214,6 +1214,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const holdingResults: any[] = [];
 
+      const dailyAttr = await computeDailyAttribution(portfolioId, fromDate, toDate, fundMap);
+      for (const l of dailyAttr.auditLog) auditLog.push(l);
+
       for (const h of holdings) {
         const fundKey = `${h.foRun}-${h.serie}`;
         const fund = fundMap.get(fundKey);
@@ -1223,6 +1226,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         const posStartValue = startValueByFund.get(fundKey) || 0;
         const weightPct = patrimonioInicial > 0 ? posStartValue / patrimonioInicial : 0;
+        const dailyContrib = dailyAttr.fundContributions.get(fundKey) || 0;
 
         try {
           const returnData = await getCustomReturn(h.foRun, h.serie, fromDate, toDate);
@@ -1237,11 +1241,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               fxEffect = returnCLP - returnData.returnPct;
             }
 
-            const localContribution = weightPct * returnData.returnPct;
-
-            auditLog.push(`${fundKey}: w=${(weightPct * 100).toFixed(1)}% startVal=${posStartValue.toFixed(0)} r_local=${returnData.returnPct.toFixed(2)}%` +
-              (fxEffect != null ? ` r_clp=${returnCLP!.toFixed(2)}% fx_effect=${fxEffect.toFixed(2)}%` : "") +
-              ` C_local=${localContribution.toFixed(4)}pp`);
+            auditLog.push(`${fundKey}: w=${(weightPct * 100).toFixed(1)}% r_local=${returnData.returnPct.toFixed(2)}%` +
+              (fxEffect != null ? ` r_clp=${returnCLP!.toFixed(2)}%` : "") +
+              ` C_daily=${dailyContrib.toFixed(4)}pp`);
 
             holdingResults.push({
               holdingId: h.id,
@@ -1258,8 +1260,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               returnCLP,
               fxEffect,
               weightPct: Math.round(weightPct * 1000) / 10,
-              contribution: Math.round(localContribution * 10000) / 10000,
-              contributionAsset: Math.round(localContribution * 10000) / 10000,
+              contribution: Math.round(dailyContrib * 10000) / 10000,
+              contributionAsset: Math.round(dailyContrib * 10000) / 10000,
               fxContribution: 0,
             });
           } else {
@@ -1294,6 +1296,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const sumLocalContributions = holdingResults.reduce((s: number, h: any) => s + h.contribution, 0);
+      const fxContributionDaily = Math.round(dailyAttr.fxContribution * 10000) / 10000;
+      const portfolioReturn = Math.round(dailyAttr.portfolioReturn * 10000) / 10000;
 
       let twrCustomReturn: number | null = null;
       try {
@@ -1307,16 +1311,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       } catch {}
 
-      const portfolioReturn = twrCustomReturn ?? rentabilidadNeta ?? 0;
-      const fxContributionResidual = portfolioReturn - sumLocalContributions;
-
       auditLog.push(`--- VERIFICATION ---`);
-      auditLog.push(`Σ C_local_i = ${sumLocalContributions.toFixed(4)}% (sum of w_i × r_local_i)`);
-      auditLog.push(`R_p (portfolio return) = ${portfolioReturn.toFixed(4)}%`);
-      auditLog.push(`FX_Contribution (residual) = R_p - Σ C_local_i = ${fxContributionResidual.toFixed(4)}%`);
-      auditLog.push(`Identity check: ${sumLocalContributions.toFixed(4)} + ${fxContributionResidual.toFixed(4)} = ${(sumLocalContributions + fxContributionResidual).toFixed(4)}% ≡ R_p`);
-      auditLog.push(`Rentabilidad neta (patrimonio-based) = ${rentabilidadNeta?.toFixed(2) ?? "N/A"}%`);
+      auditLog.push(`Σ C_local_i (daily) = ${sumLocalContributions.toFixed(4)}%`);
+      auditLog.push(`FX_Contribution (daily residual) = ${fxContributionDaily.toFixed(4)}%`);
+      auditLog.push(`Σ total = ${(sumLocalContributions + fxContributionDaily).toFixed(4)}%`);
+      auditLog.push(`Portfolio return (daily cumulative) = ${portfolioReturn.toFixed(4)}%`);
       auditLog.push(`TWR custom return: ${twrCustomReturn?.toFixed(2) ?? "N/A"}%`);
+      auditLog.push(`Rentabilidad neta (patrimonio-based) = ${rentabilidadNeta?.toFixed(2) ?? "N/A"}%`);
 
       res.json({
         portfolioId,
@@ -1324,13 +1325,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         toDate,
         holdings: holdingResults,
         consolidated: {
-          returnPct: Math.round(portfolioReturn * 10000) / 10000,
-          returnCLPPct: Math.round(portfolioReturn * 10000) / 10000,
+          returnPct: portfolioReturn,
+          returnCLPPct: portfolioReturn,
           twrReturnPct: twrCustomReturn,
           totalInvested: Math.round(patrimonioInicial * 100) / 100,
           holdingsWithData: holdingResults.filter((h: any) => h.returnPct != null).length,
           totalHoldings: holdingResults.length,
-          fxContribution: Math.round(fxContributionResidual * 10000) / 10000,
+          fxContribution: fxContributionDaily,
           assetContribution: Math.round(sumLocalContributions * 10000) / 10000,
         },
         periodSummary: {

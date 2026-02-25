@@ -519,3 +519,175 @@ function calculateVolatility(values: DailySnapshot[], audit: string[]): number |
   audit.push(`Volatility: ${logReturns.length} log returns, mean=${mean.toFixed(8)}, dailyσ=${dailyStdev.toFixed(8)}, annualizedσ=${result.toFixed(2)}%`);
   return result;
 }
+
+export interface DailyAttributionResult {
+  fundContributions: Map<string, number>;
+  fxContribution: number;
+  portfolioReturn: number;
+  auditLog: string[];
+}
+
+export async function computeDailyAttribution(
+  portfolioId: string,
+  fromDate: string,
+  toDate: string,
+  fundDataMap: Map<string, any>,
+): Promise<DailyAttributionResult> {
+  const audit: string[] = [];
+  audit.push(`=== DAILY ATTRIBUTION ${fromDate} → ${toDate} ===`);
+
+  const portfolio = await storage.getPortfolio(portfolioId);
+  if (!portfolio) return { fundContributions: new Map(), fxContribution: 0, portfolioReturn: 0, auditLog: audit };
+
+  const portfolioCurrency = portfolio.currency || "CLP";
+  const holdings = await storage.getHoldings(portfolioId);
+  const allTx = await storage.getTransactions(portfolioId);
+  const sortedTx = [...allTx].sort((a, b) => a.date.localeCompare(b.date));
+
+  const uniqueFoRuns = new Set(holdings.map(h => h.foRun));
+  const cuotaMap = new Map<string, { date: string; price: number }[]>();
+  const earliestTx = sortedTx.length > 0 ? sortedTx[0].date : fromDate;
+
+  for (const foRun of uniqueFoRuns) {
+    try {
+      const series = await getValorCuota(foRun, null, earliestTx, toDate);
+      for (const s of series) {
+        cuotaMap.set(`${foRun}-${s.serieName}`, s.days);
+      }
+    } catch (err) {
+      audit.push(`ERROR cuota foRun=${foRun}: ${(err as Error).message}`);
+    }
+  }
+
+  const needsFX = holdings.some(h => {
+    const fund = fundDataMap.get(`${h.foRun}-${h.serie}`);
+    return (fund?.moneda || "CLP") !== portfolioCurrency;
+  });
+
+  let dolarData: DolarHistorico[] = [];
+  if (needsFX) {
+    try { dolarData = await getDolarHistorico(earliestTx, toDate); } catch {}
+  }
+
+  const allDates = new Set<string>();
+  for (const [, days] of cuotaMap) {
+    for (const d of days) {
+      if (d.date >= earliestTx && d.date <= toDate) allDates.add(d.date);
+    }
+  }
+  const dateList = Array.from(allDates).sort();
+
+  const positions = new Map<string, FundPosition>();
+  let txIdx = 0;
+
+  const fundContribAccum = new Map<string, number>();
+  let fxContribAccum = 0;
+  let cumulativeReturn = 0;
+  let prevDate: string | null = null;
+  let initialized = false;
+  let inPeriod = false;
+
+  for (const date of dateList) {
+    if (date > toDate) break;
+
+    if (initialized && prevDate && positions.size > 0 && date >= fromDate) {
+      inPeriod = true;
+      let totalValuePrev = 0;
+      const posData: { key: string; wLocal: number; wTotal: number; rLocal: number; rTotal: number }[] = [];
+
+      for (const [key, pos] of positions) {
+        if (pos.units <= 0) continue;
+        const days = cuotaMap.get(key);
+        if (!days) continue;
+
+        const pricePrev = findPrice(days, prevDate);
+        const priceToday = findPrice(days, date);
+        if (!pricePrev || !priceToday || pricePrev <= 0) continue;
+
+        const rLocal = (priceToday / pricePrev) - 1;
+        if (!isFinite(rLocal) || isNaN(rLocal)) continue;
+
+        const vPrev = posValueInPortfolioCurrency(pos.units, pricePrev, pos.moneda, portfolioCurrency, dolarData, prevDate);
+        const vToday = posValueInPortfolioCurrency(pos.units, priceToday, pos.moneda, portfolioCurrency, dolarData, date);
+        if (vPrev.value <= 0) continue;
+
+        const rTotal = (vToday.value / vPrev.value) - 1;
+        if (!isFinite(rTotal) || isNaN(rTotal)) continue;
+
+        totalValuePrev += vPrev.value;
+        posData.push({ key, wLocal: vPrev.value, wTotal: vPrev.value, rLocal, rTotal });
+      }
+
+      if (totalValuePrev > 0) {
+        let RL_t = 0;
+        let R_portfolio_t = 0;
+
+        for (const p of posData) {
+          const w = p.wLocal / totalValuePrev;
+          const cLocal = w * p.rLocal;
+          const cTotal = w * p.rTotal;
+
+          RL_t += cLocal;
+          R_portfolio_t += cTotal;
+
+          const prev = fundContribAccum.get(p.key) || 0;
+          fundContribAccum.set(p.key, prev + cLocal * 100);
+        }
+
+        const EFX_t = R_portfolio_t - RL_t;
+        fxContribAccum += EFX_t * 100;
+        cumulativeReturn = ((1 + cumulativeReturn / 100) * (1 + R_portfolio_t) - 1) * 100;
+      }
+    } else if (initialized && prevDate && positions.size > 0 && date < fromDate) {
+      // pre-period: just track positions, no attribution
+    }
+
+    while (txIdx < sortedTx.length && sortedTx[txIdx].date <= date) {
+      const tx = sortedTx[txIdx];
+      const fundKey = `${tx.foRun}-${tx.serie}`;
+      const fund = fundDataMap.get(fundKey);
+      const serieMoneda = fund?.moneda || "CLP";
+      const cuotaDays = cuotaMap.get(fundKey);
+      const cuotaPrice = cuotaDays ? findPrice(cuotaDays, tx.date) : null;
+
+      if (cuotaPrice && cuotaPrice > 0) {
+        const txAmount = parseFloat(tx.amount);
+        const fundUnits = txAmount / cuotaPrice;
+
+        if (tx.type === "buy") {
+          const existing = positions.get(fundKey);
+          if (existing) existing.units += fundUnits;
+          else positions.set(fundKey, { foRun: tx.foRun, serie: tx.serie, units: fundUnits, moneda: serieMoneda });
+          if (!initialized) initialized = true;
+        } else if (tx.type === "sell") {
+          const existing = positions.get(fundKey);
+          if (existing) {
+            existing.units -= fundUnits;
+            if (existing.units < 0.0001) positions.delete(fundKey);
+          }
+        }
+      }
+      txIdx++;
+    }
+
+    prevDate = date;
+  }
+
+  audit.push(`--- DAILY ATTRIBUTION RESULTS ---`);
+  let sumFundContrib = 0;
+  for (const [key, val] of fundContribAccum) {
+    audit.push(`${key}: C_local = ${val.toFixed(4)}%`);
+    sumFundContrib += val;
+  }
+  audit.push(`Σ C_local = ${sumFundContrib.toFixed(4)}%`);
+  audit.push(`FX_Contribution = ${fxContribAccum.toFixed(4)}%`);
+  audit.push(`Σ total = ${(sumFundContrib + fxContribAccum).toFixed(4)}%`);
+  audit.push(`Cumulative portfolio return = ${cumulativeReturn.toFixed(4)}%`);
+
+  return {
+    fundContributions: fundContribAccum,
+    fxContribution: fxContribAccum,
+    portfolioReturn: cumulativeReturn,
+    auditLog: audit,
+  };
+}
