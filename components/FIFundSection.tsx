@@ -38,22 +38,6 @@ interface FIFundsResponse {
   lastScan: string | null;
 }
 
-const ASSET_COLORS: Record<string, string> = {
-  CFM: "#3B82F6",
-  OIIF: "#10B981",
-  CFI: "#8B5CF6",
-  BE: "#F59E0B",
-  ACC: "#EF4444",
-  DPF: "#06B6D4",
-  BEC: "#EC4899",
-  LH: "#14B8A6",
-  BONOS: "#6366F1",
-  IFNR: "#F97316",
-  CFIE: "#8B5CF6",
-  ACCEXT: "#DC2626",
-  BEXT: "#7C3AED",
-};
-
 function shortenAdmin(name: string): string {
   if (!name) return "Sin info";
   const upper = name.toUpperCase();
@@ -100,8 +84,6 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
     ? fund.lastValueCuota.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
     : "—";
 
-  const assetEntries = Object.entries(fund.assetClassDist || {}).sort(([, a], [, b]) => b - a);
-  const totalPct = assetEntries.reduce((sum, [, v]) => sum + v, 0) || 1;
   const shortAdmin = shortenAdmin(fund.administradora);
 
   const handlePress = () => {
@@ -151,8 +133,8 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
           </Text>
         </View>
         {fund.currency ? (
-          <View style={[s.tag, { backgroundColor: fund.currency === "USD" ? "rgba(59, 130, 246, 0.1)" : "rgba(148, 163, 184, 0.08)" }]}>
-            <Text style={[s.tagText, { color: fund.currency === "USD" ? (isDark ? "#60A5FA" : "#2563EB") : colors.textTertiary }]}>
+          <View style={[s.tag, { backgroundColor: "rgba(148, 163, 184, 0.08)" }]}>
+            <Text style={[s.tagText, { color: colors.textTertiary }]}>
               {fund.currency}
             </Text>
           </View>
@@ -161,45 +143,6 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
           <Text style={[s.tagText, { color: colors.textTertiary }]}>{"RUT " + fund.rut}</Text>
         </View>
       </View>
-
-      {assetEntries.length > 0 && (
-        <View>
-          <View style={s.assetBar}>
-            {assetEntries.map(([k, v]) => {
-              const w = Math.max(Math.round((v / totalPct) * 100), 1);
-              return <View key={k} style={{ width: w + "%", height: 6, backgroundColor: ASSET_COLORS[k] || "#64748B" }} />;
-            })}
-          </View>
-          <View style={s.assetLegend}>
-            {assetEntries.slice(0, 4).map(([k, v]) => (
-              <View key={k} style={s.legendItem}>
-                <View style={[s.legendDot, { backgroundColor: ASSET_COLORS[k] || "#64748B" }]} />
-                <Text style={[s.legendText, { color: colors.textSecondary }]}>
-                  {k + " " + v.toFixed(1) + "%"}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-
-      {fund.topIssuers && fund.topIssuers.length > 0 && (
-        <View style={s.issuersBox}>
-          {fund.topIssuers.slice(0, 3).map((iss, idx) => (
-            <View key={String(idx)} style={s.issuerRow}>
-              <Text style={[s.issuerRank, { color: idx === 0 ? Colors.emerald : colors.textTertiary }]}>
-                {String(idx + 1)}
-              </Text>
-              <Text style={[s.issuerName, { color: colors.text }]} numberOfLines={1}>
-                {iss.name}
-              </Text>
-              <Text style={[s.issuerPct, { color: colors.textSecondary }]}>
-                {iss.percentage.toFixed(1) + "%"}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
     </Pressable>
   );
 }
@@ -215,7 +158,6 @@ export default function FIFundsListView({
   const [search, setSearch] = useState("");
   const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedAdmin, setSelectedAdmin] = useState("Todos");
-  const [selectedMoneda, setSelectedMoneda] = useState("Todas");
   const [refreshing, setRefreshing] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery<FIFundsResponse>({
@@ -241,14 +183,6 @@ export default function FIFundsListView({
     return ["Todos", ...Array.from(map.keys()).sort()];
   }, [funds]);
 
-  const monedaChips = useMemo(() => {
-    const set = new Set<string>();
-    for (const f of funds) {
-      if (f.currency) set.add(f.currency);
-    }
-    return ["Todas", ...Array.from(set).sort()];
-  }, [funds]);
-
   const tipoChips = useMemo(() => {
     const set = new Set<string>();
     for (const f of funds) {
@@ -265,9 +199,6 @@ export default function FIFundsListView({
     if (selectedAdmin !== "Todos") {
       result = result.filter((f) => shortenAdmin(f.administradora) === selectedAdmin);
     }
-    if (selectedMoneda !== "Todas") {
-      result = result.filter((f) => f.currency === selectedMoneda);
-    }
     if (search) {
       const q = search.toLowerCase();
       result = result.filter(
@@ -278,7 +209,7 @@ export default function FIFundsListView({
       );
     }
     return result;
-  }, [funds, selectedTipo, selectedAdmin, selectedMoneda, search]);
+  }, [funds, selectedTipo, selectedAdmin, search]);
 
   const renderChipRow = (
     label: string,
@@ -331,9 +262,6 @@ export default function FIFundsListView({
       <View style={[s.filtersSection, { backgroundColor: colors.background }]}>
         {renderChipRow("Administradora", adminChips, selectedAdmin, setSelectedAdmin)}
         {renderChipRow("Tipo de Fondo", tipoChips, selectedTipo, setSelectedTipo)}
-        {renderChipRow("Moneda", monedaChips, selectedMoneda, setSelectedMoneda, (m) =>
-          m === "Todas" ? "Todas las Monedas" : m === "CLP" ? "CLP (Peso)" : m === "USD" ? "USD (Dólar)" : m
-        )}
       </View>
 
       <View style={[s.listHeader, { backgroundColor: colors.background }]}>
@@ -360,7 +288,7 @@ export default function FIFundsListView({
           <Text style={[s.statsText, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
             {scanning
               ? "Escaneando fondos..."
-              : search || selectedAdmin !== "Todos" || selectedTipo !== "Todos" || selectedMoneda !== "Todas"
+              : search || selectedAdmin !== "Todos" || selectedTipo !== "Todos"
                 ? `${filteredFunds.length} fondos encontrados`
                 : `Todos los Fondos (${funds.length})`}
           </Text>
@@ -456,16 +384,6 @@ const s = StyleSheet.create({
   fondoCardBottom: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   tag: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   tagText: { fontSize: 10, fontFamily: "Inter_500Medium" },
-  assetBar: { flexDirection: "row", height: 6, borderRadius: 3, overflow: "hidden" },
-  assetLegend: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 3 },
-  legendDot: { width: 7, height: 7, borderRadius: 2 },
-  legendText: { fontSize: 10, fontFamily: "Inter_500Medium" },
-  issuersBox: { gap: 2 },
-  issuerRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 2 },
-  issuerRank: { width: 14, fontSize: 11, fontFamily: "Inter_700Bold", textAlign: "center" },
-  issuerName: { flex: 1, fontSize: 11, fontFamily: "Inter_500Medium" },
-  issuerPct: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   filtersSection: { paddingTop: 16, gap: 14 },
   filterGroup: { gap: 8 },
   filterLabel: { fontSize: 12, paddingHorizontal: 20 },
