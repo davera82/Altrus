@@ -5,13 +5,6 @@ import { startScheduler } from "./aafm-fetcher";
 import * as fs from "fs";
 import * as path from "path";
 
-process.on("uncaughtException", (err) => {
-  console.error("[FATAL] Uncaught exception:", err.message, err.stack);
-});
-process.on("unhandledRejection", (reason) => {
-  console.error("[FATAL] Unhandled rejection:", reason);
-});
-
 const app = express();
 const log = console.log;
 
@@ -258,11 +251,7 @@ function setupErrorHandler(app: express.Application) {
         prefetchAllCarteras().catch(err => {
           console.error("[Startup] Background cartera prefetch error:", err.message);
         });
-      }, 120000);
-      setInterval(() => {
-        const mem = process.memoryUsage();
-        log(`[Heartbeat] RSS=${Math.round(mem.rss / 1024 / 1024)}MB Heap=${Math.round(mem.heapUsed / 1024 / 1024)}MB`);
-      }, 60000);
+      }, 5000);
     },
   );
 })();

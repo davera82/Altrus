@@ -38,10 +38,9 @@ export interface CMFFondo {
 
 const CMF_RENT_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91848_document_2.xlsx";
 const CMF_TAC_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91847_document_2.xlsx";
-const PERSISTENT_CACHE_DIR = path.join(process.cwd(), ".cache");
 const CACHE_RENT_FILE = path.join("/tmp", "cmf_fondos_cache.xlsx");
 const CACHE_TAC_FILE = path.join("/tmp", "cmf_tac_cache.xlsx");
-const CACHE_JSON = path.join(PERSISTENT_CACHE_DIR, "cmf_fondos_parsed.json");
+const CACHE_JSON = path.join("/tmp", "cmf_fondos_parsed.json");
 const CACHE_TTL = 6 * 60 * 60 * 1000;
 
 let cachedData: CMFFondo[] | null = null;

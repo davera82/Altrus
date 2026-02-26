@@ -3,8 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 
 const CMF_CARTERA_URL = "https://www.cmfchile.cl/institucional/mercados/entidad.php";
-const PERSISTENT_CACHE_DIR = path.join(process.cwd(), ".cache");
-const CACHE_FILE = path.join(PERSISTENT_CACHE_DIR, "cmf_cartera_cache.json");
+const CACHE_FILE = path.join("/tmp", "cmf_cartera_cache.json");
 const CACHE_TTL = 24 * 60 * 60 * 1000;
 
 let fundNameMap: Map<number, string> = new Map();
