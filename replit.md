@@ -59,7 +59,7 @@ The application is built using Expo + React Native for the frontend and an Expre
     - `fm.fm_bpr_dia.php` endpoint for historical valor cuota.
     - TAC Excel files for fallback TAC data.
     - CMF cartera de inversiones page for portfolio holdings data.
-- **FI API (`FI-API.replit.app`):** For Chilean investment fund (fondos de inversión) portfolio data from CMF. Backend proxy at `/api/fi-portfolio/:rut` with 1-hour cache and 60s timeout. Frontend displays 5 featured FI funds in a horizontal scroll section on the dashboard (`components/FIFundSection.tsx`), showing fund name, valor cuota, top issuers, and asset class distribution.
+- **FI API (`FI-API.replit.app`):** For Chilean investment fund (fondos de inversión) portfolio data from CMF. Backend scanner (`server/fi-fetcher.ts`) scans RUTs 7000-11000 in batches of 50 (500ms delay), caching to `/tmp/fi_funds_cache.json` with 12h TTL. Endpoints: `GET /api/fi-funds` (full list with scan status), `POST /api/fi-funds/refresh`, `GET /api/fi-portfolio/:rut` (proxy with 1h LRU cache). Dashboard has two toggle tabs — "Fondos Mutuos" (emerald) and "Fondos de Inversión" (accent blue) — via `DashboardToggle` component, each rendering its respective fund list. `FIFundsListView` (`components/FIFundSection.tsx`) shows search, tipo filter chips, fund cards with valor cuota, asset distribution bars, and top issuers.
 - **mindicador.cl:** For historical dólar observado and other Chilean market indicators (UF, UTM, Dólar Obs, IPC, TPM).
 - **OpenAI (gpt-5.2):** For the "Altrus" AI chat assistant.
 - **PostgreSQL:** Database for portfolio management features, managed with Drizzle ORM.

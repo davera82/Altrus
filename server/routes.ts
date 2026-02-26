@@ -17,6 +17,7 @@ import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
 import { getValorCuota, getCustomReturn, calculateReturn } from "./valor-cuota-fetcher";
+import { initFIFetcher, getFIFunds, isScanInProgress, getFIScanStatus, scanAllFIFunds } from "./fi-fetcher";
 import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-historico-fetcher";
 import { calculateTWR, computePositionValues, computeDailyAttribution } from "./portfolio-engine";
 import { storage } from "./storage";
@@ -1683,6 +1684,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error(`[FI-API] Error fetching portfolio ${rut}:`, err.message);
       res.status(503).json({ error: "Datos no disponibles temporalmente", message: err.message });
     }
+  });
+
+  app.get("/api/fi-funds", async (_req, res) => {
+    try {
+      const funds = getFIFunds();
+      const status = getFIScanStatus();
+      res.json({
+        funds,
+        total: funds.length,
+        scanning: status.scanning,
+        lastScan: status.lastScan ? new Date(status.lastScan).toISOString() : null,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al obtener fondos de inversión", message: err.message });
+    }
+  });
+
+  app.post("/api/fi-funds/refresh", async (_req, res) => {
+    if (isScanInProgress()) {
+      return res.json({ status: "scan_in_progress", message: "Escaneo en curso" });
+    }
+    scanAllFIFunds().catch((err) => console.error("[FI-Scan] Refresh scan failed:", err.message));
+    res.json({ status: "started", message: "Escaneo iniciado" });
   });
 
   app.get("/api/fi-health", async (_req, res) => {

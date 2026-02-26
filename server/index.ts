@@ -2,6 +2,7 @@ import express from "express";
 import type { Request, Response, NextFunction } from "express";
 import { registerRoutes, prefetchAllCarteras } from "./routes";
 import { startScheduler } from "./aafm-fetcher";
+import { initFIFetcher } from "./fi-fetcher";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -252,6 +253,9 @@ function setupErrorHandler(app: express.Application) {
           console.error("[Startup] Background cartera prefetch error:", err.message);
         });
       }, 5000);
+      setTimeout(() => {
+        initFIFetcher();
+      }, 8000);
     },
   );
 })();

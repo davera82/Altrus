@@ -21,7 +21,7 @@ import Colors from "@/constants/colors";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, formatPatrimonio, formatAntiguedad, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
-import FIFundSection from "@/components/FIFundSection";
+import FIFundsListView from "@/components/FIFundSection";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
 const ALL_TYPES = ["Todos", "Nacional", "Internacional"];
@@ -328,11 +328,56 @@ function TopPerformerCard({
   );
 }
 
+type DashboardTab = "mutuos" | "inversion";
+
+function DashboardToggle({ tab, onTabChange, isDark }: { tab: DashboardTab; onTabChange: (t: DashboardTab) => void; isDark: boolean }) {
+  const colors = isDark ? Colors.dark : Colors.light;
+  return (
+    <View style={[styles.toggleContainer, { backgroundColor: colors.background }]}>
+      <View style={[styles.toggleBar, { backgroundColor: isDark ? "#1A2942" : "#E2E8F0" }]}>
+        <Pressable
+          testID="tab-mutuos"
+          onPress={() => {
+            if (Platform.OS !== "web") Haptics.selectionAsync();
+            onTabChange("mutuos");
+          }}
+          style={[
+            styles.toggleBtn,
+            tab === "mutuos" && [styles.toggleBtnActive, { backgroundColor: Colors.emerald }],
+          ]}
+        >
+          <Ionicons name="bar-chart" size={15} color={tab === "mutuos" ? "#FFFFFF" : colors.textTertiary} />
+          <Text style={[styles.toggleText, { color: tab === "mutuos" ? "#FFFFFF" : colors.textSecondary, fontFamily: tab === "mutuos" ? "Inter_600SemiBold" : "Inter_500Medium" }]}>
+            Fondos Mutuos
+          </Text>
+        </Pressable>
+        <Pressable
+          testID="tab-inversion"
+          onPress={() => {
+            if (Platform.OS !== "web") Haptics.selectionAsync();
+            onTabChange("inversion");
+          }}
+          style={[
+            styles.toggleBtn,
+            tab === "inversion" && [styles.toggleBtnActive, { backgroundColor: Colors.accent }],
+          ]}
+        >
+          <Ionicons name="business" size={15} color={tab === "inversion" ? "#FFFFFF" : colors.textTertiary} />
+          <Text style={[styles.toggleText, { color: tab === "inversion" ? "#FFFFFF" : colors.textSecondary, fontFamily: tab === "inversion" ? "Inter_600SemiBold" : "Inter_500Medium" }]}>
+            Fondos de Inversión
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export default function DashboardScreen() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
+  const [dashboardTab, setDashboardTab] = useState<DashboardTab>("mutuos");
   const [search, setSearch] = useState("");
 
   const handleSearchChange = useCallback((text: string) => {
@@ -433,6 +478,8 @@ export default function DashboardScreen() {
           onSearchChange={handleSearchChange}
         />
       </LinearGradient>
+
+      <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
 
       <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>
         <View style={styles.filterGroup}>
@@ -596,10 +643,6 @@ export default function DashboardScreen() {
         </View>
       )}
 
-      {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && (
-        <FIFundSection isDark={isDark} />
-      )}
-
       <View style={[styles.listHeader, { backgroundColor: colors.background }]}>
         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
           {search || selectedAgf !== "Todos" || selectedCategoria !== "Todas"
@@ -609,6 +652,47 @@ export default function DashboardScreen() {
       </View>
     </View>
   );
+
+  const fiHeaderComponent = useMemo(() => (
+    <View>
+      <LinearGradient
+        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+        style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+      >
+        <View style={styles.headerContent}>
+          <View>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Altrus</Text>
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+              Fondos de Inversión Chile · CMF
+            </Text>
+          </View>
+          <View style={styles.headerStats}>
+            <View style={styles.headerStat}>
+              <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
+                {totalFondosUnicos}
+              </Text>
+              <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>FM</Text>
+            </View>
+            <View style={styles.headerStat}>
+              <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
+                {totalAGFs}
+              </Text>
+              <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>AGFs</Text>
+            </View>
+          </View>
+        </View>
+      </LinearGradient>
+      <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
+    </View>
+  ), [isDark, insets.top, webTopPadding, totalFondosUnicos, totalAGFs, dashboardTab]);
+
+  if (dashboardTab === "inversion") {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <FIFundsListView isDark={isDark} headerComponent={fiHeaderComponent} />
+      </View>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -622,6 +706,7 @@ export default function DashboardScreen() {
             Cargando datos AAFM...
           </Text>
         </LinearGradient>
+        <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Colors.emerald} />
           <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
@@ -802,4 +887,17 @@ const styles = StyleSheet.create({
   loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 40 },
   loadingText: { fontSize: 16, textAlign: "center" as const },
   loadingSubtext: { fontSize: 14, textAlign: "center" as const },
+  toggleContainer: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 },
+  toggleBar: { flexDirection: "row", borderRadius: 12, padding: 3 },
+  toggleBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  toggleBtnActive: {},
+  toggleText: { fontSize: 13 },
 });
