@@ -48,9 +48,50 @@ const ASSET_COLORS: Record<string, string> = {
   LH: "#14B8A6",
   BONOS: "#6366F1",
   IFNR: "#F97316",
+  CFIE: "#8B5CF6",
+  ACCEXT: "#DC2626",
+  BEXT: "#7C3AED",
 };
 
-const FI_TYPES = ["Todos", "No Rescatable", "Rescatable"];
+function shortenAdmin(name: string): string {
+  if (!name) return "Sin info";
+  const upper = name.toUpperCase();
+  const knownShort: Record<string, string> = {
+    BANCHILE: "Banchile",
+    "BCI ASSET": "BCI Asset",
+    "BICE INVERSIONES": "BICE",
+    "BTG PACTUAL": "BTG Pactual",
+    CREDICORP: "Credicorp",
+    SECURITY: "Security",
+    FYNSA: "Fynsa",
+    LARRAIN: "LarrainVial",
+    LARRAINVIAL: "LarrainVial",
+    MONEDA: "Moneda",
+    AMERIS: "Ameris",
+    ASSET: "Asset",
+    FALCOM: "Falcom",
+    HMC: "HMC",
+    MBI: "MBI",
+    NEORENTAS: "Neorentas",
+    NVS: "NVS",
+    PENTA: "Penta",
+    AMICORP: "Amicorp",
+    LAB: "LAB Capital",
+    TOESCA: "Toesca",
+    COMPASS: "Compass",
+    SARTOR: "Sartor",
+    INDEPENDENCIA: "Independencia",
+    NEVASA: "Nevasa",
+    LANDMARK: "Landmark",
+    SURA: "SURA",
+  };
+  for (const [key, short] of Object.entries(knownShort)) {
+    if (upper.includes(key)) return short;
+  }
+  const words = name.split(" ").filter(Boolean);
+  if (words.length >= 2) return words.slice(0, 2).join(" ");
+  return name;
+}
 
 function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
@@ -60,16 +101,27 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
 
   const assetEntries = Object.entries(fund.assetClassDist || {}).sort(([, a], [, b]) => b - a);
   const totalPct = assetEntries.reduce((sum, [, v]) => sum + v, 0) || 1;
+  const shortAdmin = shortenAdmin(fund.administradora);
 
   return (
-    <View style={[s.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+    <Pressable
+      style={({ pressed }) => [
+        s.card,
+        {
+          backgroundColor: colors.card,
+          borderColor: colors.cardBorder,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+          opacity: pressed ? 0.9 : 1,
+        },
+      ]}
+    >
       <View style={s.cardTop}>
         <View style={{ flex: 1 }}>
           <Text style={[s.fundName, { color: colors.text }]} numberOfLines={2}>
             {fund.name}
           </Text>
-          <Text style={[s.adminText, { color: colors.textTertiary }]} numberOfLines={1}>
-            {(fund.administradora || "").split(" ").slice(0, 3).join(" ")}
+          <Text style={[s.adminText, { color: colors.textSecondary }]} numberOfLines={1}>
+            {shortAdmin}
           </Text>
         </View>
         <View style={{ alignItems: "flex-end" as const }}>
@@ -80,7 +132,7 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
         </View>
       </View>
 
-      <View style={s.tagsRow}>
+      <View style={s.fondoCardBottom}>
         <View style={[s.tag, { backgroundColor: "rgba(59,130,246,0.1)" }]}>
           <Text style={[s.tagText, { color: "#3B82F6" }]}>{fund.tipo || "FI"}</Text>
         </View>
@@ -90,9 +142,13 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
             {String(fund.totalInstruments)} inst.
           </Text>
         </View>
-        <View style={[s.tag, { backgroundColor: isDark ? "rgba(148,163,184,0.1)" : "rgba(148,163,184,0.06)" }]}>
-          <Text style={[s.tagText, { color: colors.textTertiary }]}>{fund.currency}</Text>
-        </View>
+        {fund.currency ? (
+          <View style={[s.tag, { backgroundColor: fund.currency === "USD" ? "rgba(59, 130, 246, 0.1)" : "rgba(148, 163, 184, 0.08)" }]}>
+            <Text style={[s.tagText, { color: fund.currency === "USD" ? (isDark ? "#60A5FA" : "#2563EB") : colors.textTertiary }]}>
+              {fund.currency}
+            </Text>
+          </View>
+        ) : null}
         <View style={[s.tag, { backgroundColor: isDark ? "rgba(148,163,184,0.1)" : "rgba(148,163,184,0.06)" }]}>
           <Text style={[s.tagText, { color: colors.textTertiary }]}>{"RUT " + fund.rut}</Text>
         </View>
@@ -136,7 +192,7 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
           ))}
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -150,6 +206,8 @@ export default function FIFundsListView({
   const colors = isDark ? Colors.dark : Colors.light;
   const [search, setSearch] = useState("");
   const [selectedTipo, setSelectedTipo] = useState("Todos");
+  const [selectedAdmin, setSelectedAdmin] = useState("Todos");
+  const [selectedMoneda, setSelectedMoneda] = useState("Todas");
   const [refreshing, setRefreshing] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery<FIFundsResponse>({
@@ -166,10 +224,41 @@ export default function FIFundsListView({
   const funds = data?.funds || [];
   const scanning = data?.scanning || false;
 
+  const adminChips = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const f of funds) {
+      const short = shortenAdmin(f.administradora);
+      if (!map.has(short)) map.set(short, short);
+    }
+    return ["Todos", ...Array.from(map.keys()).sort()];
+  }, [funds]);
+
+  const monedaChips = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of funds) {
+      if (f.currency) set.add(f.currency);
+    }
+    return ["Todas", ...Array.from(set).sort()];
+  }, [funds]);
+
+  const tipoChips = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of funds) {
+      if (f.tipo) set.add(f.tipo);
+    }
+    return ["Todos", ...Array.from(set).sort()];
+  }, [funds]);
+
   const filteredFunds = useMemo(() => {
     let result = funds;
     if (selectedTipo !== "Todos") {
       result = result.filter((f) => f.tipo === selectedTipo);
+    }
+    if (selectedAdmin !== "Todos") {
+      result = result.filter((f) => shortenAdmin(f.administradora) === selectedAdmin);
+    }
+    if (selectedMoneda !== "Todas") {
+      result = result.filter((f) => f.currency === selectedMoneda);
     }
     if (search) {
       const q = search.toLowerCase();
@@ -181,21 +270,75 @@ export default function FIFundsListView({
       );
     }
     return result;
-  }, [funds, selectedTipo, search]);
+  }, [funds, selectedTipo, selectedAdmin, selectedMoneda, search]);
+
+  const renderChipRow = (
+    label: string,
+    items: string[],
+    selected: string,
+    onSelect: (v: string) => void,
+    displayFn?: (v: string) => string
+  ) => (
+    <View style={s.filterGroup}>
+      <Text style={[s.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+        {label}
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>
+        {items.map((item) => (
+          <Pressable
+            key={item}
+            onPress={() => {
+              if (Platform.OS !== "web") Haptics.selectionAsync();
+              onSelect(item);
+            }}
+            style={[
+              s.chip,
+              {
+                backgroundColor: selected === item ? colors.chipBgActive : colors.chipBg,
+                borderColor: selected === item ? Colors.emerald : colors.cardBorder,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                s.chipText,
+                {
+                  color: selected === item ? colors.chipTextActive : colors.chipText,
+                  fontFamily: selected === item ? "Inter_600SemiBold" : "Inter_500Medium",
+                },
+              ]}
+            >
+              {displayFn ? displayFn(item) : item}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
 
   const renderFIHeader = () => (
     <View>
       {headerComponent}
 
-      <View style={[s.searchSection, { backgroundColor: colors.background }]}>
+      <View style={[s.filtersSection, { backgroundColor: colors.background }]}>
+        {renderChipRow("Administradora", adminChips, selectedAdmin, setSelectedAdmin)}
+        {renderChipRow("Tipo de Fondo", tipoChips, selectedTipo, setSelectedTipo)}
+        {renderChipRow("Moneda", monedaChips, selectedMoneda, setSelectedMoneda, (m) =>
+          m === "Todas" ? "Todas las Monedas" : m === "CLP" ? "CLP (Peso)" : m === "USD" ? "USD (Dólar)" : m
+        )}
+      </View>
+
+      <View style={[s.listHeader, { backgroundColor: colors.background }]}>
         <View style={[s.searchBar, { backgroundColor: isDark ? "#1A2942" : "#F1F5F9" }]}>
           <Feather name="search" size={16} color={colors.textTertiary} />
           <TextInput
-            placeholder="Buscar fondos de inversión..."
+            placeholder="Buscar fondo de inversión..."
             placeholderTextColor={colors.textTertiary}
             value={search}
             onChangeText={setSearch}
             style={[s.searchInput, { color: colors.text, fontFamily: "Inter_400Regular" }]}
+            autoCorrect={false}
+            autoCapitalize="none"
           />
           {search.length > 0 && (
             <Pressable onPress={() => setSearch("")}>
@@ -204,43 +347,14 @@ export default function FIFundsListView({
           )}
         </View>
 
-        <View style={s.filterGroup}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipRow}>
-            {FI_TYPES.map((tipo) => (
-              <Pressable
-                key={tipo}
-                onPress={() => {
-                  if (Platform.OS !== "web") Haptics.selectionAsync();
-                  setSelectedTipo(tipo);
-                }}
-                style={[
-                  s.chip,
-                  {
-                    backgroundColor: selectedTipo === tipo ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedTipo === tipo ? Colors.emerald : colors.cardBorder,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    s.chipText,
-                    {
-                      color: selectedTipo === tipo ? colors.chipTextActive : colors.chipText,
-                      fontFamily: selectedTipo === tipo ? "Inter_600SemiBold" : "Inter_500Medium",
-                    },
-                  ]}
-                >
-                  {tipo}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-
         <View style={s.statsRow}>
           <Ionicons name="business-outline" size={14} color={Colors.accent} />
-          <Text style={[s.statsText, { color: colors.textSecondary }]}>
-            {scanning ? "Escaneando fondos..." : filteredFunds.length + " fondos de inversión"}
+          <Text style={[s.statsText, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+            {scanning
+              ? "Escaneando fondos..."
+              : search || selectedAdmin !== "Todos" || selectedTipo !== "Todos" || selectedMoneda !== "Todas"
+                ? `${filteredFunds.length} fondos encontrados`
+                : `Todos los Fondos (${funds.length})`}
           </Text>
           {scanning && <ActivityIndicator size="small" color={Colors.emerald} style={{ marginLeft: 6 }} />}
         </View>
@@ -328,10 +442,10 @@ const s = StyleSheet.create({
   },
   cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 10 },
   fundName: { fontSize: 14, fontFamily: "Inter_600SemiBold", lineHeight: 18 },
-  adminText: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 3 },
+  adminText: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 3 },
   cuotaVal: { fontSize: 17, fontFamily: "Inter_700Bold" },
   dateText: { fontSize: 10, fontFamily: "Inter_400Regular", marginTop: 2 },
-  tagsRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  fondoCardBottom: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   tag: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   tagText: { fontSize: 10, fontFamily: "Inter_500Medium" },
   assetBar: { flexDirection: "row", height: 6, borderRadius: 3, overflow: "hidden" },
@@ -344,7 +458,18 @@ const s = StyleSheet.create({
   issuerRank: { width: 14, fontSize: 11, fontFamily: "Inter_700Bold", textAlign: "center" },
   issuerName: { flex: 1, fontSize: 11, fontFamily: "Inter_500Medium" },
   issuerPct: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
-  searchSection: { paddingHorizontal: 16, paddingTop: 14, gap: 12 },
+  filtersSection: { paddingTop: 16, gap: 14 },
+  filterGroup: { gap: 8 },
+  filterLabel: { fontSize: 12, paddingHorizontal: 20 },
+  filterRow: { paddingHorizontal: 16, gap: 8 },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  chipText: { fontSize: 13 },
+  listHeader: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, gap: 12 },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -354,17 +479,13 @@ const s = StyleSheet.create({
     gap: 10,
   },
   searchInput: { flex: 1, fontSize: 15, height: 44 },
-  filterGroup: { gap: 6 },
-  chipRow: { gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, borderWidth: 1 },
-  chipText: { fontSize: 13 },
   statsRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     paddingBottom: 8,
   },
-  statsText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  statsText: { fontSize: 18 },
   listContent: {},
   centered: { alignItems: "center", justifyContent: "center", paddingTop: 60, gap: 12, paddingHorizontal: 20 },
   centeredText: { fontSize: 16, fontFamily: "Inter_500Medium", textAlign: "center" },
