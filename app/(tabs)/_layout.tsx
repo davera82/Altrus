@@ -1,11 +1,27 @@
-import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Tabs } from "expo-router";
-import { NativeTabs, Icon, Label } from "expo-router/unstable-native-tabs";
 import { BlurView } from "expo-blur";
 import { Platform, StyleSheet, useColorScheme, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import Colors from "@/constants/colors";
+
+let isLiquidGlassAvailable: () => boolean = () => false;
+try {
+  const glassEffect = require("expo-glass-effect");
+  if (glassEffect && typeof glassEffect.isLiquidGlassAvailable === "function") {
+    isLiquidGlassAvailable = glassEffect.isLiquidGlassAvailable;
+  }
+} catch {}
+
+let NativeTabs: any = null;
+let Icon: any = null;
+let Label: any = null;
+try {
+  const nativeTabsModule = require("expo-router/unstable-native-tabs");
+  NativeTabs = nativeTabsModule.NativeTabs;
+  Icon = nativeTabsModule.Icon;
+  Label = nativeTabsModule.Label;
+} catch {}
 
 function NativeTabLayout() {
   return (
@@ -139,7 +155,7 @@ function ClassicTabLayout() {
 }
 
 export default function TabLayout() {
-  if (isLiquidGlassAvailable()) {
+  if (NativeTabs && isLiquidGlassAvailable()) {
     return <NativeTabLayout />;
   }
   return <ClassicTabLayout />;
