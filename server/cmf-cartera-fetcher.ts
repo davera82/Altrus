@@ -613,12 +613,6 @@ function getLatestPeriod(): { mm: string; aa: string; label: string } {
   return { mm, aa: String(year), label: `${mm}/${year}` };
 }
 
-let firesRunSet: Set<number> = new Set();
-
-export function setFIRESRuns(runs: number[]) {
-  firesRunSet = new Set(runs);
-}
-
 export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversiones | null> {
   loadCacheFromFile();
 
@@ -627,8 +621,7 @@ export async function fetchCarteraForFund(foRun: number): Promise<CarteraInversi
 
   const parentCurrency = fundCurrencyMap.get(foRun);
   const { mm, aa, label } = getLatestPeriod();
-  const tipoEntidad = firesRunSet.has(foRun) ? "FIRES" : "RGFMU";
-  const baseUrl = `${CMF_CARTERA_URL}?mercado=V&rut=${foRun}&tipoentidad=${tipoEntidad}&vig=VI&control=svs&pestania=6&`;
+  const baseUrl = `${CMF_CARTERA_URL}?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=6&`;
 
   try {
     const resumenHtml = await fetchHTML(baseUrl, `tipo=R&mm=${mm}&aa=${aa}`);
