@@ -2,14 +2,19 @@ import * as https from "https";
 import * as fs from "fs";
 import * as path from "path";
 import type { CMFFondo } from "./cmf-parser";
-import { downloadFile as cmfDownload, parseTacExcel } from "./cmf-parser";
+import { downloadFile as cmfDownload, parseTacExcel, getCMFData } from "./cmf-parser";
 
 const AAFM_API_BASE = "https://api.dashboardffmm.abaqus.cl/api";
-const CACHE_JSON = path.join("/tmp", "aafm_fondos_parsed.json");
-const STATS_CACHE_JSON = path.join("/tmp", "aafm_stats_cache.json");
+const PERSISTENT_CACHE_DIR = path.join(process.cwd(), ".cache");
+const CACHE_JSON = path.join(PERSISTENT_CACHE_DIR, "aafm_fondos_parsed.json");
+const STATS_CACHE_JSON = path.join(PERSISTENT_CACHE_DIR, "aafm_stats_cache.json");
 const CMF_TAC_URL = "https://www.cmfchile.cl/portal/estadisticas/617/articles-91847_document_2.xlsx";
 const CMF_TAC_CACHE = path.join("/tmp", "cmf_tac_fallback.xlsx");
-const BATCH_SIZE = 10;
+const BATCH_SIZE = 5;
+
+if (!fs.existsSync(PERSISTENT_CACHE_DIR)) {
+  fs.mkdirSync(PERSISTENT_CACHE_DIR, { recursive: true });
+}
 const REQUEST_DELAY = 100;
 
 let cachedData: CMFFondo[] | null = null;
@@ -427,6 +432,8 @@ function isWithinActiveWindow(): boolean {
   return h >= PEAK_START && h < MIDDAY_END;
 }
 
+let pendingFetch: Promise<CMFFondo[]> | null = null;
+
 export async function getAAFMData(forceRefresh = false): Promise<CMFFondo[]> {
   if (!forceRefresh && cachedData) {
     return cachedData;
@@ -442,28 +449,39 @@ export async function getAAFMData(forceRefresh = false): Promise<CMFFondo[]> {
     } catch {}
   }
 
+  if (pendingFetch) {
+    console.log("[AAFM] Fetch already in progress, waiting for result...");
+    return pendingFetch;
+  }
+
   if (!isWithinActiveWindow() && !forceRefresh) {
     console.log("[AAFM] Outside active window (9-13) and no cache available, fetching once...");
   }
 
-  try {
-    cachedData = await fetchAllFundsData();
-    fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
-    lastFetchTime = Date.now();
-    console.log(`[AAFM] Fetched and cached ${cachedData.length} fund entries`);
-    return cachedData;
-  } catch (err) {
-    console.error("[AAFM] Error fetching AAFM data:", err);
-
-    if (fs.existsSync(CACHE_JSON)) {
-      const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
-      cachedData = JSON.parse(jsonData);
+  pendingFetch = (async () => {
+    try {
+      cachedData = await fetchAllFundsData();
+      fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
       lastFetchTime = Date.now();
-      return cachedData!;
-    }
+      console.log(`[AAFM] Fetched and cached ${cachedData.length} fund entries`);
+      return cachedData;
+    } catch (err) {
+      console.error("[AAFM] Error fetching AAFM data:", err);
 
-    throw err;
-  }
+      if (fs.existsSync(CACHE_JSON)) {
+        const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
+        cachedData = JSON.parse(jsonData);
+        lastFetchTime = Date.now();
+        return cachedData!;
+      }
+
+      throw err;
+    } finally {
+      pendingFetch = null;
+    }
+  })();
+
+  return pendingFetch;
 }
 
 function getChileTime(): Date {
@@ -475,19 +493,19 @@ function getChileTime(): Date {
 const PEAK_START = 9;
 const PEAK_END = 11;
 const MIDDAY_END = 13;
-const PEAK_INTERVAL = 1 * 60 * 1000;
+const PEAK_INTERVAL = 10 * 60 * 1000;
 const MIDDAY_INTERVAL = 30 * 60 * 1000;
 
 async function scheduledRefresh() {
   const chile = getChileTime();
   console.log(`[AAFM-Scheduler] Triggered refresh at ${chile.toLocaleString("es-CL")}`);
+
   try {
-    cachedData = await fetchAllFundsData();
-    fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
-    lastFetchTime = Date.now();
-    console.log(`[AAFM-Scheduler] Refreshed ${cachedData.length} fund entries`);
+    const cmfData = await getCMFData(false);
+    cachedData = cmfData;
+    console.log(`[AAFM-Scheduler] Loaded ${cmfData.length} fund entries via CMF`);
   } catch (err: any) {
-    console.error("[AAFM-Scheduler] Refresh failed:", err.message);
+    console.error("[AAFM-Scheduler] CMF refresh failed:", err.message);
   }
   scheduleNext();
 }
@@ -504,7 +522,7 @@ function scheduleNext() {
 
   if (h >= PEAK_START && h < PEAK_END) {
     delayMs = PEAK_INTERVAL;
-    label = "1min (horario pico 9:00-11:00)";
+    label = "10min (horario pico 9:00-11:00)";
   } else if (h >= PEAK_END && h < MIDDAY_END) {
     delayMs = MIDDAY_INTERVAL;
     label = "30min (horario medio 11:00-13:00)";
@@ -531,8 +549,8 @@ export function startScheduler() {
   console.log(`[AAFM-Scheduler] Started. Chile time: ${chile.toLocaleString("es-CL")}`);
 
   if (h >= PEAK_START && h < MIDDAY_END) {
-    console.log(`[AAFM-Scheduler] Within active window (9-13), refreshing now...`);
-    scheduledRefresh();
+    console.log(`[AAFM-Scheduler] Within active window (9-13), scheduling first refresh in 2min...`);
+    scheduledRefreshTimer = setTimeout(scheduledRefresh, 2 * 60 * 1000);
   } else {
     console.log(`[AAFM-Scheduler] Outside active window, using cached data until 9:00`);
     scheduleNext();

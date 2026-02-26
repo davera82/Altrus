@@ -258,7 +258,7 @@ function setupErrorHandler(app: express.Application) {
         prefetchAllCarteras().catch(err => {
           console.error("[Startup] Background cartera prefetch error:", err.message);
         });
-      }, 10000);
+      }, 120000);
       setInterval(() => {
         const mem = process.memoryUsage();
         log(`[Heartbeat] RSS=${Math.round(mem.rss / 1024 / 1024)}MB Heap=${Math.round(mem.heapUsed / 1024 / 1024)}MB`);

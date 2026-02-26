@@ -67,10 +67,16 @@ async function ensureFundMapsLoaded(): Promise<void> {
   if (fundMapsInitialized) return;
   if (!fundMapsPromise) {
     fundMapsPromise = (async () => {
-      const data = await getAAFMData().catch(async () => {
-        console.warn("[API] AAFM fetch failed for maps, falling back to CMF");
-        return await getCMFData();
-      });
+      let data: any[] = [];
+      try {
+        data = await getCMFData();
+      } catch {
+        try {
+          data = await getAAFMData();
+        } catch (e: any) {
+          console.warn("[API] Both CMF and AAFM failed for fund maps:", e.message);
+        }
+      }
       const nameMap = new Map<number, string>();
       const currMap = new Map<number, string>();
       for (const f of data) {
@@ -190,16 +196,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/fondos", async (_req, res) => {
     try {
       let data: any[] = [];
-      let source = "AAFM";
+      let source = "CMF";
       try {
-        data = await getAAFMData();
-      } catch (aafmErr) {
-        console.warn("[API] AAFM fetch failed, falling back to CMF:", (aafmErr as Error).message);
+        data = await getCMFData();
+      } catch (cmfErr) {
+        console.warn("[API] CMF fetch failed, falling back to AAFM:", (cmfErr as Error).message);
         try {
-          data = await getCMFData();
-          source = "CMF";
-        } catch (cmfErr) {
-          console.warn("[API] CMF also failed:", (cmfErr as Error).message);
+          data = await getAAFMData();
+          source = "AAFM";
+        } catch (aafmErr) {
+          console.warn("[API] AAFM also failed:", (aafmErr as Error).message);
         }
       }
       updateFundMaps(data);
@@ -400,9 +406,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const holdings = await storage.getHoldings(portfolio.id);
 
       let data: any[] = [];
-      try { data = await getAAFMData(); } catch {
-        try { data = await getCMFData(); } catch (e: any) {
-          console.warn("[API] Both AAFM and CMF data sources failed:", e.message);
+      try { data = await getCMFData(); } catch {
+        try { data = await getAAFMData(); } catch (e: any) {
+          console.warn("[API] Both CMF and AAFM data sources failed:", e.message);
         }
       }
 
@@ -953,9 +959,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
 
       let data: any[] = [];
-      try { data = await getAAFMData(); } catch {
-        try { data = await getCMFData(); } catch (e: any) {
-          console.warn("[API] Both AAFM and CMF data sources failed:", e.message);
+      try { data = await getCMFData(); } catch {
+        try { data = await getAAFMData(); } catch (e: any) {
+          console.warn("[API] Both CMF and AAFM data sources failed:", e.message);
         }
       }
       const fundMap = new Map<string, any>();
@@ -1082,8 +1088,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let fundCurrency = "CLP";
       try {
         let data: any[] = [];
-        try { data = await getAAFMData(); } catch {
-          try { data = await getCMFData(); } catch {}
+        try { data = await getCMFData(); } catch {
+          try { data = await getAAFMData(); } catch {}
         }
         const fundKey = `${parsedFoRun}-${serie}`;
         const fund = data.find((f: any) => `${f.foRun}-${f.serie}` === fundKey);
@@ -1177,7 +1183,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let exchangeRate: string | null = null;
       try {
         let fdata;
-        try { fdata = await getAAFMData(); } catch { fdata = await getCMFData(); }
+        try { fdata = await getCMFData(); } catch { fdata = await getAAFMData(); }
         const fund = fdata.find((f: any) => f.foRun === holding.foRun && f.serie === holding.serie);
         if (fund) fundCurrency = fund.moneda || "CLP";
         if (fundCurrency === "USD") {
@@ -1224,9 +1230,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const transactions = await storage.getTransactions(req.params.id, fromDate, toDate);
 
       let data: any[] = [];
-      try { data = await getAAFMData(); } catch {
-        try { data = await getCMFData(); } catch (e: any) {
-          console.warn("[API] Both AAFM and CMF data sources failed:", e.message);
+      try { data = await getCMFData(); } catch {
+        try { data = await getAAFMData(); } catch (e: any) {
+          console.warn("[API] Both CMF and AAFM data sources failed:", e.message);
         }
       }
       const fundMap = new Map<number, string>();
@@ -1361,9 +1367,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       auditLog.push(`=== CUSTOM RETURNS ${fromDate} → ${toDate} ===`);
 
       let data: any[] = [];
-      try { data = await getAAFMData(); } catch {
-        try { data = await getCMFData(); } catch (e2: any) {
-          console.warn("[CustomReturn] Both AAFM and CMF data sources failed:", e2.message);
+      try { data = await getCMFData(); } catch {
+        try { data = await getAAFMData(); } catch (e2: any) {
+          console.warn("[CustomReturn] Both CMF and AAFM data sources failed:", e2.message);
         }
       }
       const fundMap = new Map<string, any>();
