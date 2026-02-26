@@ -1,0 +1,92 @@
+Instrucciones para obtener datos de fondos de inversión chilenos desde la CMF
+Dependencias necesarias
+httpx (cliente HTTP con pool de conexiones)
+beautifulsoup4 + lxml (parsing HTML)
+Configurar el cliente con User-Agent de navegador, timeout de 30 segundos, y follow_redirects=True.
+
+1. Obtener el listado de fondos vigentes
+Método: GET
+URL: https://www.cmfchile.cl/institucional/mercados/consulta.php
+Parámetros:
+
+mercado=V
+Estado=VI
+entidad=FIRES (fondos Rescatables) o entidad=FINRE (fondos No Rescatables)
+Hacer una consulta por cada tipo. La respuesta es HTML con una <table>. La primera fila es el encabezado (columnas: R.U.T., Entidad, Administrador). Las filas siguientes contienen:
+
+Celda 0: RUT completo (ej: 9280-0)
+Celda 1: Nombre del fondo
+Celda 2: Administradora
+Cada fila tiene un enlace <a> cuyo href contiene un parámetro row=XXXXX que es necesario para consultas posteriores. Extraerlo con regex: row=([^&]+).
+
+El rut_num es la parte antes del guión (ej: 9280 de 9280-0).
+
+2. Obtener valores cuota (precios de la cuota)
+Método: POST
+URL: https://www.cmfchile.cl/institucional/mercados/entidad.php
+Parámetros en la URL (query string):
+
+mercado=V
+rut={rut_num} (ej: 9280)
+grupo= (vacío)
+tipoentidad={entity_type} (FIRES o FINRE, según el tipo del fondo)
+row={cmf_row} (el valor de row extraído del listado)
+vig=VI
+control=svs
+pestania=7
+Datos del formulario (POST body, form-encoded):
+
+dia1, mes1, anio1: fecha inicio del rango (ej: 27, 01, 2026)
+dia2, mes2, anio2: fecha fin del rango (ej: 26, 02, 2026)
+sub_consulta_fi=Consultar
+enviado=1
+Nota importante: Esta pestaña tiene un reCAPTCHA en el sitio web, pero la validación es solo client-side. El POST directo al servidor funciona sin token de reCAPTCHA.
+
+Respuesta: HTML con una <table>. Primera fila es el encabezado. Columnas:
+
+Índice	Campo
+0	Fecha (formato DD/MM/YYYY)
+1	Serie (ej: "A", "I", "X")
+2	Moneda ($$ = CLP, US$ = USD, UF = UF, EUR = EUR)
+3	Valor Libro
+4	Valor Económico
+5	Patrimonio Neto
+6	Activo Total
+7	Número de Aportantes
+8	Aportantes Institucionales
+Los valores numéricos usan formato chileno: punto como separador de miles, coma como decimal (ej: 1.366,0993).
+
+3. Obtener carteras de inversión (composición del portafolio)
+Método: GET
+URL base: https://www.cmfchile.cl/institucional/inc/inf_financiera/ifrs_xml/
+
+Hay 6 endpoints según el tipo de cartera:
+
+Tipo	Endpoint
+Nacional	ifrs_cartera_nac.php
+Extranjera	ifrs_cartera_ext.php
+Método de Participación	ifrs_cartera_met_part.php
+Bienes Raíces	ifrs_cartera_bie_rai.php
+Opciones	ifrs_cartera_op.php
+Futuros y Forward	ifrs_cartera_fut_fw.php
+Parámetros:
+
+rut={rut_num} (ej: 9280)
+periodo={YYYYMM} donde MM debe ser 03, 06, 09 o 12 (trimestres)
+Ejemplo: GET https://www.cmfchile.cl/institucional/inc/inf_financiera/ifrs_xml/ifrs_cartera_nac.php?rut=9280&periodo=202509
+
+Si no hay datos para ese periodo, devuelve HTTP 404.
+
+Respuesta (Nacional): HTML con una tabla. Fila 0 es el título. Fila 1 es el encabezado con 21 columnas:
+Clasif. del Instr. en ESF, Nemotécnico, Rut Emisor, Cod. País, Tipo Instrumento, Fecha Vencimiento, Situación del Instr., Clasif. De Riesgo, Grupo Empresarial, Cant Unidades, Tipo Unidades, TIR, Valor par o Precio, Código Valolización, Base tasa, Tipo de interés, Valolización al Cierre, Cód. Moneda Liquidación, Cód. Pais Transacción, % Capital del Emisor, % Tot. Activo del Emisor, % Tot. Activo del Fondo
+
+La última fila contiene los totales (identificable porque tiene la palabra "TOTAL" en alguna celda).
+
+Respuesta (Extranjera): Estructura similar pero con columnas distintas, incluye Código ISIN o CUSIP y Nombre del emisor.
+
+4. Buenas prácticas anti-bloqueo
+Usar headers de navegador real (User-Agent Chrome/Firefox/Safari)
+Pausas aleatorias de 1.5 a 4 segundos entre requests
+Reintentos con backoff exponencial (3 intentos, espera creciente)
+Rotar entre varios User-Agents
+Timeout de 30 segundos por request (las consultas CMF pueden ser lentas)
