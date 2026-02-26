@@ -37,6 +37,13 @@ function RootLayoutNav() {
         }}
       />
       <Stack.Screen
+        name="fi-fondo/[rut]"
+        options={{
+          headerShown: false,
+          presentation: "card",
+        }}
+      />
+      <Stack.Screen
         name="legal"
         options={{
           headerShown: false,
