@@ -52,13 +52,6 @@ The application is built using Expo + React Native for the frontend and an Expre
 - Portfolio "master currency" (CLP or USD) dictates all monetary displays: patrimonio, flows, transactions, and PDF report amounts are converted to portfolio currency using historical exchange rates (Dólar Observado at transaction date for flows, latest rate for current values). USD uses US format ($1,250.50), CLP uses Chilean format ($9.200.000).
 - Contribution analysis uses Brinson attribution with 4-decimal precision to ensure Σ(C_i) + FX = Total Return identity.
 
-## Fondos de Inversión (FI) Integration
-- **FIRES Fetcher** (`server/fires-fetcher.ts`): Scrapes CMF entity pages (tipoentidad=FIRES) for Chilean fondos de inversión (rescatables). Fetches listing page, tab 1 (fund info), and tab 14 (series info). Caches in `/tmp/fires_fondos_parsed.json`. ~157 active FIRES funds, ~573 series.
-- **API Endpoints**: `/api/fondos-inversion` returns FI fund list; `/api/fondos-inversion/refresh` triggers re-fetch.
-- **Frontend Integration**: FM/FI segment toggle on dashboard (`app/(tabs)/index.tsx`); FI-specific categories (Inmobiliario, Deuda, Accionario, etc.); FI badge on fund cards; detail screen (`app/fondo/[id].tsx`) hides FM-specific sections (SRRI, rentabilidad table, consistency, folleto, compare) for FI funds; shows "Fondo de Inversion" badge in header; CMF reglamento uses `pestania=20` for FI (vs `pestania=56` for FM).
-- **Context**: `FondosInversionProvider` in `lib/fondos-context.tsx` provides FI data via `useFondosInversion()` hook.
-- **Cartera**: `cmf-cartera-fetcher.ts` supports `tipoentidad=FIRES` via `setFIRESRuns()` for FI portfolio holdings.
-
 ## External Dependencies
 - **AAFM API:** `api.dashboardffmm.abaqus.cl` for fund series returns and statistics.
 - **CMF (Comisión para el Mercado Financiero):**
@@ -66,7 +59,6 @@ The application is built using Expo + React Native for the frontend and an Expre
     - `fm.fm_bpr_dia.php` endpoint for historical valor cuota.
     - TAC Excel files for fallback TAC data.
     - CMF cartera de inversiones page for portfolio holdings data.
-    - CMF FIRES entity pages for fondos de inversión data (listing + entity tabs 1, 14, 20).
 - **mindicador.cl:** For historical dólar observado and other Chilean market indicators (UF, UTM, Dólar Obs, IPC, TPM).
 - **OpenAI (gpt-5.2):** For the "Altrus" AI chat assistant.
 - **PostgreSQL:** Database for portfolio management features, managed with Drizzle ORM.
