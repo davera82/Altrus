@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Ionicons, Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 
@@ -103,8 +104,15 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
   const totalPct = assetEntries.reduce((sum, [, v]) => sum + v, 0) || 1;
   const shortAdmin = shortenAdmin(fund.administradora);
 
+  const handlePress = () => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push({ pathname: "/fi-fondo/[rut]", params: { rut: fund.rut } });
+  };
+
   return (
     <Pressable
+      onPress={handlePress}
+      testID={`fi-fund-card-${fund.rut}`}
       style={({ pressed }) => [
         s.card,
         {
@@ -348,7 +356,7 @@ export default function FIFundsListView({
         </View>
 
         <View style={s.statsRow}>
-          <Ionicons name="business-outline" size={14} color={Colors.accent} />
+          <Ionicons name="business-outline" size={14} color={Colors.emerald} />
           <Text style={[s.statsText, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
             {scanning
               ? "Escaneando fondos..."

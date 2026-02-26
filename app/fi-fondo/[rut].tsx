@@ -1,0 +1,475 @@
+import React from "react";
+import {
+  StyleSheet,
+  Text,
+  View,
+  ScrollView,
+  Pressable,
+  Platform,
+  useColorScheme,
+  ActivityIndicator,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useLocalSearchParams, router } from "expo-router";
+import { Ionicons, Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
+import { useQuery } from "@tanstack/react-query";
+import Colors from "@/constants/colors";
+
+const ASSET_COLORS: Record<string, string> = {
+  CFM: "#3B82F6",
+  OIIF: "#10B981",
+  CFI: "#8B5CF6",
+  BE: "#F59E0B",
+  ACC: "#EF4444",
+  DPF: "#06B6D4",
+  BEC: "#EC4899",
+  LH: "#14B8A6",
+  BONOS: "#6366F1",
+  IFNR: "#F97316",
+  CFIE: "#8B5CF6",
+  BPF: "#0EA5E9",
+  PE: "#F97316",
+  ACCEXT: "#DC2626",
+  BEXT: "#7C3AED",
+};
+
+const ASSET_LABELS: Record<string, string> = {
+  CFM: "Cuotas Fondos Mutuos",
+  OIIF: "Otros Inst. de Inversión Financiera",
+  CFI: "Cuotas Fondos de Inversión",
+  BE: "Bonos de Empresas",
+  ACC: "Acciones",
+  DPF: "Depósitos a Plazo Fijo",
+  BEC: "Bonos Empresas Convertibles",
+  LH: "Letras Hipotecarias",
+  BONOS: "Bonos",
+  IFNR: "Inst. de Fomento No Reajustable",
+  CFIE: "Cuotas FI Extranjeros",
+  BPF: "Bonos de Prenda Facturas",
+  PE: "Pagarés de Empresas",
+  ACCEXT: "Acciones Extranjeras",
+  BEXT: "Bonos Extranjeros",
+};
+
+interface FIPortfolioData {
+  metadata: {
+    timestamp: string;
+    source: string;
+    periodo: string;
+  };
+  fund: {
+    rut: string;
+    name: string;
+    administradora: string;
+    tipo: string;
+    currency: string;
+  };
+  market_data: {
+    last_value_cuota: number;
+    date: string;
+    serie: string;
+  };
+  portfolio_summary: {
+    top_issuers: { name: string; percentage: number; instrument: string }[];
+    asset_class_dist: Record<string, number>;
+    risk_classification: Record<string, number>;
+    total_instruments: number;
+  };
+}
+
+function InfoRow({
+  label,
+  value,
+  valueColor,
+  isDark,
+}: {
+  label: string;
+  value: string;
+  valueColor?: string;
+  isDark: boolean;
+}) {
+  const colors = isDark ? Colors.dark : Colors.light;
+  return (
+    <View style={[st.infoRow, { borderBottomColor: colors.separator }]}>
+      <Text style={[st.infoLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+        {label}
+      </Text>
+      <Text
+        style={[st.infoValue, { color: valueColor || colors.text, fontFamily: "Inter_600SemiBold" }]}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function SectionCard({
+  title,
+  icon,
+  children,
+  isDark,
+}: {
+  title: string;
+  icon: string;
+  children: React.ReactNode;
+  isDark: boolean;
+}) {
+  const colors = isDark ? Colors.dark : Colors.light;
+  return (
+    <View style={[st.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+      <View style={st.sectionHeader}>
+        <Ionicons name={icon as any} size={18} color={Colors.emerald} />
+        <Text style={[st.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+          {title}
+        </Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+export default function FIFundDetailScreen() {
+  const { rut } = useLocalSearchParams<{ rut: string }>();
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const colors = isDark ? Colors.dark : Colors.light;
+  const insets = useSafeAreaInsets();
+  const webTopPadding = Platform.OS === "web" ? 67 : 0;
+
+  const rutNum = rut?.split("-")[0] || rut || "";
+
+  const { data, isLoading, isError } = useQuery<FIPortfolioData>({
+    queryKey: ["/api/fi-portfolio", rutNum],
+    staleTime: 1000 * 60 * 30,
+    enabled: !!rutNum,
+  });
+
+  const handleBack = () => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  };
+
+  if (isLoading) {
+    return (
+      <View style={[st.container, { backgroundColor: colors.background }]}>
+        <LinearGradient
+          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+          style={[st.header, { paddingTop: insets.top + webTopPadding + 12 }]}
+        >
+          <Pressable onPress={handleBack} style={st.backBtn}>
+            <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+          </Pressable>
+          <Text style={[st.headerTitle, { fontFamily: "Inter_600SemiBold" }]}>Fondo de Inversión</Text>
+          <View style={{ width: 40 }} />
+        </LinearGradient>
+        <View style={st.centered}>
+          <ActivityIndicator size="large" color={Colors.emerald} />
+          <Text style={[st.centeredText, { color: colors.textSecondary }]}>Cargando información...</Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (isError || !data || !data.fund) {
+    return (
+      <View style={[st.container, { backgroundColor: colors.background }]}>
+        <LinearGradient
+          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+          style={[st.header, { paddingTop: insets.top + webTopPadding + 12 }]}
+        >
+          <Pressable onPress={handleBack} style={st.backBtn}>
+            <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+          </Pressable>
+          <Text style={[st.headerTitle, { fontFamily: "Inter_600SemiBold" }]}>Fondo de Inversión</Text>
+          <View style={{ width: 40 }} />
+        </LinearGradient>
+        <View style={st.centered}>
+          <Feather name="alert-circle" size={48} color={colors.negative} />
+          <Text style={[st.centeredText, { color: colors.textSecondary }]}>
+            No se encontró información para este fondo
+          </Text>
+          <Pressable onPress={handleBack} style={[st.retryBtn, { backgroundColor: Colors.emerald }]}>
+            <Text style={[st.retryText, { fontFamily: "Inter_600SemiBold" }]}>Volver</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  const fund = data.fund;
+  const market = data.market_data;
+  const summary = data.portfolio_summary;
+  const meta = data.metadata;
+
+  const cuotaStr = market.last_value_cuota
+    ? market.last_value_cuota.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+    : "—";
+
+  const assetEntries = Object.entries(summary.asset_class_dist || {}).sort(([, a], [, b]) => b - a);
+  const totalPct = assetEntries.reduce((sum, [, v]) => sum + v, 0) || 1;
+  const riskEntries = Object.entries(summary.risk_classification || {}).sort(([, a], [, b]) => b - a);
+
+  return (
+    <View style={[st.container, { backgroundColor: colors.background }]}>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <LinearGradient
+          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+          style={[st.header, { paddingTop: insets.top + webTopPadding + 12 }]}
+        >
+          <Pressable onPress={handleBack} style={st.backBtn} testID="fi-detail-back">
+            <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+          </Pressable>
+          <Text style={[st.headerTitle, { fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>
+            Fondo de Inversión
+          </Text>
+          <View style={{ width: 40 }} />
+        </LinearGradient>
+
+        <View style={[st.heroCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+          <Text style={[st.heroName, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+            {fund.name}
+          </Text>
+          <Text style={[st.heroAdmin, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+            {fund.administradora}
+          </Text>
+
+          <View style={st.heroBadges}>
+            <View style={[st.badge, { backgroundColor: "rgba(16,185,129,0.1)" }]}>
+              <Text style={[st.badgeText, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}>
+                {fund.tipo}
+              </Text>
+            </View>
+            {fund.currency ? (
+              <View style={[st.badge, { backgroundColor: fund.currency === "USD" ? "rgba(59,130,246,0.1)" : "rgba(148,163,184,0.08)" }]}>
+                <Text style={[st.badgeText, { color: fund.currency === "USD" ? "#3B82F6" : colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+                  {fund.currency}
+                </Text>
+              </View>
+            ) : null}
+            <View style={[st.badge, { backgroundColor: "rgba(148,163,184,0.08)" }]}>
+              <Text style={[st.badgeText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+                RUT {fund.rut}
+              </Text>
+            </View>
+          </View>
+
+          <View style={[st.cuotaBox, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "rgba(16,185,129,0.05)", borderColor: isDark ? "rgba(16,185,129,0.2)" : "rgba(16,185,129,0.15)" }]}>
+            <Text style={[st.cuotaLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+              Valor Cuota
+            </Text>
+            <Text style={[st.cuotaValue, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>
+              {"$" + cuotaStr}
+            </Text>
+            <Text style={[st.cuotaMeta, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+              {market.date}{market.serie ? (" · Serie " + market.serie) : ""}
+            </Text>
+          </View>
+        </View>
+
+        <SectionCard title="Información General" icon="information-circle" isDark={isDark}>
+          <InfoRow label="Administradora" value={fund.administradora} isDark={isDark} />
+          <InfoRow label="Tipo de Fondo" value={fund.tipo} isDark={isDark} />
+          <InfoRow label="Moneda" value={fund.currency || "Sin información"} isDark={isDark} />
+          <InfoRow label="RUT" value={fund.rut} isDark={isDark} />
+          <InfoRow label="Serie" value={market.serie || "—"} isDark={isDark} />
+          <InfoRow label="Total Instrumentos" value={String(summary.total_instruments)} isDark={isDark} />
+          <InfoRow label="Fuente" value={meta.source} isDark={isDark} />
+          <InfoRow label="Período Datos" value={meta.periodo} isDark={isDark} />
+        </SectionCard>
+
+        {assetEntries.length > 0 && (
+          <SectionCard title="Composición por Tipo de Activo" icon="pie-chart" isDark={isDark}>
+            <View style={st.assetBar}>
+              {assetEntries.map(([k, v]) => {
+                const w = Math.max(Math.round((v / totalPct) * 100), 1);
+                return <View key={k} style={{ width: w + "%", height: 10, backgroundColor: ASSET_COLORS[k] || "#64748B" }} />;
+              })}
+            </View>
+            <View style={st.assetList}>
+              {assetEntries.map(([k, v]) => (
+                <View key={k} style={[st.assetRow, { borderBottomColor: colors.separator }]}>
+                  <View style={st.assetInfo}>
+                    <View style={[st.assetDot, { backgroundColor: ASSET_COLORS[k] || "#64748B" }]} />
+                    <View>
+                      <Text style={[st.assetCode, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+                        {k}
+                      </Text>
+                      <Text style={[st.assetLabel, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                        {ASSET_LABELS[k] || k}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[st.assetPct, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+                    {v.toFixed(2)}%
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </SectionCard>
+        )}
+
+        {riskEntries.length > 0 && (
+          <SectionCard title="Clasificación de Riesgo" icon="shield-checkmark" isDark={isDark}>
+            {riskEntries.map(([k, v]) => (
+              <View key={k} style={[st.riskRow, { borderBottomColor: colors.separator }]}>
+                <Text style={[st.riskLabel, { color: colors.text, fontFamily: "Inter_500Medium" }]}>{k}</Text>
+                <View style={st.riskBarWrap}>
+                  <View style={[st.riskBarBg, { backgroundColor: isDark ? "#1E3050" : "#E2E8F0" }]}>
+                    <View style={[st.riskBarFill, { width: Math.min(v, 100) + "%", backgroundColor: Colors.emerald }]} />
+                  </View>
+                  <Text style={[st.riskPct, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+                    {v.toFixed(1)}%
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </SectionCard>
+        )}
+
+        {summary.top_issuers && summary.top_issuers.length > 0 && (
+          <SectionCard title="Principales Emisores" icon="list" isDark={isDark}>
+            {summary.top_issuers.slice(0, 15).map((iss, idx) => (
+              <View key={String(idx)} style={[st.issuerRow, { borderBottomColor: colors.separator }]}>
+                <View style={[st.issuerRankBox, { backgroundColor: idx < 3 ? "rgba(16,185,129,0.1)" : "rgba(148,163,184,0.06)" }]}>
+                  <Text style={[st.issuerRank, { color: idx < 3 ? Colors.emerald : colors.textTertiary, fontFamily: "Inter_700Bold" }]}>
+                    {String(idx + 1)}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[st.issuerName, { color: colors.text, fontFamily: "Inter_500Medium" }]} numberOfLines={1}>
+                    {iss.name}
+                  </Text>
+                  <Text style={[st.issuerInst, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                    {ASSET_LABELS[iss.instrument] || iss.instrument}
+                  </Text>
+                </View>
+                <Text style={[st.issuerPct, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+                  {iss.percentage.toFixed(2)}%
+                </Text>
+              </View>
+            ))}
+            {summary.top_issuers.length > 15 && (
+              <Text style={[st.moreText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                +{summary.top_issuers.length - 15} emisores adicionales
+              </Text>
+            )}
+          </SectionCard>
+        )}
+
+        <View style={{ height: insets.bottom + (Platform.OS === "web" ? 34 : 0) + 40 }} />
+      </ScrollView>
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  container: { flex: 1 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: 16,
+    paddingHorizontal: 16,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.1)",
+  },
+  headerTitle: { fontSize: 17, color: "#FFFFFF" },
+  heroCard: {
+    marginHorizontal: 16,
+    marginTop: -1,
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    gap: 12,
+  },
+  heroName: { fontSize: 18, lineHeight: 24 },
+  heroAdmin: { fontSize: 13, lineHeight: 18 },
+  heroBadges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  badge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  badgeText: { fontSize: 12 },
+  cuotaBox: {
+    borderRadius: 12,
+    padding: 16,
+    alignItems: "center",
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  cuotaLabel: { fontSize: 12, marginBottom: 4 },
+  cuotaValue: { fontSize: 28 },
+  cuotaMeta: { fontSize: 11, marginTop: 4 },
+  section: {
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    gap: 2,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+  },
+  sectionTitle: { fontSize: 16 },
+  infoRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  infoLabel: { fontSize: 13, flex: 1 },
+  infoValue: { fontSize: 13, textAlign: "right", flex: 1 },
+  assetBar: { flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden", marginBottom: 12 },
+  assetList: { gap: 0 },
+  assetRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  assetInfo: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
+  assetDot: { width: 10, height: 10, borderRadius: 3 },
+  assetCode: { fontSize: 13 },
+  assetLabel: { fontSize: 11, marginTop: 1 },
+  assetPct: { fontSize: 14 },
+  riskRow: { paddingVertical: 10, borderBottomWidth: 1, gap: 6 },
+  riskLabel: { fontSize: 13 },
+  riskBarWrap: { flexDirection: "row", alignItems: "center", gap: 10 },
+  riskBarBg: { flex: 1, height: 8, borderRadius: 4, overflow: "hidden" },
+  riskBarFill: { height: 8, borderRadius: 4 },
+  riskPct: { fontSize: 13, width: 50, textAlign: "right" },
+  issuerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  issuerRankBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  issuerRank: { fontSize: 12 },
+  issuerName: { fontSize: 13 },
+  issuerInst: { fontSize: 11, marginTop: 1 },
+  issuerPct: { fontSize: 14 },
+  moreText: { fontSize: 12, textAlign: "center", paddingTop: 10 },
+  centered: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 20 },
+  centeredText: { fontSize: 16, fontFamily: "Inter_500Medium", textAlign: "center" },
+  retryBtn: { paddingHorizontal: 24, paddingVertical: 10, borderRadius: 12, marginTop: 8 },
+  retryText: { fontSize: 14, color: "#FFFFFF" },
+});

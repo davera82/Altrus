@@ -359,7 +359,7 @@ function DashboardToggle({ tab, onTabChange, isDark }: { tab: DashboardTab; onTa
           }}
           style={[
             styles.toggleBtn,
-            tab === "inversion" && [styles.toggleBtnActive, { backgroundColor: Colors.accent }],
+            tab === "inversion" && [styles.toggleBtnActive, { backgroundColor: Colors.emerald }],
           ]}
         >
           <Ionicons name="business" size={15} color={tab === "inversion" ? "#FFFFFF" : colors.textTertiary} />
