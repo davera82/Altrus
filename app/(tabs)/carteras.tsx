@@ -184,10 +184,22 @@ export default function CarterasScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { backgroundColor: colors.headerBg, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
-        <Text style={styles.headerTitle}>Mis Carteras</Text>
-        <Text style={styles.headerSub}>
-          {portfolios?.length ?? 0} cartera{(portfolios?.length ?? 0) !== 1 ? "s" : ""}
-        </Text>
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={styles.headerTitle}>Mis Carteras</Text>
+            <Text style={styles.headerSub}>
+              {portfolios?.length ?? 0} cartera{(portfolios?.length ?? 0) !== 1 ? "s" : ""}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.headerAddBtn}
+            onPress={() => setShowCreate(true)}
+            activeOpacity={0.7}
+            testID="create-portfolio-btn"
+          >
+            <Ionicons name="add" size={22} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {isLoading ? (
@@ -197,20 +209,12 @@ export default function CarterasScreen() {
           data={portfolios ?? []}
           keyExtractor={(item) => item.id}
           renderItem={renderPortfolio}
-          contentContainerStyle={[styles.list, { paddingBottom: isWeb ? 34 + 84 : insets.bottom + 100 }]}
+          contentContainerStyle={[styles.list, { paddingBottom: isWeb ? 34 + 84 : insets.bottom + 84 }]}
           ListEmptyComponent={EmptyState}
           scrollEnabled={!!(portfolios && portfolios.length > 0)}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
         />
       )}
-
-      <TouchableOpacity
-        style={[styles.fab, { bottom: isWeb ? 34 + 84 + 16 : insets.bottom + 100 }]}
-        onPress={() => setShowCreate(true)}
-        activeOpacity={0.8}
-      >
-        <Ionicons name="add" size={28} color="#FFFFFF" />
-      </TouchableOpacity>
 
       <Modal visible={showCreate} transparent animationType="fade" onRequestClose={() => setShowCreate(false)}>
         <View style={styles.modalOverlay}>
@@ -283,6 +287,13 @@ export default function CarterasScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 20, paddingBottom: 16 },
+  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  headerAddBtn: {
+    width: 38, height: 38, borderRadius: 19,
+    backgroundColor: Colors.emerald,
+    alignItems: "center", justifyContent: "center",
+    boxShadow: "0px 2px 8px rgba(16, 185, 129, 0.35)",
+  },
   headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", color: "#FFFFFF" },
   headerSub: { fontSize: 14, fontFamily: "Inter_400Regular", color: "#94A3B8", marginTop: 2 },
   list: { padding: 16, gap: 12 },
@@ -310,14 +321,6 @@ const styles = StyleSheet.create({
     borderRadius: 12, borderWidth: 1.5,
   },
   demoBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
-  fab: {
-    position: "absolute", right: 20,
-    width: 56, height: 56, borderRadius: 28,
-    backgroundColor: Colors.emerald,
-    alignItems: "center", justifyContent: "center",
-    elevation: 4,
-    boxShadow: "0px 4px 12px rgba(16, 185, 129, 0.4)",
-  },
   modalOverlay: {
     flex: 1, backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "center", alignItems: "center", padding: 20,
