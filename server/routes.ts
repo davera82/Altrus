@@ -16,7 +16,7 @@ import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
-import { getValorCuota, getCustomReturn, calculateReturn } from "./valor-cuota-fetcher";
+import { getValorCuota, getCustomReturn, calculateReturn, prefetchValorCuota } from "./valor-cuota-fetcher";
 import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-historico-fetcher";
 import { calculateTWR, computePositionValues, computeDailyAttribution } from "./portfolio-engine";
 import { storage } from "./storage";
@@ -107,18 +107,26 @@ function updateFundMaps(data: any[]): void {
 
 export async function prefetchAllCarteras(): Promise<void> {
   try {
-    console.log("[Cartera-Prefetch] Starting background cartera fetch for all funds...");
-    const data = await getAAFMData().catch(async () => {
-      console.warn("[Cartera-Prefetch] AAFM failed, using CMF");
-      return await getCMFData();
-    });
-    const allFoRuns = [...new Set(data.map(f => f.foRun).filter(Boolean))];
-    console.log(`[Cartera-Prefetch] ${allFoRuns.length} unique foRuns to fetch`);
+    console.log("[Cartera-Prefetch] Starting background cartera fetch for portfolio funds...");
+
+    const portfolios = await storage.getPortfolios();
+    const portfolioFoRuns = new Set<number>();
+    for (const p of portfolios) {
+      const holdings = await storage.getHoldings(p.id);
+      for (const h of holdings) portfolioFoRuns.add(h.foRun);
+    }
+
+    if (portfolioFoRuns.size === 0) {
+      console.log("[Cartera-Prefetch] No portfolio holdings found, skipping");
+      return;
+    }
+
+    console.log(`[Cartera-Prefetch] ${portfolioFoRuns.size} unique foRuns from portfolios`);
 
     await ensureFundMapsLoaded();
 
-    const results = await fetchCarteraBatch(allFoRuns, 150);
-    console.log(`[Cartera-Prefetch] Done! ${results.size}/${allFoRuns.length} funds have cartera data`);
+    const results = await fetchCarteraBatch([...portfolioFoRuns], 200);
+    console.log(`[Cartera-Prefetch] Done! ${results.size}/${portfolioFoRuns.size} funds have cartera data`);
 
     invalidateSummaryCache();
   } catch (err: any) {
@@ -181,14 +189,18 @@ function getApplicableReturnPeriods(ageDays: number, oldestPurchaseDate?: string
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/fondos", async (_req, res) => {
     try {
-      let data;
+      let data: any[] = [];
       let source = "AAFM";
       try {
         data = await getAAFMData();
       } catch (aafmErr) {
         console.warn("[API] AAFM fetch failed, falling back to CMF:", (aafmErr as Error).message);
-        data = await getCMFData();
-        source = "CMF";
+        try {
+          data = await getCMFData();
+          source = "CMF";
+        } catch (cmfErr) {
+          console.warn("[API] CMF also failed:", (cmfErr as Error).message);
+        }
       }
       updateFundMaps(data);
 
@@ -387,8 +399,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
       const holdings = await storage.getHoldings(portfolio.id);
 
-      let data;
-      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      let data: any[] = [];
+      try { data = await getAAFMData(); } catch {
+        try { data = await getCMFData(); } catch (e: any) {
+          console.warn("[API] Both AAFM and CMF data sources failed:", e.message);
+        }
+      }
 
       const fundMap = new Map<string, any>();
       const foRunCurrencies = new Map<number, Set<string>>();
@@ -936,8 +952,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const portfolio = await storage.getPortfolio(req.params.id);
       if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
 
-      let data;
-      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      let data: any[] = [];
+      try { data = await getAAFMData(); } catch {
+        try { data = await getCMFData(); } catch (e: any) {
+          console.warn("[API] Both AAFM and CMF data sources failed:", e.message);
+        }
+      }
       const fundMap = new Map<string, any>();
       const foRunCurrencies = new Map<number, Set<string>>();
       for (const f of data) {
@@ -1061,8 +1081,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let fundCurrency = "CLP";
       try {
-        let data;
-        try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+        let data: any[] = [];
+        try { data = await getAAFMData(); } catch {
+          try { data = await getCMFData(); } catch {}
+        }
         const fundKey = `${parsedFoRun}-${serie}`;
         const fund = data.find((f: any) => `${f.foRun}-${f.serie}` === fundKey);
         if (fund) fundCurrency = fund.moneda || "CLP";
@@ -1201,8 +1223,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const toDate = req.query.to as string | undefined;
       const transactions = await storage.getTransactions(req.params.id, fromDate, toDate);
 
-      let data;
-      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      let data: any[] = [];
+      try { data = await getAAFMData(); } catch {
+        try { data = await getCMFData(); } catch (e: any) {
+          console.warn("[API] Both AAFM and CMF data sources failed:", e.message);
+        }
+      }
       const fundMap = new Map<number, string>();
       const fundMonedaMap = new Map<string, string>();
       for (const f of data) {
@@ -1311,10 +1337,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/portfolio-custom-returns", async (req, res) => {
+    const timeout = setTimeout(() => {
+      if (!res.headersSent) {
+        console.error("[API] Custom returns timed out after 90s");
+        res.status(504).json({ error: "El cálculo excedió el tiempo máximo. Intenta con un período más corto." });
+      }
+    }, 90000);
     try {
       const { portfolioId, fromDate, toDate } = req.body;
 
       if (!portfolioId || !fromDate || !toDate) {
+        clearTimeout(timeout);
         return res.status(400).json({ error: "portfolioId, fromDate y toDate requeridos" });
       }
 
@@ -1327,8 +1360,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const auditLog: string[] = [];
       auditLog.push(`=== CUSTOM RETURNS ${fromDate} → ${toDate} ===`);
 
-      let data;
-      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      let data: any[] = [];
+      try { data = await getAAFMData(); } catch {
+        try { data = await getCMFData(); } catch (e2: any) {
+          console.warn("[CustomReturn] Both AAFM and CMF data sources failed:", e2.message);
+        }
+      }
       const fundMap = new Map<string, any>();
       const foRunCurrencies2 = new Map<number, Set<string>>();
       const fundMonedaMap2 = new Map<string, string>();
@@ -1348,7 +1385,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         : toDate;
       const dolarData = await getDolarHistorico(fromDate, fxEndDate);
 
-      const transactions = await storage.getTransactions(portfolioId, fromDate, toDate);
+      const allTx = await storage.getTransactions(portfolioId);
+      const earliestTxDate = allTx.length > 0
+        ? allTx.reduce((min, t) => t.date < min ? t.date : min, allTx[0].date)
+        : fromDate;
+      const inceptionDate = portfolio.inceptionDate || earliestTxDate;
+      const wideFrom = inceptionDate < earliestTxDate ? inceptionDate : earliestTxDate;
+
+      const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+      const wideTo = todayStr > toDate ? todayStr : toDate;
+
+      const uniqueFoRuns = [...new Set(holdings.map(h => h.foRun))];
+      console.log(`[CustomReturn] Pre-fetching ValorCuota for ${uniqueFoRuns.length} foRuns (${wideFrom} → ${wideTo})`);
+      await prefetchValorCuota(uniqueFoRuns, wideFrom, wideTo);
+      console.log(`[CustomReturn] Pre-fetch complete`);
+
+      const transactions = allTx.filter(t => t.date >= fromDate && t.date <= toDate);
       const portfolioCurrency = portfolio.currency || "CLP";
       const txDates2 = transactions.map(t => t.date);
       let dolarByTxDate = new Map<string, number>();
@@ -1389,10 +1441,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      const [snapStart, snapEnd] = await Promise.all([
-        computePositionValues(portfolioId, fromDate, fundMap, false),
-        computePositionValues(portfolioId, toDate, fundMap, true),
-      ]);
+      const snapStart = await computePositionValues(portfolioId, fromDate, fundMap, false);
+      const snapEnd = await computePositionValues(portfolioId, toDate, fundMap, true);
 
       const patrimonioInicial = snapStart.totalValue;
       const patrimonioFinal = snapEnd.totalValue;
@@ -1555,7 +1605,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (err: any) {
       console.error("[API] Error custom returns:", err.message);
-      res.status(500).json({ error: "Error al calcular rentabilidades personalizadas", message: err.message });
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Error al calcular rentabilidades personalizadas", message: err.message });
+      }
+    } finally {
+      clearTimeout(timeout);
     }
   });
 

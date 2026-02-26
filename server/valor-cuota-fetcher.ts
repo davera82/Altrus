@@ -17,6 +17,28 @@ export interface ValorCuotaSeries {
 const cmfCache = new Map<string, { series: ValorCuotaSeries[]; ts: number }>();
 const CMF_CACHE_TTL = 6 * 60 * 60 * 1000;
 
+let activeCMFFetches = 0;
+const MAX_CONCURRENT_CMF = 1;
+const cmfQueue: Array<{ resolve: () => void }> = [];
+
+async function acquireCMFSlot(): Promise<void> {
+  if (activeCMFFetches < MAX_CONCURRENT_CMF) {
+    activeCMFFetches++;
+    return;
+  }
+  return new Promise<void>((resolve) => {
+    cmfQueue.push({ resolve });
+  });
+}
+
+function releaseCMFSlot(): void {
+  activeCMFFetches--;
+  if (cmfQueue.length > 0 && activeCMFFetches < MAX_CONCURRENT_CMF) {
+    activeCMFFetches++;
+    cmfQueue.shift()!.resolve();
+  }
+}
+
 function fetchBuffer(url: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
@@ -24,7 +46,7 @@ function fetchBuffer(url: string): Promise<Buffer> {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         Accept: "application/vnd.ms-excel, */*",
       },
-      timeout: 60000,
+      timeout: 30000,
     }, (response) => {
       if (response.statusCode === 301 || response.statusCode === 302) {
         const loc = response.headers.location;
@@ -175,6 +197,28 @@ async function fetchCMFValorCuota(
   return extractSeriesFromRows(rows, foRun, fromDate, toDate);
 }
 
+function filterByDateRange(series: ValorCuotaSeries[], fromDate: string, toDate: string): ValorCuotaSeries[] {
+  return series.map(s => ({
+    ...s,
+    days: s.days.filter(d => d.date >= fromDate && d.date <= toDate),
+  })).filter(s => s.days.length > 0);
+}
+
+function findCachedSuperset(foRun: number, fromDate: string, toDate: string): ValorCuotaSeries[] | null {
+  const now = Date.now();
+  for (const [key, entry] of cmfCache) {
+    if (!key.startsWith(`${foRun}_`)) continue;
+    if (now - entry.ts >= CMF_CACHE_TTL) continue;
+    const parts = key.split("_");
+    const cachedFrom = parts[1];
+    const cachedTo = parts[2];
+    if (cachedFrom <= fromDate && cachedTo >= toDate) {
+      return filterByDateRange(entry.series, fromDate, toDate);
+    }
+  }
+  return null;
+}
+
 export async function getValorCuota(
   foRun: number,
   serieName: string | null,
@@ -191,8 +235,20 @@ export async function getValorCuota(
     return series;
   }
 
+  const supersetResult = findCachedSuperset(foRun, fromDate, toDate);
+  if (supersetResult) {
+    if (serieName) return filterBySerie(supersetResult, serieName);
+    return supersetResult;
+  }
+
   console.log(`[ValorCuota-CMF] Fetching foRun=${foRun} from=${fromDate} to=${toDate}`);
-  const allSeries = await fetchCMFValorCuota(foRun, fromDate, toDate);
+  await acquireCMFSlot();
+  let allSeries: ValorCuotaSeries[];
+  try {
+    allSeries = await fetchCMFValorCuota(foRun, fromDate, toDate);
+  } finally {
+    releaseCMFSlot();
+  }
 
   cmfCache.set(cacheKey, { series: allSeries, ts: Date.now() });
 
@@ -200,6 +256,16 @@ export async function getValorCuota(
     return filterBySerie(allSeries, serieName);
   }
   return allSeries;
+}
+
+export async function prefetchValorCuota(foRuns: number[], fromDate: string, toDate: string): Promise<void> {
+  for (const foRun of foRuns) {
+    try {
+      await getValorCuota(foRun, null, fromDate, toDate);
+    } catch (err) {
+      console.warn(`[ValorCuota-Prefetch] Failed foRun=${foRun}: ${(err as Error).message}`);
+    }
+  }
 }
 
 function filterBySerie(series: ValorCuotaSeries[], serieName: string): ValorCuotaSeries[] {
