@@ -138,7 +138,7 @@ const COLORS = ["#1E3A5F", "#10B981", "#D4A017", "#EF4444", "#8B5CF6", "#EC4899"
 const SRRI_COLORS = ["#16A34A", "#22C55E", "#3B82F6", "#60A5FA", "#EAB308", "#F97316", "#DC2626"];
 
 function altrusLogoSVG(): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 100 100" style="flex-shrink:0;">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 100 100" style="flex-shrink:0;">
     <defs>
       <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
         <stop offset="0%" style="stop-color:#D4A017;stop-opacity:1" />
@@ -311,16 +311,16 @@ export function generatePortfolioReportHTML(data: ReportData): string {
   }
 
   const headerBlock = `<div class="header">
-    <div style="display:flex;align-items:center;gap:14px;">
-      ${altrusLogoSVG()}
+    <div class="header-left">
+      <div class="header-name">${portfolio.name}</div>
+      <div class="header-date">${longDate}</div>
+    </div>
+    <div class="header-right">
       <div>
         <div class="logo">ALTRUS</div>
         <div class="logo-sub">FONDOS MUTUOS CHILE</div>
       </div>
-    </div>
-    <div class="header-right">
-      <div class="header-name">${portfolio.name}</div>
-      <div class="header-date">${longDate}</div>
+      ${altrusLogoSVG()}
     </div>
   </div>`;
 
@@ -345,19 +345,20 @@ export function generatePortfolioReportHTML(data: ReportData): string {
 <meta charset="UTF-8">
 <style>
 @page {
-  margin: 20mm;
+  margin: 28mm 20mm 20mm 20mm;
   size: A4;
-  @bottom-center {
+  @bottom-left {
     content: "Informe de Portafolio - Altrus - Confidencial";
     font-size: 7px;
     color: #94A3B8;
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   }
-  @bottom-right {
+  @bottom-center {
     content: "P\u00e1gina " counter(page) " de " counter(pages);
     font-size: 7px;
-    color: #94A3B8;
+    color: #64748B;
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-weight: 600;
   }
 }
 
@@ -374,6 +375,8 @@ body {
 .page { page-break-after: always; padding: 0; }
 .page:last-child { page-break-after: auto; }
 
+.keep-together { page-break-inside: avoid; }
+
 .header {
   display: flex;
   justify-content: space-between;
@@ -382,38 +385,46 @@ body {
   border-bottom: 3px solid #D4A017;
   margin-bottom: 24px;
 }
-.logo {
-  font-size: 24px;
+.header-left { display: flex; flex-direction: column; }
+.header-name {
+  font-size: 20px;
   font-weight: 800;
   color: #1E3A5F;
-  letter-spacing: 3px;
-}
-.logo-sub {
-  font-size: 7.5px;
-  color: #94A3B8;
-  letter-spacing: 2px;
-  font-weight: 500;
-  margin-top: 2px;
-}
-.header-right { text-align: right; }
-.header-name {
-  font-size: 16px;
-  font-weight: 700;
-  color: #1E3A5F;
+  letter-spacing: 0.5px;
 }
 .header-date {
   font-size: 9px;
   color: #64748B;
   margin-top: 3px;
 }
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.logo {
+  font-size: 20px;
+  font-weight: 800;
+  color: #1E3A5F;
+  letter-spacing: 3px;
+  text-align: right;
+}
+.logo-sub {
+  font-size: 7px;
+  color: #94A3B8;
+  letter-spacing: 2px;
+  font-weight: 500;
+  margin-top: 2px;
+  text-align: right;
+}
 
 .section-title {
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 800;
   color: #FFFFFF;
   background: linear-gradient(90deg, #1E3A5F, #2C5282);
-  padding: 6px 14px;
-  margin: 20px 0 12px 0;
+  padding: 7px 14px;
+  margin: 22px 0 14px 0;
   letter-spacing: 0.5px;
   text-transform: uppercase;
   border-radius: 3px;
@@ -535,6 +546,7 @@ body {
   background: #FAFBFC;
   border: 1px solid #E2E8F0;
   border-radius: 6px;
+  page-break-inside: avoid;
 }
 
 .chart-block { display: flex; align-items: center; gap: 14px; }
@@ -550,6 +562,8 @@ body {
   border-collapse: collapse;
   font-size: 8.5px;
   margin-bottom: 14px;
+  page-break-inside: avoid;
+  border: 0.5pt solid #CBD5E1;
 }
 .data-table th {
   padding: 7px 8px;
@@ -558,16 +572,21 @@ body {
   color: #1E3A5F;
   text-transform: uppercase;
   letter-spacing: 0.3px;
-  border-bottom: 2px solid #1E3A5F;
+  border-bottom: 1pt solid #1E3A5F;
+  border-right: 0.5pt solid #E2E8F0;
   font-weight: 700;
-  background: linear-gradient(180deg, #EEF2F7, #E2E8F0);
+  background: #F1F5F9;
 }
+.data-table th:last-child { border-right: none; }
 .data-table td {
   padding: 5px 8px;
-  border-bottom: 1px solid #E2E8F0;
+  border-bottom: 0.5pt solid #E2E8F0;
+  border-right: 0.5pt solid #F1F5F9;
   font-size: 8.5px;
   font-variant-numeric: tabular-nums;
 }
+.data-table td:last-child { border-right: none; }
+.data-table tr { page-break-inside: avoid; }
 .data-table .fund-name {
   font-weight: 600;
   max-width: 150px;
@@ -585,23 +604,11 @@ body {
   font-size: 6.5px;
   color: #92400E;
   line-height: 1.6;
+  page-break-inside: avoid;
 }
 
-.page-footer {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 20mm;
-  border-top: 1px solid #E2E8F0;
-  font-size: 7px;
-  color: #94A3B8;
-}
 .footer {
-  margin-top: 14px;
+  margin-top: 18px;
   text-align: center;
   font-size: 7px;
   color: #94A3B8;
@@ -617,7 +624,7 @@ body {
   ${headerBlock}
 
   <div class="section-title">Resumen Ejecutivo</div>
-  <div class="summary-cards">
+  <div class="summary-cards keep-together">
     <div class="summary-card">
       <div class="summary-card-val">${fc(metrics.patrimonioActualizado || metrics.totalInvested)}</div>
       <div class="summary-card-label">Patrimonio Actual (${pCurr})</div>
@@ -637,7 +644,7 @@ body {
   </div>
 
   <div class="section-title">Rentabilidad ${useTWR ? 'Consolidada (TWR)' : 'Nominal Ponderada'}</div>
-  <div class="returns-row">
+  <div class="returns-row keep-together">
     ${returnPeriods.map(p => {
       const v = returnValues[p.key];
       return `<div class="return-box">
@@ -649,7 +656,7 @@ body {
   <div class="return-note">${useTWR ? 'Retornos calculados mediante metodolog\u00eda TWR (Time-Weighted Return), ajustados por flujos de caja.' : 'Rentabilidades nominales ponderadas por patrimonio.'} Datos al ${longDate}.</div>
 
   <div class="section-title">Indicadores de Riesgo</div>
-  <div class="risk-grid">
+  <div class="risk-grid keep-together">
     <div class="risk-box">
       <div class="risk-val" style="color:#D97706;">${metrics.weightedTac != null ? fP(metrics.weightedTac) : "\u2014"}</div>
       <div class="risk-label">TAC Ponderado</div>
@@ -683,7 +690,7 @@ body {
   </table>
 
   <div class="footer">
-    Informe de Portafolio &mdash; Altrus &mdash; Confidencial &nbsp;&bull;&nbsp; ${longDate}
+    Informe de Portafolio &mdash; Altrus &mdash; Confidencial &nbsp;&bull;&nbsp; P\u00e1gina 1 de 3 &nbsp;&bull;&nbsp; ${longDate}
   </div>
 </div>
 
@@ -751,7 +758,7 @@ body {
   </table>` : ''}
 
   <div class="footer">
-    Informe de Portafolio &mdash; Altrus &mdash; Confidencial &nbsp;&bull;&nbsp; ${longDate}
+    Informe de Portafolio &mdash; Altrus &mdash; Confidencial &nbsp;&bull;&nbsp; P\u00e1gina 2 de 3 &nbsp;&bull;&nbsp; ${longDate}
   </div>
 </div>
 
@@ -779,7 +786,7 @@ body {
   </div>
 
   <div class="footer">
-    Informe de Portafolio &mdash; Altrus &mdash; Confidencial &nbsp;&bull;&nbsp; Fuentes: AAFM &middot; CMF &middot; Mindicador.cl (BCCh) &nbsp;&bull;&nbsp; ${longDate}
+    Informe de Portafolio &mdash; Altrus &mdash; Confidencial &nbsp;&bull;&nbsp; P\u00e1gina 3 de 3 &nbsp;&bull;&nbsp; Fuentes: AAFM &middot; CMF &middot; Mindicador.cl (BCCh) &nbsp;&bull;&nbsp; ${longDate}
   </div>
 </div>
 
