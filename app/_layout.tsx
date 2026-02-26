@@ -6,7 +6,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
-import { FondosProvider } from "@/lib/fondos-context";
+import { FondosProvider, FondosInversionProvider } from "@/lib/fondos-context";
 import { ChatFAB } from "@/components/ChatOverlay";
 import {
   useFonts,
@@ -67,12 +67,14 @@ export default function RootLayout() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <FondosProvider>
-          <GestureHandlerRootView style={{ flex: 1 }}>
-            <KeyboardProvider>
-              <RootLayoutNav />
-              <ChatFAB />
-            </KeyboardProvider>
-          </GestureHandlerRootView>
+          <FondosInversionProvider>
+            <GestureHandlerRootView style={{ flex: 1 }}>
+              <KeyboardProvider>
+                <RootLayoutNav />
+                <ChatFAB />
+              </KeyboardProvider>
+            </GestureHandlerRootView>
+          </FondosInversionProvider>
         </FondosProvider>
       </QueryClientProvider>
     </ErrorBoundary>

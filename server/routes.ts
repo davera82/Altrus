@@ -11,7 +11,8 @@ function localDateStr(d: Date): string {
 }
 import { getAAFMData } from "./aafm-fetcher";
 import { getCMFData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./cmf-parser";
-import { fetchCarteraForFund, getCachedCartera, fetchCarteraBatch, setFundNameMap, setFundCurrencyMap } from "./cmf-cartera-fetcher";
+import { fetchCarteraForFund, getCachedCartera, fetchCarteraBatch, setFundNameMap, setFundCurrencyMap, setFIRESRuns } from "./cmf-cartera-fetcher";
+import { getFIRESData, getFIRESAGFList, getFIRESCategoriaList, getFIRESCategoriaDetalleList } from "./fires-fetcher";
 import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
@@ -257,6 +258,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (err2: any) {
         res.status(500).json({ error: "Error al actualizar datos", message: err2.message });
       }
+    }
+  });
+
+  app.get("/api/fondos-inversion", async (_req, res) => {
+    try {
+      const data = await getFIRESData();
+
+      const fiRuns = [...new Set(data.map(f => f.foRun))];
+      setFIRESRuns(fiRuns);
+
+      const nameMap = new Map<number, string>();
+      const currMap = new Map<number, string>();
+      for (const f of data) {
+        if (f.foRun && f.nombre && !nameMap.has(f.foRun)) {
+          nameMap.set(f.foRun, f.nombre);
+        }
+        if (f.foRun && f.moneda && !currMap.has(f.foRun)) {
+          currMap.set(f.foRun, f.moneda);
+        }
+      }
+
+      const agfs = getFIRESAGFList(data);
+      const categorias = getFIRESCategoriaList(data);
+      const categoriasDetalle = getFIRESCategoriaDetalleList(data);
+      const monedas = [...new Set(data.map(f => f.moneda || "CLP"))].sort();
+      const today = new Date().toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", year: "numeric" });
+
+      res.json({
+        fondos: data,
+        agfs,
+        categorias,
+        categoriasDetalle,
+        monedas,
+        totalFondos: data.length,
+        totalFondosUnicos: new Set(data.map(f => f.foRun)).size,
+        totalAGFs: agfs.length,
+        fechaReporte: today,
+        fechaCierre: today,
+        fechaRaw: new Date().toISOString().slice(0, 10).replace(/-/g, ""),
+        source: "CMF-FIRES",
+      });
+    } catch (err: any) {
+      console.error("Error fetching fondos de inversion:", err);
+      res.status(500).json({ error: "Error al obtener fondos de inversión", message: err.message });
+    }
+  });
+
+  app.get("/api/fondos-inversion/refresh", async (_req, res) => {
+    try {
+      const data = await getFIRESData(true);
+      res.json({ success: true, count: data.length, message: "Datos actualizados desde CMF FIRES" });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al actualizar fondos de inversión", message: err.message });
     }
   });
 

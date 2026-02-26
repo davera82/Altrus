@@ -19,20 +19,25 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, formatPatrimonio, formatAntiguedad, type FondoAgrupado } from "@/lib/fondos-data";
-import { useFondos } from "@/lib/fondos-context";
+import { useFondos, useFondosInversion } from "@/lib/fondos-context";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
+const FI_CATS = ["Todas", "Inmobiliario", "Deuda", "Accionario", "Infraestructura", "Private Equity", "Venture Capital", "Balanceado", "Otros"];
 const ALL_TYPES = ["Todos", "Nacional", "Internacional"];
+
+type FundMode = "FM" | "FI";
 
 const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({
   fondos,
   isDark,
   onSearchChange,
+  fundMode,
 }: {
   fondos: FondoAgrupado[];
   isDark: boolean;
   onSearchChange: (text: string) => void;
+  fundMode: "FM" | "FI";
 }) {
   const [input, setInput] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -65,8 +70,8 @@ const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({
   const handleSelect = useCallback((fondo: FondoAgrupado) => {
     setShowSuggestions(false);
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push(`/fondo/${fondo.foRun}`);
-  }, []);
+    router.push({ pathname: "/fondo/[id]", params: { id: String(fondo.foRun), tipo: fundMode } });
+  }, [fundMode]);
 
   const colors = isDark ? Colors.dark : Colors.light;
 
@@ -160,9 +165,11 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
   const colors = isDark ? Colors.dark : Colors.light;
   const riesgo = getRiskFromRent(fondo);
 
+  const isFI = fondo.series[0]?.registroCMF?.startsWith("FIRES-") ?? false;
+
   const handlePress = () => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push({ pathname: "/fondo/[id]", params: { id: String(fondo.foRun) } });
+    router.push({ pathname: "/fondo/[id]", params: { id: String(fondo.foRun), tipo: isFI ? "FI" : "FM" } });
   };
 
   const seriesNames = fondo.series.map((s) => s.serie).join(", ");
@@ -200,24 +207,32 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
             {fondo.categoria}
           </Text>
         </View>
-        <View
-          style={[
-            styles.riskBadge,
-            { backgroundColor: getRiskColor(riesgo, isDark) + "20" },
-          ]}
-        >
-          <Text
+        {isFI ? (
+          <View style={[styles.riskBadge, { backgroundColor: "rgba(251, 146, 60, 0.15)" }]}>
+            <Text style={[styles.riskText, { color: "#FB923C", fontFamily: "Inter_500Medium" }]}>
+              FI
+            </Text>
+          </View>
+        ) : (
+          <View
             style={[
-              styles.riskText,
-              {
-                color: getRiskColor(riesgo, isDark),
-                fontFamily: "Inter_500Medium",
-              },
+              styles.riskBadge,
+              { backgroundColor: getRiskColor(riesgo, isDark) + "20" },
             ]}
           >
-            {fondo.bestSrri !== null ? `SRRI ${fondo.bestSrri}/7` : riesgo}
-          </Text>
-        </View>
+            <Text
+              style={[
+                styles.riskText,
+                {
+                  color: getRiskColor(riesgo, isDark),
+                  fontFamily: "Inter_500Medium",
+                },
+              ]}
+            >
+              {fondo.bestSrri !== null ? `SRRI ${fondo.bestSrri}/7` : riesgo}
+            </Text>
+          </View>
+        )}
         {fondo.volatilityRange && (
           <View style={styles.volBadge}>
             <Text style={[styles.volBadgeText, { color: getSrriColor(fondo.bestSrri, isDark), fontFamily: "Inter_500Medium" }]}>
@@ -333,6 +348,7 @@ export default function DashboardScreen() {
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
+  const [fundMode, setFundMode] = useState<FundMode>("FM");
 
   const handleSearchChange = useCallback((text: string) => {
     setSearch(text);
@@ -343,7 +359,16 @@ export default function DashboardScreen() {
   const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
 
-  const { fondosAgrupados, agfs, monedas, fechaCierre, fechaStats, totalFondosUnicos, totalAGFs, isLoading, isError, refetch } = useFondos();
+  const fm = useFondos();
+  const fi = useFondosInversion();
+
+  const activeFondos = fundMode === "FM" ? fm : fi;
+  const { fondosAgrupados, agfs, isLoading, isError, refetch } = activeFondos;
+  const monedas = fundMode === "FM" ? fm.monedas : ["CLP"];
+  const fechaCierre = fundMode === "FM" ? fm.fechaCierre : "";
+  const fechaStats = fundMode === "FM" ? fm.fechaStats : "";
+  const totalFondosUnicos = activeFondos.totalFondosUnicos;
+  const totalAGFs = activeFondos.totalAGFs;
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -353,14 +378,17 @@ export default function DashboardScreen() {
   const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
   const monedaChips = useMemo(() => ["Todas", ...monedas.filter((m) => m === "CLP" || m === "USD")], [monedas]);
 
+  const currentCats = fundMode === "FI" ? FI_CATS : ALL_CATS;
+
   const topPerformers = useMemo(() => {
+    if (fundMode === "FI") return [];
     let base = fondosAgrupados;
     if (selectedMoneda !== "Todas") base = base.filter((f) => f.moneda === selectedMoneda);
     return [...base]
       .filter((f) => f.bestRent1a !== null && f.bestRent1a > 0)
       .sort((a, b) => (b.bestRent1a ?? 0) - (a.bestRent1a ?? 0))
       .slice(0, 5);
-  }, [fondosAgrupados, selectedMoneda]);
+  }, [fondosAgrupados, selectedMoneda, fundMode]);
 
   const filteredFondos = useMemo(() => {
     let result = fondosAgrupados;
@@ -373,7 +401,7 @@ export default function DashboardScreen() {
     if (selectedCategoria !== "Todas") {
       result = result.filter((f) => f.categoria === selectedCategoria);
     }
-    if (selectedTipo !== "Todos") {
+    if (selectedTipo !== "Todos" && fundMode === "FM") {
       result = result.filter((f) => f.tipoInversion === selectedTipo || f.tipoInversion === "Otros");
     }
     if (search) {
@@ -385,8 +413,11 @@ export default function DashboardScreen() {
           f.categoriaDetalle.toLowerCase().includes(q)
       );
     }
-    return result.sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));
-  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedTipo, selectedMoneda, search]);
+    if (fundMode === "FM") {
+      return result.sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));
+    }
+    return result.sort((a, b) => a.nombre.localeCompare(b.nombre));
+  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedTipo, selectedMoneda, search, fundMode]);
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
@@ -402,9 +433,11 @@ export default function DashboardScreen() {
               Altrus
             </Text>
             <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-              {fechaCierre ? `Datos al cierre del ${fechaCierre}` : "Fondos Mutuos Chile"}
+              {fundMode === "FM"
+                ? (fechaCierre ? `Datos al cierre del ${fechaCierre}` : "Fondos Mutuos Chile")
+                : "Fondos de Inversion Chile"}
             </Text>
-            {fechaStats ? (
+            {fundMode === "FM" && fechaStats ? (
               <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 2, opacity: 0.7 }]}>
                 Indicadores de riesgo al {fechaStats}
               </Text>
@@ -426,10 +459,54 @@ export default function DashboardScreen() {
           </View>
         </View>
 
+        <View style={styles.modeToggle}>
+          <Pressable
+            onPress={() => {
+              if (Platform.OS !== "web") Haptics.selectionAsync();
+              setFundMode("FM");
+              setSelectedAgf("Todos");
+              setSelectedCategoria("Todas");
+            }}
+            style={[
+              styles.modeButton,
+              fundMode === "FM" && styles.modeButtonActive,
+            ]}
+          >
+            <Text style={[
+              styles.modeButtonText,
+              { fontFamily: fundMode === "FM" ? "Inter_700Bold" : "Inter_500Medium" },
+              fundMode === "FM" ? styles.modeButtonTextActive : { color: "#94A3B8" },
+            ]}>
+              Fondos Mutuos
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              if (Platform.OS !== "web") Haptics.selectionAsync();
+              setFundMode("FI");
+              setSelectedAgf("Todos");
+              setSelectedCategoria("Todas");
+            }}
+            style={[
+              styles.modeButton,
+              fundMode === "FI" && styles.modeButtonActive,
+            ]}
+          >
+            <Text style={[
+              styles.modeButtonText,
+              { fontFamily: fundMode === "FI" ? "Inter_700Bold" : "Inter_500Medium" },
+              fundMode === "FI" ? styles.modeButtonTextActive : { color: "#94A3B8" },
+            ]}>
+              Fondos de Inversion
+            </Text>
+          </Pressable>
+        </View>
+
         <SearchBarWithSuggestions
           fondos={fondosAgrupados}
           isDark={isDark}
           onSearchChange={handleSearchChange}
+          fundMode={fundMode}
         />
       </LinearGradient>
 
@@ -475,7 +552,7 @@ export default function DashboardScreen() {
             Categoría
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            {ALL_CATS.map((cat) => (
+            {currentCats.map((cat) => (
               <Pressable
                 key={cat}
                 onPress={() => {
@@ -506,46 +583,49 @@ export default function DashboardScreen() {
           </ScrollView>
         </View>
 
-        <View style={styles.filterGroup}>
-          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
-            Enfoque
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            {ALL_TYPES.map((tipo) => (
-              <Pressable
-                key={tipo}
-                onPress={() => {
-                  if (Platform.OS !== "web") Haptics.selectionAsync();
-                  setSelectedTipo(tipo);
-                }}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: selectedTipo === tipo ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedTipo === tipo ? Colors.emerald : colors.cardBorder,
-                  },
-                ]}
-              >
-                <Text
+        {fundMode === "FM" && (
+          <View style={styles.filterGroup}>
+            <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+              Enfoque
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+              {ALL_TYPES.map((tipo) => (
+                <Pressable
+                  key={tipo}
+                  onPress={() => {
+                    if (Platform.OS !== "web") Haptics.selectionAsync();
+                    setSelectedTipo(tipo);
+                  }}
                   style={[
-                    styles.chipText,
+                    styles.chip,
                     {
-                      color: selectedTipo === tipo ? colors.chipTextActive : colors.chipText,
-                      fontFamily: selectedTipo === tipo ? "Inter_600SemiBold" : "Inter_500Medium",
+                      backgroundColor: selectedTipo === tipo ? colors.chipBgActive : colors.chipBg,
+                      borderColor: selectedTipo === tipo ? Colors.emerald : colors.cardBorder,
                     },
                   ]}
                 >
-                  {tipo}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      {
+                        color: selectedTipo === tipo ? colors.chipTextActive : colors.chipText,
+                        fontFamily: selectedTipo === tipo ? "Inter_600SemiBold" : "Inter_500Medium",
+                      },
+                    ]}
+                  >
+                    {tipo}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
-        <View style={styles.filterGroup}>
-          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
-            Moneda
-          </Text>
+        {fundMode === "FM" && (
+          <View style={styles.filterGroup}>
+            <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+              Moneda
+            </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
             {monedaChips.map((m) => (
               <Pressable
@@ -576,7 +656,8 @@ export default function DashboardScreen() {
               </Pressable>
             ))}
           </ScrollView>
-        </View>
+          </View>
+        )}
       </View>
 
       {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && topPerformers.length > 0 && (
@@ -599,7 +680,9 @@ export default function DashboardScreen() {
         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
           {search || selectedAgf !== "Todos" || selectedCategoria !== "Todas"
             ? `${filteredFondos.length} fondos encontrados`
-            : `Todos los Fondos (${fondosAgrupados.length})`}
+            : fundMode === "FM"
+              ? `Todos los Fondos (${fondosAgrupados.length})`
+              : `Fondos de Inversion (${fondosAgrupados.length})`}
         </Text>
       </View>
     </View>
@@ -620,7 +703,7 @@ export default function DashboardScreen() {
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Colors.emerald} />
           <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-            Descargando datos de fondos mutuos
+            {fundMode === "FM" ? "Descargando datos de fondos mutuos" : "Descargando datos de fondos de inversion"}
           </Text>
           <Text style={[styles.loadingSubtext, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
             Esto puede tomar unos segundos...
@@ -684,6 +767,28 @@ const styles = StyleSheet.create({
   headerStat: { alignItems: "center" },
   headerStatValue: { fontSize: 20, color: Colors.emeraldLight },
   headerStatLabel: { fontSize: 11, color: "#94A3B8", marginTop: 2 },
+  modeToggle: {
+    flexDirection: "row",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderRadius: 12,
+    padding: 3,
+    marginBottom: 14,
+  },
+  modeButton: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  modeButtonActive: {
+    backgroundColor: "rgba(16, 185, 129, 0.2)",
+  },
+  modeButtonText: {
+    fontSize: 13,
+  },
+  modeButtonTextActive: {
+    color: "#34D399",
+  },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",

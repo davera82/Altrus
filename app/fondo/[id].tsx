@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getPerformanceLabel, getPerformanceColor, getSharpeLabel, getSharpeColor, formatAntiguedad, type CMFFondo, type FondoAgrupado, type ComposicionCartera } from "@/lib/fondos-data";
-import { useFondos } from "@/lib/fondos-context";
+import { useFondos, useFondosInversion } from "@/lib/fondos-context";
 import { getApiUrl, apiRequest } from "@/lib/query-client";
 import PieChart from "@/components/PieChart";
 
@@ -243,25 +243,31 @@ function RentRow({
   );
 }
 
-function ReglamentoButton({ foRun, isDark, colors }: { foRun: number; isDark: boolean; colors: any }) {
+function ReglamentoButton({ foRun, isDark, colors, isFI }: { foRun: number; isDark: boolean; colors: any; isFI?: boolean }) {
   const [loading, setLoading] = useState(false);
+  const tipoEntidad = isFI ? "FIRES" : "RGFMU";
+  const pestania = isFI ? "20" : "56";
   const handlePress = useCallback(async () => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setLoading(true);
     try {
-      const resp = await apiRequest("GET", `/api/reglamento/${foRun}`);
-      const data = await resp.json();
-      if (data.url) {
-        Linking.openURL(data.url);
+      if (isFI) {
+        Linking.openURL(`https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=${tipoEntidad}&vig=VI&control=svs&pestania=${pestania}`);
       } else {
-        Linking.openURL(`https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56`);
+        const resp = await apiRequest("GET", `/api/reglamento/${foRun}`);
+        const data = await resp.json();
+        if (data.url) {
+          Linking.openURL(data.url);
+        } else {
+          Linking.openURL(`https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=${tipoEntidad}&vig=VI&control=svs&pestania=${pestania}`);
+        }
       }
     } catch {
-      Linking.openURL(`https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=56`);
+      Linking.openURL(`https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=${tipoEntidad}&vig=VI&control=svs&pestania=${pestania}`);
     } finally {
       setLoading(false);
     }
-  }, [foRun]);
+  }, [foRun, isFI, tipoEntidad, pestania]);
 
   return (
     <Pressable
@@ -295,15 +301,19 @@ function ReglamentoButton({ foRun, isDark, colors }: { foRun: number; isDark: bo
 }
 
 export default function FondoDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tipo } = useLocalSearchParams<{ id: string; tipo?: string }>();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
-  const { fondosAgrupados, addToCompare, compareList } = useFondos();
-  const fondo = fondosAgrupados.find((f) => String(f.foRun) === id);
+  const isFI = tipo === "FI";
+  const fmContext = useFondos();
+  const fiContext = useFondosInversion();
+  const { addToCompare, compareList } = fmContext;
+  const contextFondos = isFI ? fiContext.fondosAgrupados : fmContext.fondosAgrupados;
+  const fondo = contextFondos.find((f) => String(f.foRun) === id);
   const [selectedSerieIdx, setSelectedSerieIdx] = useState(0);
   const [folletoLoading, setFolletoLoading] = useState(false);
 
@@ -322,7 +332,7 @@ export default function FondoDetailScreen() {
         throw new Error("URL no disponible");
       }
     } catch (err) {
-      const fallbackUrl = `https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=RGFMU&vig=VI&control=svs&pestania=68`;
+      const fallbackUrl = `https://www.cmfchile.cl/institucional/mercados/entidad.php?mercado=V&rut=${foRun}&tipoentidad=${isFI ? "FIRES" : "RGFMU"}&vig=VI&control=svs&pestania=${isFI ? 20 : 68}`;
       Alert.alert(
         "Folleto no disponible",
         "No se encontro el folleto para esta serie. Se abrira la pagina CMF del fondo.",
@@ -404,6 +414,14 @@ export default function FondoDetailScreen() {
             <View style={styles.agfTag}>
               <Text style={[styles.agfTagText, { fontFamily: "Inter_500Medium" }]}>{fondo.agf}</Text>
             </View>
+            {isFI && (
+              <View style={[styles.seriesCountTag, { backgroundColor: "rgba(251, 146, 60, 0.2)" }]}>
+                <Ionicons name="business" size={12} color="#FB923C" />
+                <Text style={[styles.seriesCountText, { color: "#FB923C", fontFamily: "Inter_600SemiBold" }]}>
+                  Fondo de Inversion
+                </Text>
+              </View>
+            )}
             <View style={styles.seriesCountTag}>
               <Feather name="layers" size={12} color="#94A3B8" />
               <Text style={[styles.seriesCountText, { fontFamily: "Inter_500Medium" }]}>
@@ -494,7 +512,7 @@ export default function FondoDetailScreen() {
           } isDark={isDark} />
         </View>
 
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+        {!isFI && <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="shield-checkmark" size={18} color={Colors.emerald} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
@@ -550,9 +568,9 @@ export default function FondoDetailScreen() {
               </Text>
             </View>
           </View>
-        </View>
+        </View>}
 
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+        {!isFI && <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="wallet" size={18} color={Colors.emerald} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
@@ -589,9 +607,9 @@ export default function FondoDetailScreen() {
               </Text>
             </View>
           )}
-        </View>
+        </View>}
 
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+        {!isFI && <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
             <Feather name="target" size={18} color={Colors.emerald} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
@@ -619,7 +637,7 @@ export default function FondoDetailScreen() {
               <Text style={[styles.benchmarkMetaValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>{fondo.moneda}</Text>
             </View>
           </View>
-        </View>
+        </View>}
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
@@ -805,7 +823,7 @@ export default function FondoDetailScreen() {
           )}
         </View>
 
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+        {!isFI && <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="pulse" size={18} color={Colors.emerald} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
@@ -849,9 +867,9 @@ export default function FondoDetailScreen() {
               </Text>
             </View>
           </View>
-        </View>
+        </View>}
 
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+        {!isFI && <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="stats-chart" size={18} color={Colors.emerald} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
@@ -974,9 +992,9 @@ export default function FondoDetailScreen() {
               </View>
             </ScrollView>
           </View>
-        </View>
+        </View>}
 
-        <Pressable
+        {!isFI && <Pressable
           onPress={() => openFolleto(fondo.foRun, selectedSerie.serie)}
           disabled={folletoLoading}
           style={({ pressed }) => [
@@ -1002,11 +1020,11 @@ export default function FondoDetailScreen() {
             </Text>
           </View>
           <Feather name="external-link" size={16} color={isDark ? "#60A5FA" : "#3B82F6"} />
-        </Pressable>
+        </Pressable>}
 
-        <ReglamentoButton foRun={fondo.foRun} isDark={isDark} colors={colors} />
+        <ReglamentoButton foRun={fondo.foRun} isDark={isDark} colors={colors} isFI={isFI} />
 
-        <Pressable
+        {!isFI && <Pressable
           onPress={() => {
             if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
             addToCompare(fondo);
@@ -1048,7 +1066,7 @@ export default function FondoDetailScreen() {
             size={16}
             color={compareList.some((c) => c.foRun === fondo.foRun) ? Colors.emerald : isDark ? "#60A5FA" : "#3B82F6"}
           />
-        </Pressable>
+        </Pressable>}
 
         {AGF_URLS[fondo.agf] && (
           <Pressable
@@ -1079,7 +1097,7 @@ export default function FondoDetailScreen() {
         <View style={[styles.cmfBadge, { backgroundColor: isDark ? Colors.navyLight : "#F1F5F9" }]}>
           <Ionicons name="shield-checkmark" size={16} color={Colors.emerald} />
           <Text style={[styles.cmfText, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-            Datos AAFM Chile
+            {isFI ? "Datos CMF Chile - FIRES" : "Datos AAFM Chile"}
           </Text>
         </View>
 
