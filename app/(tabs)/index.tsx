@@ -21,6 +21,7 @@ import Colors from "@/constants/colors";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, formatPatrimonio, formatAntiguedad, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
+import FIFundSection from "@/components/FIFundSection";
 
 const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
 const ALL_TYPES = ["Todos", "Nacional", "Internacional"];
@@ -593,6 +594,10 @@ export default function DashboardScreen() {
             ))}
           </ScrollView>
         </View>
+      )}
+
+      {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && (
+        <FIFundSection isDark={isDark} />
       )}
 
       <View style={[styles.listHeader, { backgroundColor: colors.background }]}>

@@ -1635,6 +1635,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/chat", handleChatStream);
 
+  const fiCache = new Map<string, { data: any; ts: number }>();
+  const FI_CACHE_TTL = 60 * 60 * 1000;
+  const FI_CACHE_MAX = 100;
+
+  function fiCacheCleanup() {
+    const now = Date.now();
+    for (const [key, entry] of fiCache) {
+      if (now - entry.ts > FI_CACHE_TTL) fiCache.delete(key);
+    }
+    if (fiCache.size > FI_CACHE_MAX) {
+      const sorted = [...fiCache.entries()].sort((a, b) => a[1].ts - b[1].ts);
+      const toRemove = sorted.slice(0, fiCache.size - FI_CACHE_MAX);
+      for (const [key] of toRemove) fiCache.delete(key);
+    }
+  }
+
+  app.get("/api/fi-portfolio/:rut", async (req, res) => {
+    const rut = req.params.rut;
+    try {
+      fiCacheCleanup();
+      const cached = fiCache.get(rut);
+      if (cached && Date.now() - cached.ts < FI_CACHE_TTL) {
+        return res.json(cached.data);
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 60000);
+
+      const response = await fetch(`https://FI-API.replit.app/portfolio/${rut}`, {
+        signal: controller.signal,
+        headers: { "Accept": "application/json" },
+      });
+      clearTimeout(timeout);
+
+      if (response.status === 404) {
+        return res.status(404).json({ error: "Fondo no encontrado", rut });
+      }
+      if (!response.ok) {
+        return res.status(502).json({ error: "Error en la API de FI", status: response.status });
+      }
+
+      const data = await response.json();
+      fiCache.set(rut, { data, ts: Date.now() });
+      res.json(data);
+    } catch (err: any) {
+      console.error(`[FI-API] Error fetching portfolio ${rut}:`, err.message);
+      res.status(503).json({ error: "Datos no disponibles temporalmente", message: err.message });
+    }
+  });
+
+  app.get("/api/fi-health", async (_req, res) => {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      const response = await fetch("https://FI-API.replit.app/health", { signal: controller.signal });
+      clearTimeout(timeout);
+      const data = await response.json();
+      res.json(data);
+    } catch (err: any) {
+      res.status(503).json({ error: "API FI no disponible", message: err.message });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

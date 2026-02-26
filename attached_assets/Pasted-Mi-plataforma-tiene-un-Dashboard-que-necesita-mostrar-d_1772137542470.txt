@@ -1,0 +1,38 @@
+Mi plataforma tiene un Dashboard que necesita mostrar datos de fondos de inversión chilenos. Los datos provienen de una API externa ya desplegada en https://FI-API.replit.app.
+
+Endpoints disponibles:
+
+GET https://FI-API.replit.app/health — Verifica que la API está online. Responde {"status": "online", "funds_indexed": 960}.
+GET https://FI-API.replit.app/portfolio/{rut} — Retorna datos completos de un fondo. Ejemplo: https://FI-API.replit.app/portfolio/9280. La respuesta tiene esta estructura:
+{
+  "metadata": {"timestamp": "...", "source": "CMF Chile", "periodo": "202509"},
+  "fund": {
+    "rut": "9280-0",
+    "name": "FONDO DE INVERSIÓN BCI OPORTUNIDADES DEUDA",
+    "administradora": "BCI ASSET MANAGEMENT...",
+    "tipo": "No Rescatable",
+    "currency": "CLP"
+  },
+  "market_data": {
+    "last_value_cuota": 1064.8634,
+    "date": "25/02/2026",
+    "serie": "ADC"
+  },
+  "portfolio_summary": {
+    "top_issuers": [
+      {"name": "CFMBCIREN1", "percentage": 16.5478, "instrument": "CFM"},
+      {"name": "SODI", "percentage": 10.317, "instrument": "OIIF"}
+    ],
+    "asset_class_dist": {"CFM": 37.3077, "OIIF": 28.1195, "CFI": 22.2387},
+    "risk_classification": {},
+    "total_instruments": 16
+  }
+}
+Reglas de integración (importantes para evitar crashes):
+
+Todas las llamadas a la API deben usar try/except (o equivalente) para capturar errores de red. Si la API no responde, el dashboard debe seguir funcionando y mostrar un mensaje como "Datos no disponibles temporalmente".
+Usar un timeout de 60 segundos en las peticiones HTTP (la primera llamada a un fondo puede tardar ~30s porque la API hace scraping en tiempo real a la CMF).
+No hacer llamadas a la API en cada carga de página. Implementar cache local (en memoria o archivo) con TTL de 1 hora para evitar sobrecargar la API.
+El endpoint /portfolio/{rut} puede devolver 404 si el fondo no tiene datos disponibles. Manejar ese caso sin que el dashboard se rompa.
+Las llamadas a la API deben ser asíncronas o en background para no bloquear el renderizado del dashboard.
+Lo que necesito: Integra estos datos en el dashboard actual. Muestra el nombre del fondo, valor cuota, fecha, los top emisores con sus porcentajes, y la distribución por tipo de activo. No modifiques la estructura existente del dashboard, solo agrega una sección o componente que consuma esta API.
