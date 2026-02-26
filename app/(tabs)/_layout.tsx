@@ -155,7 +155,13 @@ function ClassicTabLayout() {
 }
 
 export default function TabLayout() {
-  if (NativeTabs && isLiquidGlassAvailable()) {
+  let useNative = false;
+  if (NativeTabs && Icon && Label) {
+    try {
+      useNative = isLiquidGlassAvailable();
+    } catch {}
+  }
+  if (useNative) {
     return <NativeTabLayout />;
   }
   return <ClassicTabLayout />;
