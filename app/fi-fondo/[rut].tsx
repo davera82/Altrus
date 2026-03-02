@@ -53,6 +53,56 @@ const ASSET_LABELS: Record<string, string> = {
   BEXT: "Bonos Extranjeros",
 };
 
+interface FISerieReturn {
+  serie: string;
+  moneda: string;
+  lastDate: string;
+  rentMtd: number | null;
+  rent3m: number | null;
+  rent6m: number | null;
+  rentYtd: number | null;
+  rent1a: number | null;
+  rent3a: number | null;
+  rent5a: number | null;
+}
+
+interface FIReturnsData {
+  rut: string;
+  series: FISerieReturn[];
+  updatedAt: number | null;
+}
+
+const PERIOD_LABELS: { key: keyof FISerieReturn; label: string }[] = [
+  { key: "rentMtd", label: "MTD" },
+  { key: "rent3m", label: "3M" },
+  { key: "rent6m", label: "6M" },
+  { key: "rentYtd", label: "YTD" },
+  { key: "rent1a", label: "1A" },
+  { key: "rent3a", label: "3A" },
+  { key: "rent5a", label: "5A" },
+];
+
+function fmtRent(v: number | null): string {
+  if (v === null || v === undefined) return "—";
+  return `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
+}
+
+function rentColor(v: number | null, isDark: boolean): string {
+  if (v === null || v === undefined) return isDark ? "#64748B" : "#94A3B8";
+  if (v > 0) return isDark ? "#34D399" : "#059669";
+  if (v < 0) return isDark ? "#F87171" : "#DC2626";
+  return isDark ? "#94A3B8" : "#64748B";
+}
+
+function formatReturnDate(dateStr: string): string {
+  if (!dateStr) return "—";
+  const parts = dateStr.split("-");
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return dateStr;
+}
+
 interface FIPortfolioData {
   metadata: {
     timestamp: string;
@@ -145,6 +195,12 @@ export default function FIFundDetailScreen() {
     queryKey: ["/api/fi-portfolio", rutNum],
     staleTime: 1000 * 60 * 30,
     enabled: !!rutNum,
+  });
+
+  const { data: returnsData, isLoading: returnsLoading } = useQuery<FIReturnsData>({
+    queryKey: ["/api/fi-returns", rut || ""],
+    staleTime: 1000 * 60 * 15,
+    enabled: !!rut,
   });
 
   const handleBack = () => {
@@ -268,6 +324,74 @@ export default function FIFundDetailScreen() {
             </Text>
           </View>
         </View>
+
+        <SectionCard title="Rentabilidades" icon="trending-up" isDark={isDark}>
+          {returnsLoading ? (
+            <View style={{ alignItems: "center" as const, paddingVertical: 16 }}>
+              <ActivityIndicator size="small" color={Colors.emerald} />
+              <Text style={[st.returnsMeta, { color: colors.textTertiary, marginTop: 8 }]}>
+                Calculando rentabilidades...
+              </Text>
+            </View>
+          ) : returnsData && returnsData.series && returnsData.series.length > 0 ? (
+            <View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View>
+                  <View style={st.retHeaderRow}>
+                    <View style={st.retSerieCell} />
+                    {PERIOD_LABELS.map(p => (
+                      <View key={p.label} style={st.retPeriodCell}>
+                        <Text style={[st.retPeriodLabel, { color: colors.textTertiary }]}>{p.label}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  {returnsData.series.map((sr) => (
+                    <View key={sr.serie} style={[st.retDataRow, { borderTopColor: colors.separator }]}>
+                      <View style={st.retSerieCell}>
+                        <Text style={[st.retSerieText, { color: Colors.emerald }]} numberOfLines={1}>
+                          {sr.serie}
+                        </Text>
+                        {sr.moneda ? (
+                          <Text style={[st.retMonedaText, { color: colors.textTertiary }]}>{sr.moneda}</Text>
+                        ) : null}
+                      </View>
+                      {PERIOD_LABELS.map(p => (
+                        <View key={p.label} style={st.retPeriodCell}>
+                          <Text style={[st.retValue, { color: rentColor(sr[p.key] as number | null, isDark) }]}>
+                            {fmtRent(sr[p.key] as number | null)}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  ))}
+                </View>
+              </ScrollView>
+              <View style={[st.retDateInfo, { borderTopColor: colors.separator }]}>
+                <View style={st.retDateRow}>
+                  <Ionicons name="calendar-outline" size={12} color={colors.textTertiary} />
+                  <Text style={[st.returnsMeta, { color: colors.textTertiary }]}>
+                    Último valor cuota: {formatReturnDate(returnsData.series[0]?.lastDate || "")}
+                  </Text>
+                </View>
+                {returnsData.updatedAt ? (
+                  <View style={st.retDateRow}>
+                    <Ionicons name="time-outline" size={12} color={colors.textTertiary} />
+                    <Text style={[st.returnsMeta, { color: colors.textTertiary }]}>
+                      Calculado: {new Date(returnsData.updatedAt).toLocaleDateString("es-CL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ) : (
+            <View style={{ alignItems: "center" as const, paddingVertical: 16 }}>
+              <Feather name="bar-chart-2" size={24} color={colors.textTertiary} />
+              <Text style={[st.returnsMeta, { color: colors.textTertiary, marginTop: 8, textAlign: "center" as const }]}>
+                Rentabilidades no disponibles para este fondo
+              </Text>
+            </View>
+          )}
+        </SectionCard>
 
         <SectionCard title="Información General" icon="information-circle" isDark={isDark}>
           <InfoRow label="Administradora" value={fund.administradora} isDark={isDark} />
@@ -470,6 +594,17 @@ const st = StyleSheet.create({
   issuerInst: { fontSize: 11, marginTop: 1 },
   issuerPct: { fontSize: 14 },
   moreText: { fontSize: 12, textAlign: "center", paddingTop: 10 },
+  retHeaderRow: { flexDirection: "row", alignItems: "center", marginBottom: 4, paddingBottom: 6 },
+  retDataRow: { flexDirection: "row", alignItems: "center", paddingVertical: 8, borderTopWidth: 1 },
+  retSerieCell: { width: 64, paddingRight: 4 },
+  retSerieText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  retMonedaText: { fontSize: 10, fontFamily: "Inter_400Regular", marginTop: 1 },
+  retPeriodCell: { width: 62, alignItems: "center" as const },
+  retPeriodLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", textTransform: "uppercase" as const },
+  retValue: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  retDateInfo: { borderTopWidth: 1, paddingTop: 10, marginTop: 8, gap: 4 },
+  retDateRow: { flexDirection: "row", alignItems: "center" as const, gap: 4 },
+  returnsMeta: { fontSize: 11, fontFamily: "Inter_400Regular" },
   centered: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 20 },
   centeredText: { fontSize: 16, fontFamily: "Inter_500Medium", textAlign: "center" },
   retryBtn: { paddingHorizontal: 24, paddingVertical: 10, borderRadius: 12, marginTop: 8 },

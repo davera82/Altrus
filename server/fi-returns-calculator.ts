@@ -17,6 +17,7 @@ export interface FIFundReturns {
 export interface FISerieReturn {
   serie: string;
   moneda: string;
+  lastDate: string;
   rentMtd: number | null;
   rent3m: number | null;
   rent6m: number | null;
@@ -191,7 +192,8 @@ function computeFundReturns(data: ValorCuotaResponse, rut: string): FIFundReturn
 
     const ret = computeSerieReturns(sorted, periodDates);
     if (ret) {
-      seriesReturns.push({ serie: s.serie, moneda: s.moneda || "", ...ret });
+      const lastDate = sorted[sorted.length - 1].date;
+      seriesReturns.push({ serie: s.serie, moneda: s.moneda || "", lastDate, ...ret });
     }
   }
 

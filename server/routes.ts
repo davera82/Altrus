@@ -1718,6 +1718,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/fi-returns/:rut", async (req, res) => {
+    const rut = req.params.rut;
+    try {
+      let ret = getFIReturnsByRut(rut);
+      if (!ret) {
+        ret = await fetchReturnsForRut(rut);
+      }
+      if (!ret) {
+        return res.json({ rut, series: [], updatedAt: null });
+      }
+      res.json(ret);
+    } catch (err: any) {
+      console.error(`[FI-Returns] Error fetching returns for ${rut}:`, err.message);
+      res.status(500).json({ error: "Error al obtener rentabilidades", message: err.message });
+    }
+  });
+
   app.post("/api/fi-funds/refresh", async (_req, res) => {
     if (isScanInProgress()) {
       return res.json({ status: "scan_in_progress", message: "Escaneo en curso" });

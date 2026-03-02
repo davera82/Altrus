@@ -17,18 +17,6 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 
-interface FISerieReturn {
-  serie: string;
-  moneda: string;
-  rentMtd: number | null;
-  rent3m: number | null;
-  rent6m: number | null;
-  rentYtd: number | null;
-  rent1a: number | null;
-  rent3a: number | null;
-  rent5a: number | null;
-}
-
 interface FIFund {
   rut: string;
   name: string;
@@ -42,7 +30,6 @@ interface FIFund {
   totalInstruments: number;
   topIssuers: { name: string; percentage: number; instrument: string }[];
   assetClassDist: Record<string, number>;
-  returns: FISerieReturn[] | null;
 }
 
 interface FIFundsResponse {
@@ -92,28 +79,6 @@ function shortenAdmin(name: string): string {
   return name;
 }
 
-const PERIOD_LABELS: { key: keyof FISerieReturn; label: string }[] = [
-  { key: "rentMtd", label: "MTD" },
-  { key: "rent3m", label: "3M" },
-  { key: "rent6m", label: "6M" },
-  { key: "rentYtd", label: "YTD" },
-  { key: "rent1a", label: "1A" },
-  { key: "rent3a", label: "3A" },
-  { key: "rent5a", label: "5A" },
-];
-
-function fmtRent(v: number | null): string {
-  if (v === null || v === undefined) return "—";
-  return `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
-}
-
-function rentColor(v: number | null, isDark: boolean): string {
-  if (v === null || v === undefined) return isDark ? "#64748B" : "#94A3B8";
-  if (v > 0) return isDark ? "#34D399" : "#059669";
-  if (v < 0) return isDark ? "#F87171" : "#DC2626";
-  return isDark ? "#94A3B8" : "#64748B";
-}
-
 const ASSET_COLORS_CARD: Record<string, string> = {
   CFM: "#3B82F6",
   OIIF: "#10B981",
@@ -150,7 +115,6 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
     router.push({ pathname: "/fi-fondo/[rut]", params: { rut: fund.rut } });
   };
 
-  const hasReturns = fund.returns && fund.returns.length > 0;
   const assetEntries = Object.entries(fund.assetClassDist || {})
     .filter(([, v]) => v > 0)
     .sort((a, b) => b[1] - a[1]);
@@ -188,40 +152,7 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
         </View>
       </View>
 
-      {hasReturns && (
-        <View style={[s.returnsSection, { borderTopColor: colors.separator }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View>
-              <View style={s.returnsHeaderRow}>
-                <View style={s.returnsSerieLabelCell} />
-                {PERIOD_LABELS.map(p => (
-                  <View key={p.label} style={s.returnsPeriodCell}>
-                    <Text style={[s.returnsPeriodLabel, { color: colors.textTertiary }]}>{p.label}</Text>
-                  </View>
-                ))}
-              </View>
-              {fund.returns!.map((sr) => (
-                <View key={sr.serie} style={s.returnsDataRow}>
-                  <View style={s.returnsSerieLabelCell}>
-                    <Text style={[s.returnsSerieText, { color: Colors.emerald }]} numberOfLines={1}>
-                      {sr.serie}
-                    </Text>
-                  </View>
-                  {PERIOD_LABELS.map(p => (
-                    <View key={p.label} style={s.returnsPeriodCell}>
-                      <Text style={[s.returnsValue, { color: rentColor(sr[p.key] as number | null, isDark) }]}>
-                        {fmtRent(sr[p.key] as number | null)}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ))}
-            </View>
-          </ScrollView>
-        </View>
-      )}
-
-      {!hasReturns && hasAssets && (
+      {hasAssets && (
         <View style={[s.assetBarSection, { borderTopColor: colors.separator }]}>
           <View style={s.assetBarContainer}>
             {assetEntries.map(([cls, pct], i) => (
@@ -542,12 +473,6 @@ const s = StyleSheet.create({
   fondoCardBottom: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   tag: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   tagText: { fontSize: 10, fontFamily: "Inter_500Medium" },
-  returnsSection: { borderTopWidth: 1, paddingTop: 8 },
-  returnsHeaderRow: { flexDirection: "row", alignItems: "center", marginBottom: 2 },
-  returnsDataRow: { flexDirection: "row", alignItems: "center", paddingVertical: 2 },
-  returnsSerieLabelCell: { width: 52, paddingRight: 4 },
-  returnsSerieText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
-  returnsPeriodCell: { width: 56, alignItems: "center" as const },
   assetBarSection: { borderTopWidth: 1, paddingTop: 8, gap: 6 },
   assetBarContainer: { flexDirection: "row", height: 6, borderRadius: 3, overflow: "hidden" as const },
   assetLabelsRow: { flexDirection: "row", flexWrap: "wrap" as const, gap: 8, alignItems: "center" as const },
@@ -555,8 +480,6 @@ const s = StyleSheet.create({
   assetDot: { width: 6, height: 6, borderRadius: 3 },
   assetLabelText: { fontSize: 9, fontFamily: "Inter_500Medium" },
   topIssuerText: { fontSize: 10, fontFamily: "Inter_400Regular" },
-  returnsPeriodLabel: { fontSize: 9, fontFamily: "Inter_600SemiBold", textTransform: "uppercase" as const },
-  returnsValue: { fontSize: 10, fontFamily: "Inter_500Medium" },
   filtersSection: { paddingTop: 16, gap: 14 },
   filterGroup: { gap: 8 },
   filterLabel: { fontSize: 12, paddingHorizontal: 20 },
