@@ -386,6 +386,7 @@ export default function DashboardScreen() {
 
   const [selectedAgf, setSelectedAgf] = useState("Todos");
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
+  const [selectedCatAafm, setSelectedCatAafm] = useState("Todas");
   const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
 
@@ -398,6 +399,13 @@ export default function DashboardScreen() {
 
   const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
   const monedaChips = useMemo(() => ["Todas", ...monedas.filter((m) => m === "CLP" || m === "USD")], [monedas]);
+  const catAafmChips = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of fondosAgrupados) {
+      if (f.categoriaDetalle) set.add(f.categoriaDetalle);
+    }
+    return ["Todas", ...Array.from(set).sort()];
+  }, [fondosAgrupados]);
 
   const topPerformers = useMemo(() => {
     let base = fondosAgrupados;
@@ -419,6 +427,9 @@ export default function DashboardScreen() {
     if (selectedCategoria !== "Todas") {
       result = result.filter((f) => f.categoria === selectedCategoria);
     }
+    if (selectedCatAafm !== "Todas") {
+      result = result.filter((f) => f.categoriaDetalle === selectedCatAafm);
+    }
     if (selectedTipo !== "Todos") {
       result = result.filter((f) => f.tipoInversion === selectedTipo || f.tipoInversion === "Otros");
     }
@@ -432,7 +443,7 @@ export default function DashboardScreen() {
       );
     }
     return result.sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));
-  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedTipo, selectedMoneda, search]);
+  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedCatAafm, selectedTipo, selectedMoneda, search]);
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
@@ -556,6 +567,42 @@ export default function DashboardScreen() {
 
         <View style={styles.filterGroup}>
           <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Categoría AAFM
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {catAafmChips.map((cat) => (
+              <Pressable
+                key={cat}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  setSelectedCatAafm(cat);
+                }}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: selectedCatAafm === cat ? colors.chipBgActive : colors.chipBg,
+                    borderColor: selectedCatAafm === cat ? Colors.emerald : colors.cardBorder,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: selectedCatAafm === cat ? colors.chipTextActive : colors.chipText,
+                      fontFamily: selectedCatAafm === cat ? "Inter_600SemiBold" : "Inter_500Medium",
+                    },
+                  ]}
+                >
+                  {cat}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
             Enfoque
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
@@ -627,7 +674,7 @@ export default function DashboardScreen() {
         </View>
       </View>
 
-      {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && topPerformers.length > 0 && (
+      {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && selectedCatAafm === "Todas" && topPerformers.length > 0 && (
         <View style={[styles.topSection, { backgroundColor: colors.background }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="trophy" size={20} color={Colors.emerald} />
@@ -645,7 +692,7 @@ export default function DashboardScreen() {
 
       <View style={[styles.listHeader, { backgroundColor: colors.background }]}>
         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-          {search || selectedAgf !== "Todos" || selectedCategoria !== "Todas"
+          {search || selectedAgf !== "Todos" || selectedCategoria !== "Todas" || selectedCatAafm !== "Todas"
             ? `${filteredFondos.length} fondos encontrados`
             : `Todos los Fondos (${fondosAgrupados.length})`}
         </Text>
