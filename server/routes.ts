@@ -526,8 +526,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      const totalInCLP = enrichedHoldings.reduce((s, eh: any) => s + (eh.amountInCLP || 0), 0);
       for (let i = 0; i < enrichedHoldings.length; i++) {
-        (enrichedHoldings[i] as any).weightPct = totalInvested > 0 ? Math.round((amounts[i] / totalInvested) * 1000) / 10 : 0;
+        const clpAmt = (enrichedHoldings[i] as any).amountInCLP || amounts[i];
+        (enrichedHoldings[i] as any).weightPct = totalInCLP > 0 ? Math.round((clpAmt / totalInCLP) * 1000) / 10 : 0;
         (enrichedHoldings[i] as any).currentAmount = amounts[i];
       }
 
