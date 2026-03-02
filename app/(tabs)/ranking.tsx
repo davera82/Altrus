@@ -199,6 +199,7 @@ export default function RankingScreen() {
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
+  const [selectedCatAafm, setSelectedCatAafm] = useState("Todas");
   const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
   const [selectedAgfs, setSelectedAgfs] = useState<string[]>([]);
@@ -217,6 +218,17 @@ export default function RankingScreen() {
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [fondosAgrupados]);
 
+  const catAafmChips = useMemo(() => {
+    const base = selectedCategoria !== "Todas"
+      ? fondosAgrupados.filter((f) => f.categoria === selectedCategoria)
+      : fondosAgrupados;
+    const set = new Set<string>();
+    for (const f of base) {
+      if (f.categoriaDetalle) set.add(f.categoriaDetalle);
+    }
+    return ["Todas", ...Array.from(set).sort()];
+  }, [fondosAgrupados, selectedCategoria]);
+
   const toggleAgf = useCallback((agf: string) => {
     if (Platform.OS !== "web") Haptics.selectionAsync();
     setSelectedAgfs((prev) =>
@@ -232,6 +244,9 @@ export default function RankingScreen() {
     if (selectedCategoria !== "Todas") {
       filtered = filtered.filter((f) => f.categoria === selectedCategoria);
     }
+    if (selectedCatAafm !== "Todas") {
+      filtered = filtered.filter((f) => f.categoriaDetalle === selectedCatAafm);
+    }
     if (selectedTipo !== "Todos") {
       filtered = filtered.filter((f) => f.tipoInversion === selectedTipo || f.tipoInversion === "Otros");
     }
@@ -245,16 +260,17 @@ export default function RankingScreen() {
         const vb = getSortValue(b, sortField) ?? -Infinity;
         return vb - va;
       });
-  }, [fondosAgrupados, selectedCategoria, selectedTipo, selectedMoneda, selectedAgfs, sortField]);
+  }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedTipo, selectedMoneda, selectedAgfs, sortField]);
 
   const totalInCategory = useMemo(() => {
     let base = fondosAgrupados;
     if (selectedMoneda !== "Todas") base = base.filter((f) => f.moneda === selectedMoneda);
     if (selectedCategoria !== "Todas") base = base.filter((f) => f.categoria === selectedCategoria);
+    if (selectedCatAafm !== "Todas") base = base.filter((f) => f.categoriaDetalle === selectedCatAafm);
     if (selectedTipo !== "Todos") base = base.filter((f) => f.tipoInversion === selectedTipo || f.tipoInversion === "Otros");
     if (selectedAgfs.length > 0) base = base.filter((f) => selectedAgfs.includes(f.agf));
     return base.length;
-  }, [fondosAgrupados, selectedCategoria, selectedTipo, selectedMoneda, selectedAgfs]);
+  }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedTipo, selectedMoneda, selectedAgfs]);
 
   if (isLoading) {
     return (
@@ -429,6 +445,7 @@ export default function RankingScreen() {
                 onPress={() => {
                   if (Platform.OS !== "web") Haptics.selectionAsync();
                   setSelectedCategoria(cat);
+                  setSelectedCatAafm("Todas");
                 }}
                 style={[
                   styles.chip,
@@ -444,6 +461,42 @@ export default function RankingScreen() {
                     {
                       color: selectedCategoria === cat ? colors.chipTextActive : colors.chipText,
                       fontFamily: selectedCategoria === cat ? "Inter_600SemiBold" : "Inter_500Medium",
+                    },
+                  ]}
+                >
+                  {cat}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Categoría AAFM
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {catAafmChips.map((cat) => (
+              <Pressable
+                key={cat}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  setSelectedCatAafm(cat);
+                }}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: selectedCatAafm === cat ? colors.chipBgActive : colors.chipBg,
+                    borderColor: selectedCatAafm === cat ? Colors.emerald : colors.cardBorder,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: selectedCatAafm === cat ? colors.chipTextActive : colors.chipText,
+                      fontFamily: selectedCatAafm === cat ? "Inter_600SemiBold" : "Inter_500Medium",
                     },
                   ]}
                 >
