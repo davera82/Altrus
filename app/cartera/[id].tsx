@@ -872,11 +872,11 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Patrimonio Final</Text>
                     <Text style={[styles.customConsValue, { color: colors.text }]}>{fmt(customReturns.periodSummary.patrimonioFinal)} {displayCurrency}</Text>
                   </View>
-                  {(customReturns.consolidated?.twrReturnPct ?? customReturns.periodSummary.rentabilidadNeta) != null && (
+                  {(customReturns.consolidated?.returnPct ?? customReturns.periodSummary.rentabilidadNeta) != null && (
                     <View style={[styles.customConsRow, { borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8, marginTop: 4 }]}>
                       <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Rentabilidad Cartera</Text>
-                      <Text style={[styles.customConsValue, { color: (customReturns.consolidated?.twrReturnPct ?? customReturns.periodSummary.rentabilidadNeta) >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
-                        {fmtPct(customReturns.consolidated?.twrReturnPct ?? customReturns.periodSummary.rentabilidadNeta)}
+                      <Text style={[styles.customConsValue, { color: (customReturns.consolidated?.returnPct ?? customReturns.periodSummary.rentabilidadNeta) >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
+                        {fmtPct(customReturns.consolidated?.returnPct ?? customReturns.periodSummary.rentabilidadNeta)}
                       </Text>
                     </View>
                   )}
