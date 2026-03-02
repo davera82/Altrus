@@ -15,6 +15,7 @@ export interface FIFundSummary {
   administradora: string;
   tipo: string;
   currency: string;
+  categoriaAcafi: string;
   lastValueCuota: number;
   date: string;
   serie: string;
@@ -72,6 +73,7 @@ async function fetchFund(rut: number): Promise<FIFundSummary | null> {
       administradora: d.fund.administradora || "",
       tipo: d.fund.tipo || "",
       currency: d.fund.currency || "",
+      categoriaAcafi: d.fund.categoria_acafi || "",
       lastValueCuota: d.market_data.last_value_cuota ?? 0,
       date: d.market_data.date || "",
       serie: d.market_data.serie || "",

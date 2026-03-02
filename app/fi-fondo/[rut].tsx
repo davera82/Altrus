@@ -65,6 +65,7 @@ interface FIPortfolioData {
     administradora: string;
     tipo: string;
     currency: string;
+    categoria_acafi?: string;
   };
   market_data: {
     last_value_cuota: number;
@@ -271,6 +272,7 @@ export default function FIFundDetailScreen() {
         <SectionCard title="Información General" icon="information-circle" isDark={isDark}>
           <InfoRow label="Administradora" value={fund.administradora} isDark={isDark} />
           <InfoRow label="Tipo de Fondo" value={fund.tipo} isDark={isDark} />
+          {fund.categoria_acafi ? <InfoRow label="Categoría ACAFI" value={fund.categoria_acafi} isDark={isDark} /> : null}
           <InfoRow label="Moneda" value={fund.currency || "Sin información"} isDark={isDark} />
           <InfoRow label="RUT" value={fund.rut} isDark={isDark} />
           <InfoRow label="Serie" value={market.serie || "—"} isDark={isDark} />

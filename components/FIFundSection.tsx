@@ -23,6 +23,7 @@ interface FIFund {
   administradora: string;
   tipo: string;
   currency: string;
+  categoriaAcafi: string;
   lastValueCuota: number;
   date: string;
   serie: string;
@@ -123,6 +124,11 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
       </View>
 
       <View style={s.fondoCardBottom}>
+        {fund.categoriaAcafi ? (
+          <View style={[s.tag, { backgroundColor: "rgba(168,85,247,0.1)" }]}>
+            <Text style={[s.tagText, { color: "#A855F7" }]}>{fund.categoriaAcafi}</Text>
+          </View>
+        ) : null}
         <View style={[s.tag, { backgroundColor: "rgba(59,130,246,0.1)" }]}>
           <Text style={[s.tagText, { color: "#3B82F6" }]}>{fund.tipo || "FI"}</Text>
         </View>
@@ -158,6 +164,7 @@ export default function FIFundsListView({
   const [search, setSearch] = useState("");
   const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedAdmin, setSelectedAdmin] = useState("Todos");
+  const [selectedAcafi, setSelectedAcafi] = useState("Todos");
   const [refreshing, setRefreshing] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery<FIFundsResponse>({
@@ -191,6 +198,14 @@ export default function FIFundsListView({
     return ["Todos", ...Array.from(set).sort()];
   }, [funds]);
 
+  const acafiChips = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of funds) {
+      if (f.categoriaAcafi) set.add(f.categoriaAcafi);
+    }
+    return ["Todos", ...Array.from(set).sort()];
+  }, [funds]);
+
   const filteredFunds = useMemo(() => {
     let result = funds;
     if (selectedTipo !== "Todos") {
@@ -198,6 +213,9 @@ export default function FIFundsListView({
     }
     if (selectedAdmin !== "Todos") {
       result = result.filter((f) => shortenAdmin(f.administradora) === selectedAdmin);
+    }
+    if (selectedAcafi !== "Todos") {
+      result = result.filter((f) => f.categoriaAcafi === selectedAcafi);
     }
     if (search) {
       const q = search.toLowerCase();
@@ -209,7 +227,7 @@ export default function FIFundsListView({
       );
     }
     return result;
-  }, [funds, selectedTipo, selectedAdmin, search]);
+  }, [funds, selectedTipo, selectedAdmin, selectedAcafi, search]);
 
   const renderChipRow = (
     label: string,
@@ -262,6 +280,7 @@ export default function FIFundsListView({
       <View style={[s.filtersSection, { backgroundColor: colors.background }]}>
         {renderChipRow("Administradora", adminChips, selectedAdmin, setSelectedAdmin)}
         {renderChipRow("Tipo de Fondo", tipoChips, selectedTipo, setSelectedTipo)}
+        {acafiChips.length > 1 && renderChipRow("Categoría ACAFI", acafiChips, selectedAcafi, setSelectedAcafi)}
       </View>
 
       <View style={[s.listHeader, { backgroundColor: colors.background }]}>
@@ -288,7 +307,7 @@ export default function FIFundsListView({
           <Text style={[s.statsText, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
             {scanning
               ? "Escaneando fondos..."
-              : search || selectedAdmin !== "Todos" || selectedTipo !== "Todos"
+              : search || selectedAdmin !== "Todos" || selectedTipo !== "Todos" || selectedAcafi !== "Todos"
                 ? `${filteredFunds.length} fondos encontrados`
                 : `Todos los Fondos (${funds.length})`}
           </Text>
