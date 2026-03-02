@@ -79,34 +79,8 @@ function shortenAdmin(name: string): string {
   return name;
 }
 
-const ASSET_COLORS_CARD: Record<string, string> = {
-  CFM: "#3B82F6",
-  OIIF: "#10B981",
-  CFI: "#8B5CF6",
-  BE: "#F59E0B",
-  ACC: "#EF4444",
-  DPF: "#06B6D4",
-  BEC: "#EC4899",
-  LH: "#14B8A6",
-  BONOS: "#6366F1",
-  IFNR: "#F97316",
-  CFIE: "#8B5CF6",
-  BPF: "#0EA5E9",
-  PE: "#F97316",
-  ACCEXT: "#DC2626",
-  BEXT: "#7C3AED",
-  BB: "#3B82F6",
-  BS: "#06B6D4",
-  BTP: "#10B981",
-  CD: "#F59E0B",
-  DP: "#EC4899",
-};
-
 function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
-  const cuotaStr = fund.lastValueCuota
-    ? fund.lastValueCuota.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
-    : "—";
 
   const shortAdmin = shortenAdmin(fund.administradora);
 
@@ -114,12 +88,6 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push({ pathname: "/fi-fondo/[rut]", params: { rut: fund.rut } });
   };
-
-  const assetEntries = Object.entries(fund.assetClassDist || {})
-    .filter(([, v]) => v > 0)
-    .sort((a, b) => b[1] - a[1]);
-  const hasAssets = assetEntries.length > 0;
-  const topIssuer = fund.topIssuers && fund.topIssuers.length > 0 ? fund.topIssuers[0] : null;
 
   return (
     <Pressable
@@ -136,88 +104,50 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
       ]}
     >
       <View style={s.cardTop}>
-        <View style={{ flex: 1 }}>
-          <Text style={[s.fundName, { color: colors.text }]} numberOfLines={2}>
+        <View style={s.cardInfo}>
+          <Text
+            style={[s.fundName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}
+            numberOfLines={1}
+          >
             {fund.name}
           </Text>
-          <Text style={[s.adminText, { color: colors.textSecondary }]} numberOfLines={1}>
+          <Text style={[s.adminText, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
             {shortAdmin}
           </Text>
         </View>
-        <View style={{ alignItems: "flex-end" as const }}>
-          <Text style={[s.cuotaVal, { color: Colors.emerald }]}>{"$" + cuotaStr}</Text>
-          <Text style={[s.dateText, { color: colors.textTertiary }]}>
-            {fund.date}{fund.serie ? (" · " + fund.serie) : ""}
-          </Text>
-        </View>
       </View>
-
-      {hasAssets && (
-        <View style={[s.assetBarSection, { borderTopColor: colors.separator }]}>
-          <View style={s.assetBarContainer}>
-            {assetEntries.map(([cls, pct], i) => (
-              <View
-                key={cls}
-                style={{
-                  flex: pct,
-                  height: 6,
-                  backgroundColor: ASSET_COLORS_CARD[cls] || "#94A3B8",
-                  borderTopLeftRadius: i === 0 ? 3 : 0,
-                  borderBottomLeftRadius: i === 0 ? 3 : 0,
-                  borderTopRightRadius: i === assetEntries.length - 1 ? 3 : 0,
-                  borderBottomRightRadius: i === assetEntries.length - 1 ? 3 : 0,
-                }}
-              />
-            ))}
-          </View>
-          <View style={s.assetLabelsRow}>
-            {assetEntries.slice(0, 4).map(([cls, pct]) => (
-              <View key={cls} style={s.assetLabelItem}>
-                <View style={[s.assetDot, { backgroundColor: ASSET_COLORS_CARD[cls] || "#94A3B8" }]} />
-                <Text style={[s.assetLabelText, { color: colors.textTertiary }]}>
-                  {cls} {pct.toFixed(1)}%
-                </Text>
-              </View>
-            ))}
-            {assetEntries.length > 4 && (
-              <Text style={[s.assetLabelText, { color: colors.textTertiary }]}>
-                +{assetEntries.length - 4}
-              </Text>
-            )}
-          </View>
-          {topIssuer && (
-            <Text style={[s.topIssuerText, { color: colors.textSecondary }]} numberOfLines={1}>
-              Principal: {topIssuer.name} ({topIssuer.percentage.toFixed(1)}%)
-            </Text>
-          )}
-        </View>
-      )}
-
       <View style={s.fondoCardBottom}>
         {fund.categoriaAcafi ? (
-          <View style={[s.tag, { backgroundColor: "rgba(168,85,247,0.1)" }]}>
-            <Text style={[s.tagText, { color: "#A855F7" }]}>{fund.categoriaAcafi}</Text>
+          <View style={[s.badge, { backgroundColor: "rgba(168,85,247,0.1)" }]}>
+            <Text style={[s.badgeText, { color: "#A855F7", fontFamily: "Inter_500Medium" }]}>
+              {fund.categoriaAcafi}
+            </Text>
           </View>
         ) : null}
-        <View style={[s.tag, { backgroundColor: "rgba(59,130,246,0.1)" }]}>
-          <Text style={[s.tagText, { color: "#3B82F6" }]}>{fund.tipo || "FI"}</Text>
+        <View style={[s.badge, { backgroundColor: isDark ? "rgba(16,185,129,0.1)" : "rgba(16,185,129,0.06)" }]}>
+          <Text style={[s.badgeText, { color: Colors.emerald, fontFamily: "Inter_500Medium" }]}>
+            {fund.tipo || "FI"}
+          </Text>
         </View>
-        <View style={[s.tag, { backgroundColor: isDark ? "rgba(16,185,129,0.1)" : "rgba(16,185,129,0.06)" }]}>
+        <View style={[s.badge, { backgroundColor: fund.currency === "USD" ? "rgba(59,130,246,0.1)" : "rgba(148,163,184,0.08)" }]}>
+          <Text style={[s.badgeText, { color: fund.currency === "USD" ? (isDark ? "#60A5FA" : "#2563EB") : colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+            {fund.currency || "CLP"}
+          </Text>
+        </View>
+        <View style={[s.badge, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "rgba(16,185,129,0.05)" }]}>
           <Ionicons name="pie-chart-outline" size={10} color={Colors.emerald} />
-          <Text style={[s.tagText, { color: Colors.emerald }]}>
+          <Text style={[s.badgeText, { color: Colors.emerald, fontFamily: "Inter_500Medium" }]}>
             {String(fund.totalInstruments)} inst.
           </Text>
         </View>
-        {fund.currency ? (
-          <View style={[s.tag, { backgroundColor: "rgba(148, 163, 184, 0.08)" }]}>
-            <Text style={[s.tagText, { color: colors.textTertiary }]}>
-              {fund.currency}
+        {fund.serie ? (
+          <View style={s.seriesBadge}>
+            <Feather name="layers" size={11} color={colors.textTertiary} />
+            <Text style={[s.badgeText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+              {fund.serie}
             </Text>
           </View>
         ) : null}
-        <View style={[s.tag, { backgroundColor: isDark ? "rgba(148,163,184,0.1)" : "rgba(148,163,184,0.06)" }]}>
-          <Text style={[s.tagText, { color: colors.textTertiary }]}>{"RUT " + fund.rut}</Text>
-        </View>
       </View>
     </Pressable>
   );
@@ -463,23 +393,15 @@ const s = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    gap: 10,
   },
-  cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 10 },
-  fundName: { fontSize: 14, fontFamily: "Inter_600SemiBold", lineHeight: 18 },
-  adminText: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 3 },
-  cuotaVal: { fontSize: 17, fontFamily: "Inter_700Bold" },
-  dateText: { fontSize: 10, fontFamily: "Inter_400Regular", marginTop: 2 },
-  fondoCardBottom: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  tag: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  tagText: { fontSize: 10, fontFamily: "Inter_500Medium" },
-  assetBarSection: { borderTopWidth: 1, paddingTop: 8, gap: 6 },
-  assetBarContainer: { flexDirection: "row", height: 6, borderRadius: 3, overflow: "hidden" as const },
-  assetLabelsRow: { flexDirection: "row", flexWrap: "wrap" as const, gap: 8, alignItems: "center" as const },
-  assetLabelItem: { flexDirection: "row", alignItems: "center" as const, gap: 3 },
-  assetDot: { width: 6, height: 6, borderRadius: 3 },
-  assetLabelText: { fontSize: 9, fontFamily: "Inter_500Medium" },
-  topIssuerText: { fontSize: 10, fontFamily: "Inter_400Regular" },
+  cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 },
+  cardInfo: { flex: 1, marginRight: 12 },
+  fundName: { fontSize: 15, marginBottom: 2 },
+  adminText: { fontSize: 13 },
+  fondoCardBottom: { flexDirection: "row", alignItems: "center" as const, gap: 8, flexWrap: "wrap" as const },
+  badge: { flexDirection: "row" as const, alignItems: "center" as const, gap: 3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  badgeText: { fontSize: 11 },
+  seriesBadge: { flexDirection: "row" as const, alignItems: "center" as const, gap: 4 },
   filtersSection: { paddingTop: 16, gap: 14 },
   filterGroup: { gap: 8 },
   filterLabel: { fontSize: 12, paddingHorizontal: 20 },
