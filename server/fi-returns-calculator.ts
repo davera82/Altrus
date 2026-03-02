@@ -1,9 +1,12 @@
 import fs from "fs";
 import path from "path";
-import type { FIFundSummary } from "./fi-fetcher";
 
-const HISTORY_PATH = path.join("/tmp", "fi_cuota_history.json");
+const FI_API_BASE = "https://FI-API.replit.app";
 const RETURNS_CACHE_PATH = path.join("/tmp", "fi_returns_cache.json");
+const CACHE_MAX_AGE = 6 * 60 * 60 * 1000;
+const CONCURRENCY = 3;
+const BATCH_DELAY = 800;
+const REQUEST_TIMEOUT = 90000;
 
 export interface FIFundReturns {
   rut: string;
@@ -13,6 +16,7 @@ export interface FIFundReturns {
 
 export interface FISerieReturn {
   serie: string;
+  moneda: string;
   rentMtd: number | null;
   rent3m: number | null;
   rent6m: number | null;
@@ -22,23 +26,34 @@ export interface FISerieReturn {
   rent5a: number | null;
 }
 
-interface CuotaHistoryEntry {
-  date: string;
-  price: number;
-  serie: string;
-}
-
-interface CuotaHistory {
-  [rut: string]: CuotaHistoryEntry[];
-}
-
 interface ReturnsCacheData {
   timestamp: number;
   returns: Record<string, FIFundReturns>;
 }
 
-let cuotaHistory: CuotaHistory = {};
+interface ValorCuotaEntry {
+  fecha: string;
+  valor_libro: number;
+  valor_economico: number;
+  patrimonio: number;
+  activo_total: number;
+  aportantes: string;
+}
+
+interface ValorCuotaSerie {
+  serie: string;
+  moneda: string;
+  entries: ValorCuotaEntry[];
+}
+
+interface ValorCuotaResponse {
+  fund: { rut: string; name: string };
+  series: ValorCuotaSerie[];
+  total_entries: number;
+}
+
 let returnsCache: Record<string, FIFundReturns> = {};
+let computing = false;
 
 function todayChile(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
@@ -53,22 +68,135 @@ function normalizeDate(dateStr: string): string {
   return dateStr;
 }
 
-function loadHistoryFromDisk(): CuotaHistory {
-  try {
-    if (fs.existsSync(HISTORY_PATH)) {
-      const raw = fs.readFileSync(HISTORY_PATH, "utf-8");
-      return JSON.parse(raw);
-    }
-  } catch {}
-  return {};
+function stripCheckDigit(rut: string): string {
+  const idx = rut.indexOf("-");
+  return idx > 0 ? rut.substring(0, idx) : rut;
 }
 
-function saveHistoryToDisk() {
-  try {
-    fs.writeFileSync(HISTORY_PATH, JSON.stringify(cuotaHistory));
-  } catch (err: any) {
-    console.error("[FI-Returns] Error saving history:", err.message);
+function calcReturn(startPrice: number, endPrice: number): number {
+  if (startPrice <= 0) return 0;
+  return Math.round(((endPrice - startPrice) / startPrice) * 10000) / 100;
+}
+
+function computePeriodDates(): Record<string, string> {
+  const today = todayChile();
+  const now = new Date(today + "T12:00:00");
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  const lastDayPrev = new Date(now.getFullYear(), now.getMonth(), 0);
+  const d3m = new Date(now); d3m.setMonth(d3m.getMonth() - 3);
+  const d6m = new Date(now); d6m.setMonth(d6m.getMonth() - 6);
+  const d1a = new Date(now); d1a.setFullYear(d1a.getFullYear() - 1);
+  const d3a = new Date(now); d3a.setFullYear(d3a.getFullYear() - 3);
+  const d5a = new Date(now); d5a.setFullYear(d5a.getFullYear() - 5);
+
+  return {
+    mtd: fmt(lastDayPrev),
+    "3m": fmt(d3m),
+    "6m": fmt(d6m),
+    ytd: `${now.getFullYear() - 1}-12-31`,
+    "1a": fmt(d1a),
+    "3a": fmt(d3a),
+    "5a": fmt(d5a),
+  };
+}
+
+function findValueAtOrBefore(
+  entries: { date: string; price: number }[],
+  targetDate: string,
+  maxGapDays = 10,
+): number | null {
+  let closest: { date: string; price: number } | null = null;
+  for (const e of entries) {
+    if (e.date <= targetDate) {
+      if (!closest || e.date > closest.date) closest = e;
+    }
   }
+  if (!closest || closest.price <= 0) return null;
+  const diffMs = new Date(targetDate).getTime() - new Date(closest.date).getTime();
+  if (diffMs / (1000 * 60 * 60 * 24) > maxGapDays) return null;
+  return closest.price;
+}
+
+function computeSerieReturns(
+  entries: { date: string; price: number }[],
+  periodDates: Record<string, string>,
+): Omit<FISerieReturn, "serie" | "moneda"> | null {
+  if (entries.length < 2) return null;
+  const latestPrice = entries[entries.length - 1].price;
+  if (latestPrice <= 0) return null;
+
+  const ret: any = {
+    rentMtd: null, rent3m: null, rent6m: null, rentYtd: null,
+    rent1a: null, rent3a: null, rent5a: null,
+  };
+  const mapping: [string, string][] = [
+    ["rentMtd", "mtd"], ["rent3m", "3m"], ["rent6m", "6m"],
+    ["rentYtd", "ytd"], ["rent1a", "1a"], ["rent3a", "3a"], ["rent5a", "5a"],
+  ];
+
+  let hasAny = false;
+  for (const [retKey, dateKey] of mapping) {
+    const startPrice = findValueAtOrBefore(entries, periodDates[dateKey]);
+    if (startPrice !== null) {
+      ret[retKey] = calcReturn(startPrice, latestPrice);
+      hasAny = true;
+    }
+  }
+  return hasAny ? ret : null;
+}
+
+function desdeDate(): string {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 5);
+  d.setMonth(d.getMonth() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+async function fetchValorCuota(rut: string): Promise<ValorCuotaResponse | null> {
+  const numericRut = stripCheckDigit(rut);
+  const desde = desdeDate();
+  const url = `${FI_API_BASE}/valor-cuota/${numericRut}?desde=${desde}`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+    const res = await fetch(url, { signal: controller.signal, headers: { Accept: "application/json" } });
+    clearTimeout(timeout);
+    if (!res.ok) {
+      return null;
+    }
+    const data = await res.json() as ValorCuotaResponse;
+    if (!data.series || data.series.length === 0) return null;
+    return data;
+  } catch (err: any) {
+    if (err?.name === "AbortError") {
+      console.error(`[FI-Returns] Timeout fetching valor-cuota for ${rut}`);
+    }
+    return null;
+  }
+}
+
+function computeFundReturns(data: ValorCuotaResponse, rut: string): FIFundReturns | null {
+  const periodDates = computePeriodDates();
+  const seriesReturns: FISerieReturn[] = [];
+
+  for (const s of data.series) {
+    if (!s.entries || s.entries.length < 2) continue;
+    const sorted = s.entries
+      .map(e => ({ date: normalizeDate(e.fecha), price: e.valor_libro }))
+      .filter(e => e.date && e.price > 0)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (sorted.length < 2) continue;
+
+    const ret = computeSerieReturns(sorted, periodDates);
+    if (ret) {
+      seriesReturns.push({ serie: s.serie, moneda: s.moneda || "", ...ret });
+    }
+  }
+
+  if (seriesReturns.length === 0) return null;
+  return { rut, series: seriesReturns, updatedAt: Date.now() };
 }
 
 function loadReturnsCacheFromDisk(): ReturnsCacheData | null {
@@ -86,158 +214,69 @@ function saveReturnsCacheToDisk() {
     const data: ReturnsCacheData = { timestamp: Date.now(), returns: returnsCache };
     fs.writeFileSync(RETURNS_CACHE_PATH, JSON.stringify(data));
   } catch (err: any) {
-    console.error("[FI-Returns] Error saving returns cache:", err.message);
+    console.error("[FI-Returns] Error saving cache:", err.message);
   }
 }
 
-export function recordCuotaFromScan(funds: FIFundSummary[]) {
-  let newEntries = 0;
-  for (const fund of funds) {
-    if (!fund.lastValueCuota || fund.lastValueCuota <= 0 || !fund.date) continue;
-    const rut = fund.rut;
-    const normalDate = normalizeDate(fund.date);
-    if (!normalDate) continue;
-
-    if (!cuotaHistory[rut]) cuotaHistory[rut] = [];
-    const existing = cuotaHistory[rut].find(e => e.date === normalDate && e.serie === fund.serie);
-    if (!existing) {
-      cuotaHistory[rut].push({
-        date: normalDate,
-        price: fund.lastValueCuota,
-        serie: fund.serie || "UNICA",
-      });
-      cuotaHistory[rut].sort((a, b) => a.date.localeCompare(b.date));
-      newEntries++;
-    }
-  }
-  if (newEntries > 0) {
-    saveHistoryToDisk();
-    console.log(`[FI-Returns] Recorded ${newEntries} new cuota entries from scan`);
-  }
+function sleep(ms: number) {
+  return new Promise(r => setTimeout(r, ms));
 }
 
-function calculateReturn(startPrice: number, endPrice: number): number {
-  if (startPrice <= 0) return 0;
-  return Math.round(((endPrice - startPrice) / startPrice) * 10000) / 100;
-}
-
-function findPriceAtOrBefore(entries: CuotaHistoryEntry[], targetDate: string, serie: string): number | null {
-  const serieEntries = entries.filter(e => e.serie === serie);
-  let closest: CuotaHistoryEntry | null = null;
-  for (const e of serieEntries) {
-    if (e.date <= targetDate) {
-      if (!closest || e.date > closest.date) closest = e;
-    }
+export async function fetchAndBuildHistory(funds: { rut: string }[]): Promise<void> {
+  if (computing) {
+    console.log("[FI-Returns] Already computing, skipping");
+    return;
   }
-  if (closest && closest.price > 0) {
-    const diffDays = Math.abs(
-      (new Date(targetDate).getTime() - new Date(closest.date).getTime()) / (1000 * 60 * 60 * 24)
-    );
-    if (diffDays <= 45) return closest.price;
-  }
-  return null;
-}
+  computing = true;
+  const ruts = funds.map(f => f.rut);
+  console.log(`[FI-Returns] Starting returns computation for ${ruts.length} funds via /valor-cuota...`);
 
-function computePeriodDates(): Record<string, string> {
-  const today = todayChile();
-  const now = new Date(today + "T12:00:00");
-  const dates: Record<string, string> = {};
-
-  const lastDayPrevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
-  dates.mtd = `${lastDayPrevMonth.getFullYear()}-${String(lastDayPrevMonth.getMonth() + 1).padStart(2, "0")}-${String(lastDayPrevMonth.getDate()).padStart(2, "0")}`;
-
-  const d3m = new Date(now); d3m.setMonth(d3m.getMonth() - 3);
-  dates["3m"] = `${d3m.getFullYear()}-${String(d3m.getMonth() + 1).padStart(2, "0")}-${String(d3m.getDate()).padStart(2, "0")}`;
-
-  const d6m = new Date(now); d6m.setMonth(d6m.getMonth() - 6);
-  dates["6m"] = `${d6m.getFullYear()}-${String(d6m.getMonth() + 1).padStart(2, "0")}-${String(d6m.getDate()).padStart(2, "0")}`;
-
-  dates.ytd = `${now.getFullYear() - 1}-12-31`;
-
-  const d1a = new Date(now); d1a.setFullYear(d1a.getFullYear() - 1);
-  dates["1a"] = `${d1a.getFullYear()}-${String(d1a.getMonth() + 1).padStart(2, "0")}-${String(d1a.getDate()).padStart(2, "0")}`;
-
-  const d3a = new Date(now); d3a.setFullYear(d3a.getFullYear() - 3);
-  dates["3a"] = `${d3a.getFullYear()}-${String(d3a.getMonth() + 1).padStart(2, "0")}-${String(d3a.getDate()).padStart(2, "0")}`;
-
-  const d5a = new Date(now); d5a.setFullYear(d5a.getFullYear() - 5);
-  dates["5a"] = `${d5a.getFullYear()}-${String(d5a.getMonth() + 1).padStart(2, "0")}-${String(d5a.getDate()).padStart(2, "0")}`;
-
-  return dates;
-}
-
-export function computeReturnsFromHistory() {
+  let ok = 0;
+  let fail = 0;
   const periodDates = computePeriodDates();
-  let computed = 0;
 
-  for (const [rut, entries] of Object.entries(cuotaHistory)) {
-    if (entries.length < 2) continue;
+  for (let i = 0; i < ruts.length; i += CONCURRENCY) {
+    const batch = ruts.slice(i, i + CONCURRENCY);
+    const results = await Promise.allSettled(
+      batch.map(async (rut) => {
+        const data = await fetchValorCuota(rut);
+        if (!data) return null;
+        return computeFundReturns(data, rut);
+      }),
+    );
 
-    const seriesSet = new Set(entries.map(e => e.serie));
-    const seriesReturns: FISerieReturn[] = [];
-
-    for (const serie of seriesSet) {
-      const serieEntries = entries.filter(e => e.serie === serie);
-      if (serieEntries.length < 2) continue;
-
-      const latestEntry = serieEntries[serieEntries.length - 1];
-      const latestPrice = latestEntry.price;
-      if (latestPrice <= 0) continue;
-
-      const ret: FISerieReturn = {
-        serie,
-        rentMtd: null,
-        rent3m: null,
-        rent6m: null,
-        rentYtd: null,
-        rent1a: null,
-        rent3a: null,
-        rent5a: null,
-      };
-
-      const periods: { key: keyof FISerieReturn; dateKey: string }[] = [
-        { key: "rentMtd", dateKey: "mtd" },
-        { key: "rent3m", dateKey: "3m" },
-        { key: "rent6m", dateKey: "6m" },
-        { key: "rentYtd", dateKey: "ytd" },
-        { key: "rent1a", dateKey: "1a" },
-        { key: "rent3a", dateKey: "3a" },
-        { key: "rent5a", dateKey: "5a" },
-      ];
-
-      let hasAnyReturn = false;
-      for (const p of periods) {
-        const startDate = periodDates[p.dateKey];
-        const startPrice = findPriceAtOrBefore(entries, startDate, serie);
-        if (startPrice && startPrice > 0) {
-          (ret[p.key] as number | null) = calculateReturn(startPrice, latestPrice);
-          hasAnyReturn = true;
-        }
+    for (const r of results) {
+      if (r.status === "fulfilled" && r.value) {
+        returnsCache[r.value.rut] = r.value;
+        ok++;
+      } else {
+        fail++;
       }
-
-      if (hasAnyReturn) seriesReturns.push(ret);
     }
 
-    if (seriesReturns.length > 0) {
-      returnsCache[rut] = {
-        rut,
-        series: seriesReturns,
-        updatedAt: Date.now(),
-      };
-      computed++;
+    const processed = Math.min(i + CONCURRENCY, ruts.length);
+    if (processed % 30 < CONCURRENCY || processed >= ruts.length) {
+      console.log(`[FI-Returns] Progress: ${processed}/${ruts.length} (${ok} ok, ${fail} failed)`);
+      if (ok > 0) saveReturnsCacheToDisk();
     }
+
+    if (i + CONCURRENCY < ruts.length) await sleep(BATCH_DELAY);
   }
 
-  if (computed > 0) {
-    saveReturnsCacheToDisk();
-    console.log(`[FI-Returns] Computed returns for ${computed} funds from history (${Object.keys(cuotaHistory).length} funds in history)`);
-  }
+  saveReturnsCacheToDisk();
+  console.log(`[FI-Returns] Done. ${ok} funds with returns, ${fail} without data.`);
+  computing = false;
 }
 
-export async function fetchAndBuildHistory(funds: FIFundSummary[]): Promise<void> {
-  console.log(`[FI-Returns] Building cuota history from ${funds.length} funds...`);
-  recordCuotaFromScan(funds);
-  computeReturnsFromHistory();
+export async function fetchReturnsForRut(rut: string): Promise<FIFundReturns | null> {
+  const data = await fetchValorCuota(rut);
+  if (!data) return null;
+  const result = computeFundReturns(data, rut);
+  if (result) {
+    returnsCache[rut] = result;
+    saveReturnsCacheToDisk();
+  }
+  return result;
 }
 
 export function getFIReturns(): Record<string, FIFundReturns> {
@@ -249,37 +288,18 @@ export function getFIReturnsByRut(rut: string): FIFundReturns | null {
 }
 
 export function isComputeInProgress(): boolean {
-  return false;
-}
-
-export function getCuotaHistoryCount(): number {
-  return Object.keys(cuotaHistory).length;
-}
-
-export function getCuotaHistoryStats(): { fundsWithHistory: number; totalEntries: number; oldestEntry: string | null } {
-  let totalEntries = 0;
-  let oldestEntry: string | null = null;
-  for (const entries of Object.values(cuotaHistory)) {
-    totalEntries += entries.length;
-    for (const e of entries) {
-      if (!oldestEntry || e.date < oldestEntry) oldestEntry = e.date;
-    }
-  }
-  return { fundsWithHistory: Object.keys(cuotaHistory).length, totalEntries, oldestEntry };
+  return computing;
 }
 
 export function initFIReturns() {
-  cuotaHistory = loadHistoryFromDisk();
-  const histStats = getCuotaHistoryStats();
-  console.log(`[FI-Returns] Loaded cuota history: ${histStats.fundsWithHistory} funds, ${histStats.totalEntries} entries, oldest: ${histStats.oldestEntry || "none"}`);
-
-  const cachedReturns = loadReturnsCacheFromDisk();
-  if (cachedReturns) {
-    returnsCache = cachedReturns.returns;
-    console.log(`[FI-Returns] Loaded ${Object.keys(returnsCache).length} cached returns (age: ${((Date.now() - cachedReturns.timestamp) / 3600000).toFixed(1)}h)`);
-  }
-
-  if (histStats.totalEntries > 0) {
-    computeReturnsFromHistory();
+  const cached = loadReturnsCacheFromDisk();
+  if (cached) {
+    const age = Date.now() - cached.timestamp;
+    returnsCache = cached.returns;
+    console.log(
+      `[FI-Returns] Loaded ${Object.keys(returnsCache).length} cached returns (age: ${(age / 3600000).toFixed(1)}h)`,
+    );
   }
 }
+
+export function recordCuotaFromScan(_funds: any[]) {}

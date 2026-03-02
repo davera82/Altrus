@@ -19,6 +19,7 @@ import Colors from "@/constants/colors";
 
 interface FISerieReturn {
   serie: string;
+  moneda: string;
   rentMtd: number | null;
   rent3m: number | null;
   rent6m: number | null;

@@ -4,6 +4,7 @@ import { registerRoutes, prefetchAllCarteras } from "./routes";
 import { startScheduler } from "./aafm-fetcher";
 import { initFIFetcher, getFIFunds } from "./fi-fetcher";
 import { initFIReturns, fetchAndBuildHistory } from "./fi-returns-calculator";
+
 import * as fs from "fs";
 import * as path from "path";
 
