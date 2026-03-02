@@ -18,6 +18,7 @@ import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
 import { getValorCuota, getCustomReturn, calculateReturn } from "./valor-cuota-fetcher";
 import { initFIFetcher, getFIFunds, isScanInProgress, getFIScanStatus, scanAllFIFunds } from "./fi-fetcher";
+import { initFIReturns, fetchAndBuildHistory, getFIReturns, getFIReturnsByRut, isComputeInProgress, recordCuotaFromScan } from "./fi-returns-calculator";
 import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-historico-fetcher";
 import { calculateTWR, computePositionValues, computeDailyAttribution } from "./portfolio-engine";
 import { storage } from "./storage";
@@ -1684,6 +1685,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const data = await response.json();
       fiCache.set(rut, { data, ts: Date.now() });
+
+      if (data.fund && data.market_data && data.market_data.last_value_cuota) {
+        try {
+          recordCuotaFromScan([{
+            rut: data.fund.rut || rut,
+            name: data.fund.name || "",
+            administradora: data.fund.administradora || "",
+            tipo: data.fund.tipo || "",
+            currency: data.fund.currency || "",
+            categoriaAcafi: data.fund.categoria_acafi || "",
+            lastValueCuota: data.market_data.last_value_cuota,
+            date: data.market_data.date || "",
+            serie: data.market_data.serie || "",
+            totalInstruments: 0,
+            topIssuers: [],
+            assetClassDist: {},
+          }]);
+        } catch {}
+      }
+
       res.json(data);
     } catch (err: any) {
       console.error(`[FI-API] Error fetching portfolio ${rut}:`, err.message);
@@ -1695,10 +1716,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const funds = getFIFunds();
       const status = getFIScanStatus();
+      const allReturns = getFIReturns();
+
+      const fundsWithReturns = funds.map(f => {
+        const ret = allReturns[f.rut];
+        return {
+          ...f,
+          returns: ret ? ret.series : null,
+        };
+      });
+
       res.json({
-        funds,
+        funds: fundsWithReturns,
         total: funds.length,
         scanning: status.scanning,
+        computingReturns: isComputeInProgress(),
         lastScan: status.lastScan ? new Date(status.lastScan).toISOString() : null,
       });
     } catch (err: any) {

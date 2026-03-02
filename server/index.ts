@@ -2,7 +2,8 @@ import express from "express";
 import type { Request, Response, NextFunction } from "express";
 import { registerRoutes, prefetchAllCarteras } from "./routes";
 import { startScheduler } from "./aafm-fetcher";
-import { initFIFetcher } from "./fi-fetcher";
+import { initFIFetcher, getFIFunds } from "./fi-fetcher";
+import { initFIReturns, fetchAndBuildHistory } from "./fi-returns-calculator";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -255,6 +256,15 @@ function setupErrorHandler(app: express.Application) {
       }, 5000);
       setTimeout(() => {
         initFIFetcher();
+        initFIReturns();
+        setTimeout(() => {
+          const funds = getFIFunds();
+          if (funds.length > 0) {
+            fetchAndBuildHistory(funds).catch(err => {
+              console.error("[Startup] FI returns computation error:", err.message);
+            });
+          }
+        }, 15000);
       }, 8000);
     },
   );
