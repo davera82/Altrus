@@ -400,12 +400,15 @@ export default function DashboardScreen() {
   const agfChips = useMemo(() => ["Todos", ...agfs], [agfs]);
   const monedaChips = useMemo(() => ["Todas", ...monedas.filter((m) => m === "CLP" || m === "USD")], [monedas]);
   const catAafmChips = useMemo(() => {
+    const base = selectedCategoria !== "Todas"
+      ? fondosAgrupados.filter((f) => f.categoria === selectedCategoria)
+      : fondosAgrupados;
     const set = new Set<string>();
-    for (const f of fondosAgrupados) {
+    for (const f of base) {
       if (f.categoriaDetalle) set.add(f.categoriaDetalle);
     }
     return ["Todas", ...Array.from(set).sort()];
-  }, [fondosAgrupados]);
+  }, [fondosAgrupados, selectedCategoria]);
 
   const topPerformers = useMemo(() => {
     let base = fondosAgrupados;
@@ -540,6 +543,7 @@ export default function DashboardScreen() {
                 onPress={() => {
                   if (Platform.OS !== "web") Haptics.selectionAsync();
                   setSelectedCategoria(cat);
+                  setSelectedCatAafm("Todas");
                 }}
                 style={[
                   styles.chip,
