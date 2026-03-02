@@ -113,6 +113,29 @@ function rentColor(v: number | null, isDark: boolean): string {
   return isDark ? "#94A3B8" : "#64748B";
 }
 
+const ASSET_COLORS_CARD: Record<string, string> = {
+  CFM: "#3B82F6",
+  OIIF: "#10B981",
+  CFI: "#8B5CF6",
+  BE: "#F59E0B",
+  ACC: "#EF4444",
+  DPF: "#06B6D4",
+  BEC: "#EC4899",
+  LH: "#14B8A6",
+  BONOS: "#6366F1",
+  IFNR: "#F97316",
+  CFIE: "#8B5CF6",
+  BPF: "#0EA5E9",
+  PE: "#F97316",
+  ACCEXT: "#DC2626",
+  BEXT: "#7C3AED",
+  BB: "#3B82F6",
+  BS: "#06B6D4",
+  BTP: "#10B981",
+  CD: "#F59E0B",
+  DP: "#EC4899",
+};
+
 function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
   const cuotaStr = fund.lastValueCuota
@@ -127,6 +150,11 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
   };
 
   const hasReturns = fund.returns && fund.returns.length > 0;
+  const assetEntries = Object.entries(fund.assetClassDist || {})
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const hasAssets = assetEntries.length > 0;
+  const topIssuer = fund.topIssuers && fund.topIssuers.length > 0 ? fund.topIssuers[0] : null;
 
   return (
     <Pressable
@@ -189,6 +217,47 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
               ))}
             </View>
           </ScrollView>
+        </View>
+      )}
+
+      {!hasReturns && hasAssets && (
+        <View style={[s.assetBarSection, { borderTopColor: colors.separator }]}>
+          <View style={s.assetBarContainer}>
+            {assetEntries.map(([cls, pct], i) => (
+              <View
+                key={cls}
+                style={{
+                  flex: pct,
+                  height: 6,
+                  backgroundColor: ASSET_COLORS_CARD[cls] || "#94A3B8",
+                  borderTopLeftRadius: i === 0 ? 3 : 0,
+                  borderBottomLeftRadius: i === 0 ? 3 : 0,
+                  borderTopRightRadius: i === assetEntries.length - 1 ? 3 : 0,
+                  borderBottomRightRadius: i === assetEntries.length - 1 ? 3 : 0,
+                }}
+              />
+            ))}
+          </View>
+          <View style={s.assetLabelsRow}>
+            {assetEntries.slice(0, 4).map(([cls, pct]) => (
+              <View key={cls} style={s.assetLabelItem}>
+                <View style={[s.assetDot, { backgroundColor: ASSET_COLORS_CARD[cls] || "#94A3B8" }]} />
+                <Text style={[s.assetLabelText, { color: colors.textTertiary }]}>
+                  {cls} {pct.toFixed(1)}%
+                </Text>
+              </View>
+            ))}
+            {assetEntries.length > 4 && (
+              <Text style={[s.assetLabelText, { color: colors.textTertiary }]}>
+                +{assetEntries.length - 4}
+              </Text>
+            )}
+          </View>
+          {topIssuer && (
+            <Text style={[s.topIssuerText, { color: colors.textSecondary }]} numberOfLines={1}>
+              Principal: {topIssuer.name} ({topIssuer.percentage.toFixed(1)}%)
+            </Text>
+          )}
         </View>
       )}
 
@@ -478,6 +547,13 @@ const s = StyleSheet.create({
   returnsSerieLabelCell: { width: 52, paddingRight: 4 },
   returnsSerieText: { fontSize: 10, fontFamily: "Inter_600SemiBold" },
   returnsPeriodCell: { width: 56, alignItems: "center" as const },
+  assetBarSection: { borderTopWidth: 1, paddingTop: 8, gap: 6 },
+  assetBarContainer: { flexDirection: "row", height: 6, borderRadius: 3, overflow: "hidden" as const },
+  assetLabelsRow: { flexDirection: "row", flexWrap: "wrap" as const, gap: 8, alignItems: "center" as const },
+  assetLabelItem: { flexDirection: "row", alignItems: "center" as const, gap: 3 },
+  assetDot: { width: 6, height: 6, borderRadius: 3 },
+  assetLabelText: { fontSize: 9, fontFamily: "Inter_500Medium" },
+  topIssuerText: { fontSize: 10, fontFamily: "Inter_400Regular" },
   returnsPeriodLabel: { fontSize: 9, fontFamily: "Inter_600SemiBold", textTransform: "uppercase" as const },
   returnsValue: { fontSize: 10, fontFamily: "Inter_500Medium" },
   filtersSection: { paddingTop: 16, gap: 14 },
