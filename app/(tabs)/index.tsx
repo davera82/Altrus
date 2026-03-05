@@ -458,16 +458,18 @@ export default function DashboardScreen() {
         style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
       >
         <View style={styles.headerContent}>
-          <View>
-            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-              {fechaCierre ? `Datos al cierre del ${fechaCierre}` : "Fondos Mutuos Chile"}
-            </Text>
-            {fechaStats ? (
-              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 2, opacity: 0.7 }]}>
-                Indicadores de riesgo al {fechaStats}
+          <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+                {fechaCierre ? `Datos al cierre del ${fechaCierre}` : "Fondos Mutuos Chile"}
               </Text>
-            ) : null}
+              {fechaStats ? (
+                <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 2, opacity: 0.7 }]}>
+                  Indicadores de riesgo al {fechaStats}
+                </Text>
+              ) : null}
+            </View>
           </View>
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>
@@ -710,11 +712,13 @@ export default function DashboardScreen() {
         style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
       >
         <View style={styles.headerContent}>
-          <View>
-            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-              Fondos de Inversión Chile · CMF
-            </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+                Fondos de Inversión Chile · CMF
+              </Text>
+            </View>
           </View>
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>
@@ -751,10 +755,12 @@ export default function DashboardScreen() {
           colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
           style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
         >
-          <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-          <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-            Cargando datos AAFM...
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+              Cargando datos AAFM...
+            </Text>
+          </View>
         </LinearGradient>
         <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
         <View style={styles.loadingContainer}>
@@ -819,7 +825,7 @@ const styles = StyleSheet.create({
   header: { paddingBottom: 20, paddingHorizontal: 20 },
   headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
-  headerLogo: { height: 60, width: 180, marginBottom: 4, alignSelf: "flex-start" },
+  headerLogo: { height: 50, width: 50, borderRadius: 8, marginRight: 12 },
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
   headerStats: { flexDirection: "row", gap: 16 },
   headerStat: { alignItems: "center" },
