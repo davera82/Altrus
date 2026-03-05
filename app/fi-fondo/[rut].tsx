@@ -288,10 +288,6 @@ export default function FIFundDetailScreen() {
   const summary = data.portfolio_summary;
   const meta = data.metadata;
 
-  const cuotaStr = market.last_value_cuota
-    ? market.last_value_cuota.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 4 })
-    : "—";
-
   const assetEntries = Object.entries(summary.asset_class_dist || {}).sort(([, a], [, b]) => b - a);
   const totalPct = assetEntries.reduce((sum, [, v]) => sum + v, 0) || 1;
   const riskEntries = Object.entries(summary.risk_classification || {}).sort(([, a], [, b]) => b - a);
@@ -340,18 +336,19 @@ export default function FIFundDetailScreen() {
             </View>
           </View>
 
-          <View style={[st.cuotaBox, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "rgba(16,185,129,0.05)", borderColor: isDark ? "rgba(16,185,129,0.2)" : "rgba(16,185,129,0.15)" }]}>
-            <Text style={[st.cuotaLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-              Valor Cuota
-            </Text>
-            <Text style={[st.cuotaValue, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>
-              {"$" + cuotaStr}
-            </Text>
-            <Text style={[st.cuotaMeta, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-              {market.date}{market.serie ? (" · Serie " + market.serie) : ""}
-            </Text>
-          </View>
         </View>
+
+        <SectionCard title="Información General" icon="information-circle" isDark={isDark}>
+          <InfoRow label="Administradora" value={fund.administradora} isDark={isDark} />
+          <InfoRow label="Tipo de Fondo" value={fund.tipo} isDark={isDark} />
+          {fund.categoria_acafi ? <InfoRow label="Categoría ACAFI" value={fund.categoria_acafi} isDark={isDark} /> : null}
+          <InfoRow label="Moneda" value={fund.currency || "Sin información"} isDark={isDark} />
+          <InfoRow label="RUT" value={fund.rut} isDark={isDark} />
+          <InfoRow label="Serie" value={market.serie || "—"} isDark={isDark} />
+          <InfoRow label="Total Instrumentos" value={String(summary.total_instruments)} isDark={isDark} />
+          <InfoRow label="Fuente" value={meta.source} isDark={isDark} />
+          <InfoRow label="Período Datos" value={meta.periodo} isDark={isDark} />
+        </SectionCard>
 
         <SectionCard title="Rentabilidades" icon="trending-up" isDark={isDark}>
           {returnsLoading ? (
@@ -456,18 +453,6 @@ export default function FIFundDetailScreen() {
             ))}
           </SectionCard>
         )}
-
-        <SectionCard title="Información General" icon="information-circle" isDark={isDark}>
-          <InfoRow label="Administradora" value={fund.administradora} isDark={isDark} />
-          <InfoRow label="Tipo de Fondo" value={fund.tipo} isDark={isDark} />
-          {fund.categoria_acafi ? <InfoRow label="Categoría ACAFI" value={fund.categoria_acafi} isDark={isDark} /> : null}
-          <InfoRow label="Moneda" value={fund.currency || "Sin información"} isDark={isDark} />
-          <InfoRow label="RUT" value={fund.rut} isDark={isDark} />
-          <InfoRow label="Serie" value={market.serie || "—"} isDark={isDark} />
-          <InfoRow label="Total Instrumentos" value={String(summary.total_instruments)} isDark={isDark} />
-          <InfoRow label="Fuente" value={meta.source} isDark={isDark} />
-          <InfoRow label="Período Datos" value={meta.periodo} isDark={isDark} />
-        </SectionCard>
 
         {assetEntries.length > 0 && (
           <SectionCard title="Composición por Tipo de Activo" icon="pie-chart" isDark={isDark}>
@@ -585,16 +570,6 @@ const st = StyleSheet.create({
   heroBadges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   badge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
   badgeText: { fontSize: 12 },
-  cuotaBox: {
-    borderRadius: 12,
-    padding: 16,
-    alignItems: "center",
-    borderWidth: 1,
-    marginTop: 4,
-  },
-  cuotaLabel: { fontSize: 12, marginBottom: 4 },
-  cuotaValue: { fontSize: 28 },
-  cuotaMeta: { fontSize: 11, marginTop: 4 },
   section: {
     marginHorizontal: 16,
     marginTop: 16,
