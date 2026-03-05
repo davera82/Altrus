@@ -11,6 +11,7 @@ import {
   useColorScheme,
   ActivityIndicator,
   RefreshControl,
+  Image,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, Feather } from "@expo/vector-icons";
@@ -458,9 +459,7 @@ export default function DashboardScreen() {
       >
         <View style={styles.headerContent}>
           <View>
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>
-              Altrus
-            </Text>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
             <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
               {fechaCierre ? `Datos al cierre del ${fechaCierre}` : "Fondos Mutuos Chile"}
             </Text>
@@ -712,7 +711,7 @@ export default function DashboardScreen() {
       >
         <View style={styles.headerContent}>
           <View>
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Altrus</Text>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
             <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
               Fondos de Inversión Chile · CMF
             </Text>
@@ -752,7 +751,7 @@ export default function DashboardScreen() {
           colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
           style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
         >
-          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Altrus</Text>
+          <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
           <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
             Cargando datos AAFM...
           </Text>
@@ -820,6 +819,7 @@ const styles = StyleSheet.create({
   header: { paddingBottom: 20, paddingHorizontal: 20 },
   headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
+  headerLogo: { height: 40, width: 120, marginBottom: 4 },
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
   headerStats: { flexDirection: "row", gap: 16 },
   headerStat: { alignItems: "center" },
