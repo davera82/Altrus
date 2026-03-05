@@ -17,6 +17,15 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 
+interface FISerie {
+  serie: string;
+  moneda: string;
+  valor_cuota: number;
+  fecha: string;
+  patrimonio: number;
+  aportantes: string;
+}
+
 interface FIFund {
   rut: string;
   name: string;
@@ -24,12 +33,9 @@ interface FIFund {
   tipo: string;
   currency: string;
   categoriaAcafi: string;
-  lastValueCuota: number;
-  date: string;
-  serie: string;
-  totalInstruments: number;
-  topIssuers: { name: string; percentage: number; instrument: string }[];
-  assetClassDist: Record<string, number>;
+  series: FISerie[];
+  nSeries: number;
+  ultimoPeriodoCartera: string;
 }
 
 interface FIFundsResponse {
@@ -70,6 +76,11 @@ function shortenAdmin(name: string): string {
     NEVASA: "Nevasa",
     LANDMARK: "Landmark",
     SURA: "SURA",
+    QUEST: "Quest",
+    ZURICH: "Zurich",
+    ITAU: "Itaú",
+    SCOTIA: "Scotiabank",
+    SANTANDER: "Santander",
   };
   for (const [key, short] of Object.entries(knownShort)) {
     if (upper.includes(key)) return short;
@@ -134,20 +145,12 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
             {fund.currency || "CLP"}
           </Text>
         </View>
-        <View style={[s.badge, { backgroundColor: isDark ? "rgba(16,185,129,0.08)" : "rgba(16,185,129,0.05)" }]}>
-          <Ionicons name="pie-chart-outline" size={10} color={Colors.emerald} />
-          <Text style={[s.badgeText, { color: Colors.emerald, fontFamily: "Inter_500Medium" }]}>
-            {String(fund.totalInstruments)} inst.
+        <View style={s.seriesBadge}>
+          <Feather name="layers" size={11} color={colors.textTertiary} />
+          <Text style={[s.badgeText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+            {fund.nSeries} {fund.nSeries === 1 ? "serie" : "series"}
           </Text>
         </View>
-        {fund.serie ? (
-          <View style={s.seriesBadge}>
-            <Feather name="layers" size={11} color={colors.textTertiary} />
-            <Text style={[s.badgeText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
-              {fund.serie}
-            </Text>
-          </View>
-        ) : null}
       </View>
     </Pressable>
   );
@@ -306,7 +309,7 @@ export default function FIFundsListView({
           <Ionicons name="business-outline" size={14} color={Colors.emerald} />
           <Text style={[s.statsText, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
             {scanning
-              ? "Escaneando fondos..."
+              ? "Cargando fondos..."
               : search || selectedAdmin !== "Todos" || selectedTipo !== "Todos" || selectedAcafi !== "Todos"
                 ? `${filteredFunds.length} fondos encontrados`
                 : `Todos los Fondos (${funds.length})`}
@@ -325,9 +328,6 @@ export default function FIFundsListView({
           <ActivityIndicator size="large" color={Colors.emerald} />
           <Text style={[s.centeredText, { color: colors.textSecondary }]}>
             Cargando fondos de inversión...
-          </Text>
-          <Text style={[s.centeredSub, { color: colors.textTertiary }]}>
-            Esto puede tomar unos segundos
           </Text>
         </View>
       </View>
@@ -373,13 +373,8 @@ export default function FIFundsListView({
         <View style={s.centered}>
           <Feather name="search" size={48} color={colors.textTertiary} />
           <Text style={[s.centeredText, { color: colors.textSecondary }]}>
-            {scanning ? "Escaneando fondos de inversión..." : "No se encontraron fondos"}
+            No se encontraron fondos
           </Text>
-          {scanning && (
-            <Text style={[s.centeredSub, { color: colors.textTertiary }]}>
-              El primer escaneo puede tomar unos minutos
-            </Text>
-          )}
         </View>
       }
     />

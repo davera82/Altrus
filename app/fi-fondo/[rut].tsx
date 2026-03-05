@@ -57,19 +57,41 @@ interface FISerieReturn {
   serie: string;
   moneda: string;
   lastDate: string;
+  valorCuota: number | null;
   rentMtd: number | null;
+  rentMtdPrecio: number | null;
   rent3m: number | null;
+  rent3mPrecio: number | null;
   rent6m: number | null;
+  rent6mPrecio: number | null;
   rentYtd: number | null;
+  rentYtdPrecio: number | null;
   rent1a: number | null;
+  rent1aPrecio: number | null;
   rent3a: number | null;
+  rent3aPrecio: number | null;
   rent5a: number | null;
+  rent5aPrecio: number | null;
 }
 
 interface FIReturnsData {
   rut: string;
   series: FISerieReturn[];
   updatedAt: number | null;
+  lastComputed: string | null;
+}
+
+interface FIDividend {
+  fecha: string;
+  factor: number;
+  drop_pct: number;
+  series_affected: string[];
+}
+
+interface FIDividendsData {
+  rut: string;
+  name: string;
+  dividends: FIDividend[];
 }
 
 const PERIOD_LABELS: { key: keyof FISerieReturn; label: string }[] = [
@@ -200,6 +222,12 @@ export default function FIFundDetailScreen() {
   const { data: returnsData, isLoading: returnsLoading } = useQuery<FIReturnsData>({
     queryKey: ["/api/fi-returns", rut || ""],
     staleTime: 1000 * 60 * 15,
+    enabled: !!rut,
+  });
+
+  const { data: dividendsData } = useQuery<FIDividendsData>({
+    queryKey: ["/api/fi-dividendos", rut || ""],
+    staleTime: 1000 * 60 * 30,
     enabled: !!rut,
   });
 
@@ -370,14 +398,20 @@ export default function FIFundDetailScreen() {
                 <View style={st.retDateRow}>
                   <Ionicons name="calendar-outline" size={12} color={colors.textTertiary} />
                   <Text style={[st.returnsMeta, { color: colors.textTertiary }]}>
-                    Último valor cuota: {formatReturnDate(returnsData.series[0]?.lastDate || "")}
+                    Último valor cuota: {returnsData.series[0]?.lastDate || "—"}
                   </Text>
                 </View>
-                {returnsData.updatedAt ? (
+                <View style={st.retDateRow}>
+                  <Ionicons name="shield-checkmark-outline" size={12} color={Colors.emerald} />
+                  <Text style={[st.returnsMeta, { color: Colors.emerald }]}>
+                    Retornos ajustados por dividendos
+                  </Text>
+                </View>
+                {returnsData.lastComputed ? (
                   <View style={st.retDateRow}>
                     <Ionicons name="time-outline" size={12} color={colors.textTertiary} />
                     <Text style={[st.returnsMeta, { color: colors.textTertiary }]}>
-                      Calculado: {new Date(returnsData.updatedAt).toLocaleDateString("es-CL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                      Calculado: {returnsData.lastComputed}
                     </Text>
                   </View>
                 ) : null}
@@ -392,6 +426,36 @@ export default function FIFundDetailScreen() {
             </View>
           )}
         </SectionCard>
+
+        {dividendsData && dividendsData.dividends && dividendsData.dividends.length > 0 && (
+          <SectionCard title="Dividendos Detectados" icon="cash" isDark={isDark}>
+            {dividendsData.dividends.map((div, idx) => (
+              <View key={String(idx)} style={[st.dividendRow, { borderBottomColor: colors.separator }]}>
+                <View style={st.dividendHeader}>
+                  <View style={st.dividendDateBox}>
+                    <Ionicons name="calendar" size={14} color={Colors.emerald} />
+                    <Text style={[st.dividendDate, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
+                      {div.fecha}
+                    </Text>
+                  </View>
+                  <View style={[st.dividendDropBadge, { backgroundColor: "rgba(239,68,68,0.1)" }]}>
+                    <Text style={[st.dividendDropText, { color: "#EF4444", fontFamily: "Inter_600SemiBold" }]}>
+                      {div.drop_pct.toFixed(2)}%
+                    </Text>
+                  </View>
+                </View>
+                <View style={st.dividendDetails}>
+                  <Text style={[st.dividendLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+                    Factor: {div.factor.toFixed(8)}
+                  </Text>
+                  <Text style={[st.dividendLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+                    Series: {div.series_affected.join(", ")}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </SectionCard>
+        )}
 
         <SectionCard title="Información General" icon="information-circle" isDark={isDark}>
           <InfoRow label="Administradora" value={fund.administradora} isDark={isDark} />
@@ -609,4 +673,12 @@ const st = StyleSheet.create({
   centeredText: { fontSize: 16, fontFamily: "Inter_500Medium", textAlign: "center" },
   retryBtn: { paddingHorizontal: 24, paddingVertical: 10, borderRadius: 12, marginTop: 8 },
   retryText: { fontSize: 14, color: "#FFFFFF" },
+  dividendRow: { paddingVertical: 12, borderBottomWidth: 1, gap: 8 },
+  dividendHeader: { flexDirection: "row" as const, justifyContent: "space-between" as const, alignItems: "center" as const },
+  dividendDateBox: { flexDirection: "row" as const, alignItems: "center" as const, gap: 6 },
+  dividendDate: { fontSize: 14 },
+  dividendDropBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  dividendDropText: { fontSize: 12 },
+  dividendDetails: { gap: 2 },
+  dividendLabel: { fontSize: 12 },
 });

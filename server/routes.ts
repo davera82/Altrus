@@ -18,7 +18,7 @@ import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
 import { getValorCuota, getCustomReturn, calculateReturn } from "./valor-cuota-fetcher";
 import { initFIFetcher, getFIFunds, isScanInProgress, getFIScanStatus, scanAllFIFunds } from "./fi-fetcher";
-import { initFIReturns, fetchAndBuildHistory, getFIReturns, getFIReturnsByRut, isComputeInProgress, fetchReturnsForRut } from "./fi-returns-calculator";
+import { initFIReturns, getFIReturnsByRut, fetchReturnsForRut } from "./fi-returns-calculator";
 import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-historico-fetcher";
 import { calculateTWR, computePositionValues, computeDailyAttribution } from "./portfolio-engine";
 import { storage } from "./storage";
@@ -1696,21 +1696,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const funds = getFIFunds();
       const status = getFIScanStatus();
-      const allReturns = getFIReturns();
-
-      const fundsWithReturns = funds.map(f => {
-        const ret = allReturns[f.rut];
-        return {
-          ...f,
-          returns: ret ? ret.series : null,
-        };
-      });
 
       res.json({
-        funds: fundsWithReturns,
+        funds,
         total: funds.length,
         scanning: status.scanning,
-        computingReturns: isComputeInProgress(),
         lastScan: status.lastScan ? new Date(status.lastScan).toISOString() : null,
       });
     } catch (err: any) {
@@ -1737,10 +1727,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/fi-funds/refresh", async (_req, res) => {
     if (isScanInProgress()) {
-      return res.json({ status: "scan_in_progress", message: "Escaneo en curso" });
+      return res.json({ status: "fetch_in_progress", message: "Actualización en curso" });
     }
-    scanAllFIFunds().catch((err) => console.error("[FI-Scan] Refresh scan failed:", err.message));
-    res.json({ status: "started", message: "Escaneo iniciado" });
+    scanAllFIFunds().catch((err) => console.error("[FI-Fetch] Refresh failed:", err.message));
+    res.json({ status: "started", message: "Actualización iniciada" });
+  });
+
+  app.get("/api/fi-dividendos/:rut", async (req, res) => {
+    const rut = req.params.rut;
+    const numericRut = rut.indexOf("-") > 0 ? rut.substring(0, rut.indexOf("-")) : rut;
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      const response = await fetch(`https://FI-API.replit.app/dividendos?rut=${numericRut}`, {
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+      clearTimeout(timeout);
+      if (!response.ok) {
+        return res.json({ rut, dividends: [] });
+      }
+      const data = await response.json();
+      const fundData = data.funds?.[numericRut];
+      res.json({
+        rut,
+        name: fundData?.name || "",
+        dividends: fundData?.dividends || [],
+      });
+    } catch (err: any) {
+      console.error(`[FI-API] Error fetching dividendos ${rut}:`, err.message);
+      res.json({ rut, dividends: [] });
+    }
   });
 
   app.get("/api/fi-health", async (_req, res) => {
