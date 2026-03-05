@@ -819,7 +819,7 @@ const styles = StyleSheet.create({
   header: { paddingBottom: 20, paddingHorizontal: 20 },
   headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
-  headerLogo: { height: 60, width: 180, marginBottom: 4 },
+  headerLogo: { height: 60, width: 180, marginBottom: 4, alignSelf: "flex-start" },
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
   headerStats: { flexDirection: "row", gap: 16 },
   headerStat: { alignItems: "center" },
