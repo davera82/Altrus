@@ -460,16 +460,6 @@ export default function DashboardScreen() {
         <View style={styles.headerContent}>
           <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
             <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-                {fechaCierre ? `Datos al cierre del ${fechaCierre}` : "Fondos Mutuos Chile"}
-              </Text>
-              {fechaStats ? (
-                <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 2, opacity: 0.7 }]}>
-                  Indicadores de riesgo al {fechaStats}
-                </Text>
-              ) : null}
-            </View>
           </View>
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>
@@ -825,7 +815,7 @@ const styles = StyleSheet.create({
   header: { paddingBottom: 20, paddingHorizontal: 20 },
   headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
-  headerLogo: { height: 50, width: 50, borderRadius: 8, marginRight: 12 },
+  headerLogo: { height: 70, width: 70, borderRadius: 10, marginRight: 12 },
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
   headerStats: { flexDirection: "row", gap: 16 },
   headerStat: { alignItems: "center" },
