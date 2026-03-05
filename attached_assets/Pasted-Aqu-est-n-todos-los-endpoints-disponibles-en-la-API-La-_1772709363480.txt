@@ -1,0 +1,66 @@
+Aquí están todos los endpoints disponibles en la API. La base URL es https://FI-API.replit.app.
+
+Listado de fondos
+GET /fondos
+Lista todos los fondos vigentes (959) con tipo, categoría ACAFI, moneda y series de cuotas.
+
+Filtros opcionales:
+
+?categoria=Deuda — filtra por categoría ACAFI (búsqueda parcial)
+?tipo=Rescatable o ?tipo=No Rescatable — filtra por tipo (exacto)
+?administradora=Banchile — filtra por administradora (búsqueda parcial)
+GET /fondos/{rut}
+Detalle de un fondo específico con todas sus series.
+Ejemplo: GET /fondos/9280
+
+Cartera de inversión
+GET /portfolio/{rut}
+Composición de la cartera, patrimonio, top emisores, distribución por clase de activo.
+Ejemplo: GET /portfolio/9280
+
+Valores cuota históricos
+GET /valor-cuota/{rut}
+Valores cuota diarios de todas las series (3 años de historia).
+
+Filtros opcionales:
+
+?serie=BCI — filtra por serie específica
+?desde=2025-01-01 — filtra desde una fecha (formato YYYY-MM-DD o DD/MM/YYYY)
+Ejemplo: GET /valor-cuota/9280?serie=BCI&desde=2025-01-01
+
+Rentabilidades
+GET /rentabilidades
+Rentabilidades precalculadas de todos los fondos.
+
+Filtros opcionales:
+
+?rut=9280 — filtra por RUT
+?categoria=Deuda — filtra por categoría ACAFI
+Períodos: MTD, YTD, 3M, 6M, 1A, 3A, 5A. Cada período incluye:
+
+valor — retorno total (ajustado por dividendos)
+valor_precio — retorno solo por precio
+GET /rentabilidades/{rut}
+Rentabilidades de un fondo específico.
+Ejemplo: GET /rentabilidades/9280
+
+Dividendos
+GET /dividendos
+Dividendos detectados automáticamente en todos los fondos.
+
+Filtro opcional:
+
+?rut=9280 — filtra por fondo específico
+Incluye fecha, factor de ajuste, porcentaje de caída y series afectadas.
+
+Administración
+GET /health
+Estado del servicio: fondos indexados y entradas en caché.
+
+POST /admin/refresh
+Trigger manual para iniciar scraping y recálculo de rentabilidades (responde inmediatamente, el proceso corre en background).
+
+GET /docs
+Documentación Swagger auto-generada con todos los endpoints y schemas.
+
+Todos los endpoints responden en JSON y usan el número de RUT del fondo sin dígito verificador (ejemplo: 9280, no 9280-0).
