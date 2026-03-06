@@ -590,35 +590,6 @@ export default function FondoDetailScreen() {
           )}
         </View>
 
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-          <View style={styles.sectionHeader}>
-            <Feather name="target" size={18} color={Colors.emerald} />
-            <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-              Benchmark de Referencia
-            </Text>
-          </View>
-          <View style={styles.benchmarkBox}>
-            <Ionicons name="analytics" size={20} color={Colors.emerald} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.benchmarkName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
-                {fondo.benchmark}
-              </Text>
-              <Text style={[styles.benchmarkSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-                Indice de referencia estimado segun categoria
-              </Text>
-            </View>
-          </View>
-          <View style={[styles.benchmarkMeta, { borderTopColor: colors.separator }]}>
-            <View style={styles.benchmarkMetaItem}>
-              <Text style={[styles.benchmarkMetaLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>Categoria</Text>
-              <Text style={[styles.benchmarkMetaValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>{fondo.categoriaDetalle}</Text>
-            </View>
-            <View style={styles.benchmarkMetaItem}>
-              <Text style={[styles.benchmarkMetaLabel, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>Moneda</Text>
-              <Text style={[styles.benchmarkMetaValue, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>{fondo.moneda}</Text>
-            </View>
-          </View>
-        </View>
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
@@ -1243,13 +1214,6 @@ const styles = StyleSheet.create({
   perfStars: { flexDirection: "row", gap: 2, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
   perfLabel: { fontSize: 14 },
   perfSub: { fontSize: 11, marginTop: 6 },
-  benchmarkBox: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
-  benchmarkName: { fontSize: 16 },
-  benchmarkSub: { fontSize: 11, marginTop: 2 },
-  benchmarkMeta: { flexDirection: "row", borderTopWidth: 1, paddingTop: 14, marginTop: 12 },
-  benchmarkMetaItem: { flex: 1 },
-  benchmarkMetaLabel: { fontSize: 11, marginBottom: 4 },
-  benchmarkMetaValue: { fontSize: 13 },
   compBar: { flexDirection: "row", height: 16, borderRadius: 8, overflow: "hidden" as const, gap: 2 },
   compSegment: { borderRadius: 4 },
   compLegend: { flexDirection: "row", flexWrap: "wrap" as const, gap: 12, marginTop: 14 },
