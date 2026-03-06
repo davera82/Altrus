@@ -18,21 +18,21 @@ function NativeTabLayout() {
         <Icon sf={{ default: "trophy", selected: "trophy.fill" }} md="emoji_events" />
         <Label>Ranking</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="comparador">
-        <Icon sf={{ default: "arrow.left.arrow.right", selected: "arrow.left.arrow.right" }} md="compare_arrows" />
-        <Label>Comparar</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="mercados">
-        <Icon sf={{ default: "chart.line.uptrend.xyaxis", selected: "chart.line.uptrend.xyaxis" }} md="show_chart" />
-        <Label>Mercados</Label>
-      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="carteras">
         <Icon sf={{ default: "briefcase", selected: "briefcase.fill" }} md="business_center" />
         <Label>Carteras</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="mercados">
+        <Icon sf={{ default: "chart.line.uptrend.xyaxis", selected: "chart.line.uptrend.xyaxis" }} md="show_chart" />
+        <Label>Mercado</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="educacion">
         <Icon sf={{ default: "book", selected: "book.fill" }} md="school" />
         <Label>Aprende</Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="comparador" hidden>
+        <Icon sf={{ default: "arrow.left.arrow.right", selected: "arrow.left.arrow.right" }} md="compare_arrows" />
+        <Label>Comparar</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -99,24 +99,6 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="comparador"
-        options={{
-          title: "Comparar",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="git-compare" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="mercados"
-        options={{
-          title: "Mercados",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trending-up" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="carteras"
         options={{
           title: "Carteras",
@@ -126,11 +108,30 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
+        name="mercados"
+        options={{
+          title: "Mercado",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="trending-up" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="educacion"
         options={{
           title: "Aprende",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="school" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="comparador"
+        options={{
+          href: null,
+          title: "Comparar",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="git-compare" size={size} color={color} />
           ),
         }}
       />
