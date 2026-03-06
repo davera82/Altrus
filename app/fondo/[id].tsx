@@ -464,8 +464,8 @@ export default function FondoDetailScreen() {
           <InfoRow label="AGF" value={selectedSerie.agf} isDark={isDark} />
           <InfoRow label="Serie" value={selectedSerie.serie} isDark={isDark} />
           <InfoRow label="Clase Inversionista" value={selectedSerie.claseInversionista} isDark={isDark} />
-          <InfoRow label="Categoría" value={selectedSerie.categoriaDetalle} isDark={isDark} />
-          <InfoRow label="Tipo" value={selectedSerie.categoria} isDark={isDark} />
+          <InfoRow label="Tipo de Fondo" value={selectedSerie.categoria} isDark={isDark} />
+          <InfoRow label="Cat. AAFM" value={selectedSerie.categoriaDetalle} isDark={isDark} />
           <InfoRow label="Moneda" value={fondo.moneda} isDark={isDark} />
           <InfoRow label="Patrimonio" value={formatPatrimonio(selectedSerie.patrimonio, fondo.moneda)} isDark={isDark} />
           {fondo.tipoFondo && (

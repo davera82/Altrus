@@ -43,7 +43,7 @@ const SORT_OPTIONS: { key: SortField; label: string }[] = [
   { key: "rent5a", label: "5A" },
 ];
 
-const CATEGORIES = ["Todas", "Money Market", "Deuda", "Accionario", "Balanceado", "Libre Inversión", "Estructurado", "Inv. Calificados", "Otros"];
+const CATEGORIES = ["Todas", "Libre Inversión", "Capitalización", "Deuda < 90 días", "Deuda > 365 días", "Deuda < 365 días", "Estructurados", "Mixto", "Inv. Calificados"];
 
 const MONEDAS = ["Todas", "CLP", "USD"];
 
@@ -395,7 +395,7 @@ export default function RankingScreen() {
 
         <View style={styles.filterGroup}>
           <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
-            Categoria
+            Tipo de Fondo
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
             {CATEGORIES.map((cat) => (
@@ -432,7 +432,7 @@ export default function RankingScreen() {
 
         <View style={styles.filterGroup}>
           <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
-            Categoría AAFM
+            Cat. AAFM
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
             {catAafmChips.map((cat) => (

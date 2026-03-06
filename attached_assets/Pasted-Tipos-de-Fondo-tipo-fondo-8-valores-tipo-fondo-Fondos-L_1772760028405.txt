@@ -1,0 +1,62 @@
+Tipos de Fondo (tipo_fondo) — 8 valores
+tipo_fondo	Fondos
+Libre Inversión	221
+Capitalización	71
+Deuda < 90 días	50
+Deuda > 365 días	44
+Deuda < 365 días	24
+Estructurados	13
+Mixto	13
+Inv. Calificados	6
+Categorías detalladas (categoria → categoria_descripcion) — 31 códigos
+Código	Descripción	Fondos
+FDOBALCON	Balanceado Conservador	39
+FDOBALMOD	Balanceado Moderado	36
+RF<90NAC	Deuda < 90 Días Nac.	34
+FDOBALAGR	Balanceado Agresivo	31
+FDOACCNACLC	Accionario Nac. Large Cap	26
+FDOACCDES	Accionario Desarrollado	22
+RF<365NCLP	Deuda < 365 Días Nac. En Pesos	21
+RF>365INTMEMER	Deuda > 365 Días Int. Mercados Emergentes	18
+RF>365OF	Deuda > 365 Días Orig. Flex	18
+FDOACCEEUU	Accionario EEUU	18
+RF>365INTMINT	Deuda > 365 Días Int. Mercados Int.	17
+RF<90INTUSD	Deuda < 90 Días Int. Dolar	16
+RF>365NUF<3	Deuda > 365 Días Nac. UF < 3 Años	16
+RF>365NUF>3<5	Deuda > 365 Días Nac. UF > 3 y ≤5 Años	16
+FDOESTNOACC	Estructurado No Accionario	14
+FDOACCALAT	Accionario America Latina	13
+SC	Sin Categoría	12
+RF>365NUF>5	Deuda > 365 Días Nac. UF > 5 Años	10
+FDOACCEME	Accionario Emergente	10
+RF<365NUF	Deuda < 365 Días Nac. En UF	10
+RF>365NCLP	Deuda > 365 Días Nac. Pesos	10
+FDOACCEUR	Accionario Europa Desarrollado	9
+FDOACCAEME	Accionario Asia Emergente	7
+FDOICALDEU	Inv. Calificados Títulos De Deuda	6
+RF<365INT	(sin descripción)	4
+FDOACCNACO	(sin descripción)	2
+FDOACCBRA	(sin descripción)	2
+FDOACCSECT	(sin descripción)	2
+FDOICALNAC	(sin descripción)	1
+FDOACCEEME	(sin descripción)	1
+FDOICALINT	(sin descripción)	1
+(7 códigos no tienen descripción porque la AAFM no las incluye en su mapeo)
+
+Cómo tu otra app puede consumirlos
+Todos los endpoints FFMM devuelven los 3 campos por fondo. Tu app puede:
+
+1. Obtener los 3 campos de cualquier fondo:
+
+GET /ffmm/{rut}
+GET /ffmm/rentabilidades/{rut}
+GET /ffmm/stats/{rut}
+Cada respuesta incluye: tipo_fondo, categoria, categoria_descripcion.
+
+2. Filtrar fondos por cualquiera de los 3 campos usando ?categoria=:
+
+GET /ffmm?categoria=Capitalización          → filtra por tipo_fondo
+GET /ffmm?categoria=FDOACCALAT              → filtra por código AAFM
+GET /ffmm?categoria=Accionario              → filtra por descripción
+GET /ffmm/rentabilidades?categoria=Deuda    → misma lógica
+GET /ffmm/stats?categoria=Balanceado        → misma lógica

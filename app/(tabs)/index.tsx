@@ -24,7 +24,7 @@ import { useFondos } from "@/lib/fondos-context";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
 import FIFundsListView from "@/components/FIFundSection";
 
-const ALL_CATS = ["Todas", "Money Market", "Deuda", "Accionario", "Balanceado", "Libre Inversión", "Estructurado", "Inv. Calificados", "Otros"];
+const ALL_CATS = ["Todas", "Libre Inversión", "Capitalización", "Deuda < 90 días", "Deuda > 365 días", "Deuda < 365 días", "Estructurados", "Mixto", "Inv. Calificados"];
 
 
 const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({
@@ -516,7 +516,7 @@ export default function DashboardScreen() {
 
         <View style={styles.filterGroup}>
           <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
-            Categoría
+            Tipo de Fondo
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
             {ALL_CATS.map((cat) => (
@@ -553,7 +553,7 @@ export default function DashboardScreen() {
 
         <View style={styles.filterGroup}>
           <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
-            Categoría AAFM
+            Cat. AAFM
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
             {catAafmChips.map((cat) => (

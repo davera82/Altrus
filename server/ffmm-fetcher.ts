@@ -58,7 +58,9 @@ interface FIFund {
   rut: string;
   name: string;
   administradora: string;
+  tipo_fondo: string;
   categoria: string;
+  categoria_descripcion: string;
   moneda: string;
   patrimonio: string | number | null;
   n_series: number;
@@ -113,44 +115,6 @@ interface FIStatsResponse {
       moneda: string;
     }>;
   }>;
-}
-
-function mapCategoriaFromFI(categoria: string): string {
-  if (!categoria) return "Otros";
-  const c = categoria.toLowerCase();
-  if (c.includes("< 90") || c.includes("money market") || c.includes("mercado monetario") || c.includes("corto plazo")) return "Money Market";
-  if (c.includes("deuda") || c.includes("rf")) return "Deuda";
-  if (c.includes("estructurado")) return "Estructurado";
-  if (c === "capitalización" || c.includes("accionario")) return "Accionario";
-  if (c === "mixto" || c.includes("balanceado")) return "Balanceado";
-  if (c === "libre inversión") return "Libre Inversión";
-  if (c.includes("inv. calificados") || c.includes("inversionistas calificados")) return "Inv. Calificados";
-  return "Otros";
-}
-
-function mapTipoInversion(categoriaDetalle: string, fundName: string): "Nacional" | "Internacional" | "Money Market" | "Otros" {
-  const c = categoriaDetalle.toLowerCase();
-  const n = fundName.toLowerCase();
-  if (c.includes("< 90") || c.includes("money market") || c.includes("mercado monetario") || c.includes("corto plazo")) return "Money Market";
-
-  const intlKeywords = ["internacional", "global", "eeuu", "ee.uu", "europa", "asia",
-    "emergente", "desarrollado", "america latina", "latam", "brasil", "sectorial",
-    "emerging", "world", "japan", "china", "india", "us equity", "s&p"];
-  const naclKeywords = ["nacional", "chile", "chileno", "chilena", "local"];
-
-  for (const kw of intlKeywords) {
-    if (c.includes(kw) || n.includes(kw)) return "Internacional";
-  }
-  if (/\bint\b/.test(c) || /\bint\./.test(c) || /\bint\b/.test(n) || /\bint\./.test(n)) return "Internacional";
-
-  for (const kw of naclKeywords) {
-    if (c.includes(kw) || n.includes(kw)) return "Nacional";
-  }
-  if (/\bnac\b/.test(c) || /\bnac\./.test(c) || /\bnac\b/.test(n) || /\bnac\./.test(n)) return "Nacional";
-
-  if (c.includes("deuda") || c.includes("< 365") || c.includes("> 365")) return "Nacional";
-
-  return "Otros";
 }
 
 function mapClaseInversionista(isInstitutional: boolean, tipo: string): string {
@@ -208,7 +172,8 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
 
     const rentFund = rentResponse.funds[rut];
     const statsFund = statsResponse.funds[rut];
-    const categoriaDetalle = fund.categoria || "";
+    const tipoFondoAPI = fund.tipo_fondo || "";
+    const categoriaDescAPI = fund.categoria_descripcion || fund.categoria || "";
     const patrimonio = fund.patrimonio != null ? parseFloat(String(fund.patrimonio)) : null;
 
     const seriesFromFund = fund.series || [];
@@ -261,8 +226,8 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
         serie: serieName,
         nombre: fund.name || "",
         agf: fund.administradora || rentFund?.administradora || "",
-        categoria: mapCategoriaFromFI(categoriaDetalle),
-        categoriaDetalle,
+        categoria: tipoFondoAPI || "Otros",
+        categoriaDetalle: categoriaDescAPI,
         claseInversionista: mapClaseInversionista(isInstitutional, tipo),
         serieDigital: false,
         fechaReporte: todayStr,
@@ -287,7 +252,7 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
         patrimonio: patrimonio !== null && !isNaN(patrimonio) ? patrimonio : null,
         minAmount: minAmount !== null && !isNaN(minAmount) ? minAmount : null,
         minAmountMoneda: serieMoneda,
-        tipoInversion: mapTipoInversion(categoriaDetalle, fund.name || ""),
+        tipoInversion: "Otros",
         fechaStats: undefined,
         fechaInicio: null,
         tipoFondo: null,
