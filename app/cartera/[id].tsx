@@ -638,10 +638,12 @@ export default function PortfolioDetailScreen() {
           <TouchableOpacity
             onPress={() => refetch()}
             style={{ marginTop: 20, backgroundColor: Colors.emerald, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 }}
+            accessibilityLabel="Reintentar carga de cartera"
+            accessibilityRole="button"
           >
             <Text style={{ color: "#FFF", fontFamily: "Inter_600SemiBold", fontSize: 14 }}>Reintentar</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12 }}>
+          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12 }} accessibilityLabel="Volver" accessibilityRole="button">
             <Text style={{ color: Colors.emerald, fontFamily: "Inter_500Medium", fontSize: 14 }}>Volver</Text>
           </TouchableOpacity>
         </View>
@@ -725,7 +727,7 @@ export default function PortfolioDetailScreen() {
 
       <View style={[styles.header, { backgroundColor: colors.headerBg, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
         <View style={styles.headerRow}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Volver" accessibilityRole="button">
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>
@@ -735,7 +737,7 @@ export default function PortfolioDetailScreen() {
               {metrics.dolarObservado ? ` · USD ${metrics.dolarObservado.toFixed(0)}` : ""}
             </Text>
           </View>
-          <TouchableOpacity onPress={handleOpenAdmin} style={styles.gearBtn}>
+          <TouchableOpacity onPress={handleOpenAdmin} style={styles.gearBtn} accessibilityLabel="Opciones de cartera" accessibilityRole="button">
             <Ionicons name="settings-outline" size={20} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
@@ -832,6 +834,8 @@ export default function PortfolioDetailScreen() {
               style={[styles.customCalcBtn, { opacity: customFrom && customTo ? 1 : 0.5 }]}
               onPress={handleCustomReturns}
               disabled={!customFrom || !customTo || customLoading}
+              accessibilityLabel="Calcular rentabilidad personalizada"
+              accessibilityRole="button"
             >
               {customLoading ? (
                 <ActivityIndicator size="small" color="#FFF" />

@@ -97,6 +97,9 @@ function FilterChip({ label, isActive, onPress, isDark }: { label: string; isAct
   return (
     <Pressable
       onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isActive }}
       style={[
         styles.filterChip,
         {
@@ -299,6 +302,8 @@ export default function ComparadorScreen() {
                     setModalVisible(true);
                   }
                 }}
+                accessibilityLabel={fondo ? `Fondo ${fondo.nombre}, toca para remover` : `Espacio ${idx + 1}, agregar fondo`}
+                accessibilityRole="button"
                 style={[
                   styles.slotCard,
                   {
@@ -317,7 +322,7 @@ export default function ComparadorScreen() {
                       >
                         {fondo.nombre}
                       </Text>
-                      <Pressable onPress={() => removeFondo(fondo.foRun)} hitSlop={8}>
+                      <Pressable onPress={() => removeFondo(fondo.foRun)} hitSlop={8} accessibilityLabel={`Remover ${fondo.nombre}`} accessibilityRole="button">
                         <Feather name="x-circle" size={18} color={colors.textTertiary} />
                       </Pressable>
                     </View>
@@ -676,7 +681,7 @@ export default function ComparadorScreen() {
               <Text style={[styles.modalTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
                 Seleccionar Fondo
               </Text>
-              <Pressable onPress={closeModal} testID="modal-close">
+              <Pressable onPress={closeModal} testID="modal-close" accessibilityLabel="Cerrar selección de fondo" accessibilityRole="button">
                 <Feather name="x" size={24} color={colors.text} />
               </Pressable>
             </View>
@@ -699,7 +704,7 @@ export default function ComparadorScreen() {
                 testID="modal-search-input"
               />
               {modalSearch.length > 0 && (
-                <Pressable onPress={() => { setModalSearch(""); setDebouncedSearch(""); }}>
+                <Pressable onPress={() => { setModalSearch(""); setDebouncedSearch(""); }} accessibilityLabel="Limpiar búsqueda" accessibilityRole="button">
                   <Feather name="x" size={16} color={colors.textTertiary} />
                 </Pressable>
               )}
@@ -758,7 +763,7 @@ export default function ComparadorScreen() {
               </View>
 
               {hasActiveFilters && (
-                <Pressable onPress={() => { setFilterAgf("Todos"); setFilterCategoria("Todas"); setFilterMoneda("Todas"); }} style={styles.clearFiltersBtn}>
+                <Pressable onPress={() => { setFilterAgf("Todos"); setFilterCategoria("Todas"); setFilterMoneda("Todas"); }} style={styles.clearFiltersBtn} accessibilityLabel="Limpiar filtros" accessibilityRole="button">
                   <Feather name="x" size={14} color={Colors.emerald} />
                   <Text style={[styles.clearFiltersText, { fontFamily: "Inter_500Medium" }]}>Limpiar filtros</Text>
                 </Pressable>
@@ -785,6 +790,8 @@ export default function ComparadorScreen() {
                     { borderBottomColor: colors.separator },
                   ]}
                   testID={`modal-fund-${item.foRun}`}
+                  accessibilityLabel={`Seleccionar ${item.nombre}, ${item.agf}`}
+                  accessibilityRole="button"
                 >
                   <View pointerEvents="none" style={{ flex: 1 }}>
                     <Text style={[styles.modalItemName, { color: colors.text, fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>

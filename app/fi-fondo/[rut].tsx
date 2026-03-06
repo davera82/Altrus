@@ -253,7 +253,7 @@ export default function FIFundDetailScreen() {
           colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
           style={[st.header, { paddingTop: insets.top + webTopPadding + 12 }]}
         >
-          <Pressable onPress={handleBack} style={st.backBtn}>
+          <Pressable onPress={handleBack} style={st.backBtn} accessibilityRole="button" accessibilityLabel="Volver">
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
           </Pressable>
           <Text style={[st.headerTitle, { fontFamily: "Inter_600SemiBold" }]}>Fondo de Inversión</Text>
@@ -274,7 +274,7 @@ export default function FIFundDetailScreen() {
           colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
           style={[st.header, { paddingTop: insets.top + webTopPadding + 12 }]}
         >
-          <Pressable onPress={handleBack} style={st.backBtn}>
+          <Pressable onPress={handleBack} style={st.backBtn} accessibilityRole="button" accessibilityLabel="Volver">
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
           </Pressable>
           <Text style={[st.headerTitle, { fontFamily: "Inter_600SemiBold" }]}>Fondo de Inversión</Text>
@@ -285,7 +285,7 @@ export default function FIFundDetailScreen() {
           <Text style={[st.centeredText, { color: colors.textSecondary }]}>
             No se encontró información para este fondo
           </Text>
-          <Pressable onPress={handleBack} style={[st.retryBtn, { backgroundColor: Colors.emerald }]}>
+          <Pressable onPress={handleBack} style={[st.retryBtn, { backgroundColor: Colors.emerald }]} accessibilityRole="button" accessibilityLabel="Volver">
             <Text style={[st.retryText, { fontFamily: "Inter_600SemiBold" }]}>Volver</Text>
           </Pressable>
         </View>
@@ -309,7 +309,7 @@ export default function FIFundDetailScreen() {
           colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
           style={[st.header, { paddingTop: insets.top + webTopPadding + 12 }]}
         >
-          <Pressable onPress={handleBack} style={st.backBtn} testID="fi-detail-back">
+          <Pressable onPress={handleBack} style={st.backBtn} testID="fi-detail-back" accessibilityRole="button" accessibilityLabel="Volver">
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
           </Pressable>
           <Text style={[st.headerTitle, { fontFamily: "Inter_600SemiBold" }]} numberOfLines={1}>

@@ -103,6 +103,8 @@ export default function CarterasScreen() {
       style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
       onPress={() => router.push(`/cartera/${item.id}`)}
       activeOpacity={0.7}
+      accessibilityLabel={`Cartera ${item.name}, ${item.holdingsCount} fondos`}
+      accessibilityRole="button"
     >
       <View style={styles.cardHeader}>
         <View style={styles.cardIcon}>
@@ -114,7 +116,7 @@ export default function CarterasScreen() {
             <Text style={[styles.cardDesc, { color: colors.textSecondary }]} numberOfLines={1}>{item.description}</Text>
           ) : null}
         </View>
-        <TouchableOpacity onPress={() => handleDelete(item.id, item.name)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+        <TouchableOpacity onPress={() => handleDelete(item.id, item.name)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityLabel={`Eliminar cartera ${item.name}`} accessibilityRole="button">
           <Ionicons name="trash-outline" size={18} color={colors.textTertiary} />
         </TouchableOpacity>
       </View>
@@ -168,6 +170,8 @@ export default function CarterasScreen() {
             onPress={() => setShowCreate(true)}
             activeOpacity={0.7}
             testID="create-portfolio-btn"
+            accessibilityLabel="Crear nueva cartera"
+            accessibilityRole="button"
           >
             <Ionicons name="add" size={22} color="#FFFFFF" />
           </TouchableOpacity>
@@ -220,12 +224,18 @@ export default function CarterasScreen() {
               <TouchableOpacity
                 style={[styles.currencyOption, { backgroundColor: newCurrency === "CLP" ? Colors.emerald : colors.searchBg, borderColor: newCurrency === "CLP" ? Colors.emerald : colors.searchBorder }]}
                 onPress={() => setNewCurrency("CLP")}
+                accessibilityLabel="Moneda CLP Pesos"
+                accessibilityRole="button"
+                accessibilityState={{ selected: newCurrency === "CLP" }}
               >
                 <Text style={[styles.currencyOptionText, { color: newCurrency === "CLP" ? "#FFF" : colors.text }]}>CLP (Pesos)</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.currencyOption, { backgroundColor: newCurrency === "USD" ? Colors.emerald : colors.searchBg, borderColor: newCurrency === "USD" ? Colors.emerald : colors.searchBorder }]}
                 onPress={() => setNewCurrency("USD")}
+                accessibilityLabel="Moneda USD Dólares"
+                accessibilityRole="button"
+                accessibilityState={{ selected: newCurrency === "USD" }}
               >
                 <Text style={[styles.currencyOptionText, { color: newCurrency === "USD" ? "#FFF" : colors.text }]}>USD (Dólares)</Text>
               </TouchableOpacity>
@@ -234,6 +244,8 @@ export default function CarterasScreen() {
               <TouchableOpacity
                 style={[styles.modalBtn, { backgroundColor: colors.searchBg }]}
                 onPress={() => { setShowCreate(false); setNewName(""); setNewDesc(""); }}
+                accessibilityLabel="Cancelar creación de cartera"
+                accessibilityRole="button"
               >
                 <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Cancelar</Text>
               </TouchableOpacity>
@@ -241,6 +253,8 @@ export default function CarterasScreen() {
                 style={[styles.modalBtn, { backgroundColor: Colors.emerald, opacity: newName.trim() ? 1 : 0.5 }]}
                 onPress={() => newName.trim() && createMutation.mutate({ name: newName.trim(), description: newDesc.trim(), inceptionDate: newDate || null, currency: newCurrency })}
                 disabled={!newName.trim() || createMutation.isPending}
+                accessibilityLabel="Crear cartera"
+                accessibilityRole="button"
               >
                 {createMutation.isPending ? (
                   <ActivityIndicator size="small" color="#FFF" />

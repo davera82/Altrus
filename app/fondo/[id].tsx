@@ -93,6 +93,9 @@ function SerieCard({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityLabel={`Serie ${serie.serie}, ${serie.claseInversionista}`}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
       style={[
         styles.serieChip,
         {
@@ -267,6 +270,8 @@ function ReglamentoButton({ foRun, isDark, colors }: { foRun: number; isDark: bo
     <Pressable
       onPress={handlePress}
       disabled={loading}
+      accessibilityLabel="Ver Reglamento Interno en PDF"
+      accessibilityRole="link"
       style={({ pressed }) => [
         styles.folletoButton,
         {
@@ -362,6 +367,8 @@ export default function FondoDetailScreen() {
           <Pressable
             onPress={() => router.back()}
             style={[styles.backButton, { backgroundColor: Colors.emerald }]}
+            accessibilityLabel="Volver"
+            accessibilityRole="button"
           >
             <Text style={[styles.backButtonText, { fontFamily: "Inter_600SemiBold" }]}>Volver</Text>
           </Pressable>
@@ -387,6 +394,8 @@ export default function FondoDetailScreen() {
             }}
             style={styles.navButton}
             hitSlop={12}
+            accessibilityLabel="Volver"
+            accessibilityRole="button"
           >
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
           </Pressable>

@@ -239,6 +239,8 @@ const NewsCard = React.memo(({ item, colors, isDark }: { item: NewsItem; colors:
   return (
     <Pressable
       onPress={handlePress}
+      accessibilityRole="link"
+      accessibilityLabel={`${item.title}, fuente ${item.source}`}
       style={({ pressed }) => [
         styles.newsCard,
         { backgroundColor: colors.card, borderColor: colors.cardBorder, opacity: pressed ? 0.85 : 1 },

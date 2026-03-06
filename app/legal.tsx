@@ -31,30 +31,31 @@ const sections: LegalSection[] = [
   {
     id: "privacy",
     icon: "lock-closed-outline",
-    title: "Politica de Privacidad",
+    title: "Política de Privacidad",
     paragraphs: [
-      "Altrus respeta su privacidad. Esta aplicacion no requiere registro, autenticacion ni creacion de cuentas de usuario.",
-      "Datos almacenados: La unica informacion que se almacena son las carteras de inversion que usted crea voluntariamente dentro de la aplicacion (nombres de cartera, fondos seleccionados, montos y fechas de transacciones). Estos datos se guardan en un servidor seguro y no estan vinculados a ningun dato personal identificable.",
-      "Datos NO recopilados: No recopilamos nombre, correo electronico, telefono, ubicacion, identificadores del dispositivo ni ningun otro dato personal. No utilizamos cookies de seguimiento, analytics de terceros ni herramientas de perfilamiento.",
-      "Comparticion de datos: No compartimos, vendemos ni transferimos datos a terceros. Los datos financieros mostrados (rentabilidades, TAC, composicion de cartera) provienen de fuentes publicas oficiales y no contienen informacion personal.",
+      "Altrus respeta su privacidad. Esta aplicación no requiere registro, autenticación ni creación de cuentas de usuario.",
+      "Datos almacenados: La única información que se almacena son las carteras de inversión que usted crea voluntariamente dentro de la aplicación (nombres de cartera, fondos seleccionados, montos y fechas de transacciones). Estos datos se guardan en un servidor seguro y no están vinculados a ningún dato personal identificable.",
+      "Datos NO recopilados: No recopilamos nombre, correo electrónico, teléfono, ubicación, identificadores del dispositivo ni ningún otro dato personal. No utilizamos cookies de seguimiento, analytics de terceros ni herramientas de perfilamiento.",
+      "Asistente de IA: La aplicación incluye un asistente conversacional impulsado por OpenAI. Las consultas que usted realice al asistente se envían a los servidores de OpenAI para generar respuestas. No se envían datos personales identificables; solo el texto de su consulta y el contexto financiero público necesario para responder. OpenAI no utiliza estos datos para entrenar sus modelos. Para más información, consulte la política de privacidad de OpenAI en https://openai.com/policies/privacy-policy.",
+      "Compartición de datos: No compartimos, vendemos ni transferimos datos a terceros. Los datos financieros mostrados (rentabilidades, TAC, composición de cartera) provienen de fuentes públicas oficiales y no contienen información personal.",
       "Seguridad: Los datos se transmiten mediante conexiones cifradas (HTTPS/TLS). El almacenamiento en servidor utiliza bases de datos con acceso restringido.",
-      "Ley N° 19.628 sobre Proteccion de la Vida Privada: Al no recopilar datos personales, esta aplicacion cumple con el marco regulatorio chileno de proteccion de datos. Usted puede eliminar todos los datos almacenados en cualquier momento desde esta pantalla.",
-      "Cambios a esta politica: Cualquier modificacion sera reflejada en esta seccion con la fecha de actualizacion correspondiente.",
-      "Ultima actualizacion: 25 de febrero de 2026.",
+      "Ley N° 19.628 sobre Protección de la Vida Privada: Al no recopilar datos personales, esta aplicación cumple con el marco regulatorio chileno de protección de datos. Usted puede eliminar todos los datos almacenados en cualquier momento desde esta pantalla.",
+      "Cambios a esta política: Cualquier modificación será reflejada en esta sección con la fecha de actualización correspondiente.",
+      "Última actualización: 6 de marzo de 2026.",
     ],
   },
   {
     id: "terms",
     icon: "document-text-outline",
-    title: "Terminos de Uso",
+    title: "Términos de Uso",
     paragraphs: [
-      "Altrus es una herramienta informativa y educativa. Al utilizar esta aplicacion, usted acepta los siguientes terminos:",
-      "1. Proposito informativo: La informacion presentada es de caracter referencial. No constituye una oferta, solicitud, recomendacion ni asesoria de inversion en los terminos de la Ley N° 18.045 de Mercado de Valores ni de la Ley N° 20.712 de Fondos Mutuos.",
-      "2. No somos entidad regulada: Altrus no es una administradora de fondos mutuos, corredora de bolsa, agente de valores ni entidad regulada por la Comision para el Mercado Financiero (CMF).",
-      "3. Riesgo de inversion: Las rentabilidades pasadas no garantizan rentabilidades futuras. Los fondos mutuos no son depositos, no cuentan con garantia estatal, y su valor puede subir o bajar segun condiciones de mercado.",
-      "4. Responsabilidad del usuario: Las decisiones de inversion son responsabilidad exclusiva del usuario. Se recomienda consultar con un asesor financiero debidamente inscrito en el Registro de Asesores de la CMF antes de invertir.",
-      "5. Precision de datos: Si bien nos esforzamos por presentar informacion precisa y actualizada, no garantizamos la exactitud, completitud ni oportunidad de los datos. Para informacion oficial, consulte directamente las fuentes primarias.",
-      "6. Disponibilidad: No garantizamos la disponibilidad ininterrumpida del servicio. La aplicacion puede estar sujeta a mantenimiento o interrupciones.",
+      "Altrus es una herramienta informativa y educativa. Al utilizar esta aplicación, usted acepta los siguientes términos:",
+      "1. Propósito informativo: La información presentada es de carácter referencial. No constituye una oferta, solicitud, recomendación ni asesoría de inversión en los términos de la Ley N° 18.045 de Mercado de Valores ni de la Ley N° 20.712 de Fondos Mutuos.",
+      "2. No somos entidad regulada: Altrus no es una administradora de fondos mutuos, corredora de bolsa, agente de valores ni entidad regulada por la Comisión para el Mercado Financiero (CMF).",
+      "3. Riesgo de inversión: Las rentabilidades pasadas no garantizan rentabilidades futuras. Los fondos mutuos no son depósitos, no cuentan con garantía estatal, y su valor puede subir o bajar según condiciones de mercado.",
+      "4. Responsabilidad del usuario: Las decisiones de inversión son responsabilidad exclusiva del usuario. Se recomienda consultar con un asesor financiero debidamente inscrito en el Registro de Asesores de la CMF antes de invertir.",
+      "5. Precisión de datos: Si bien nos esforzamos por presentar información precisa y actualizada, no garantizamos la exactitud, completitud ni oportunidad de los datos. Para información oficial, consulte directamente las fuentes primarias.",
+      "6. Disponibilidad: No garantizamos la disponibilidad ininterrumpida del servicio. La aplicación puede estar sujeta a mantenimiento o interrupciones.",
     ],
   },
   {
@@ -62,10 +63,10 @@ const sections: LegalSection[] = [
     icon: "server-outline",
     title: "Fuentes de Datos",
     paragraphs: [
-      "AAFM (Asociacion de Administradoras de Fondos Mutuos de Chile): Datos de rentabilidad nominal (MTD, 3M, 6M, YTD, 1Y, 3Y, 5Y), TAC (Tasa Anual de Costos), SRRI (Indicador Sintetico de Riesgo y Rentabilidad) y volatilidad. Fuente: api.dashboardffmm.abaqus.cl.",
-      "CMF (Comision para el Mercado Financiero): Composicion de cartera de inversiones (reportes FECU), Reglamento Interno de cada fondo, y datos complementarios de valor cuota historico. Fuente: cmfchile.cl.",
-      "Banco Central de Chile (BCCh) via mindicador.cl: Indicadores macroeconomicos incluyendo Dolar Observado, UF (Unidad de Fomento), UTM, IPC (Indice de Precios al Consumidor) y TPM (Tasa de Politica Monetaria).",
-      "Los datos se actualizan periodicamente segun la disponibilidad de cada fuente. Pueden existir retrasos respecto a la informacion oficial publicada. Para datos en tiempo real, consulte directamente los sitios oficiales.",
+      "AAFM (Asociación de Administradoras de Fondos Mutuos de Chile): Datos de rentabilidad nominal (MTD, 3M, 6M, YTD, 1Y, 3Y, 5Y), TAC (Tasa Anual de Costos), SRRI (Indicador Sintético de Riesgo y Rentabilidad) y volatilidad. Fuente: api.dashboardffmm.abaqus.cl.",
+      "CMF (Comisión para el Mercado Financiero): Composición de cartera de inversiones (reportes FECU), Reglamento Interno de cada fondo, y datos complementarios de valor cuota histórico. Fuente: cmfchile.cl.",
+      "Banco Central de Chile (BCCh) vía mindicador.cl: Indicadores macroeconómicos incluyendo Dólar Observado, UF (Unidad de Fomento), UTM, IPC (Índice de Precios al Consumidor) y TPM (Tasa de Política Monetaria).",
+      "Los datos se actualizan periódicamente según la disponibilidad de cada fuente. Pueden existir retrasos respecto a la información oficial publicada. Para datos en tiempo real, consulte directamente los sitios oficiales.",
     ],
   },
   {
@@ -73,10 +74,10 @@ const sections: LegalSection[] = [
     icon: "shield-checkmark-outline",
     title: "Aviso Legal",
     paragraphs: [
-      "La informacion contenida en esta aplicacion es de caracter referencial e informativo, conforme a lo dispuesto en la Norma de Caracter General N° 311 de la CMF sobre publicidad y difusion de informacion de fondos mutuos.",
-      "Las rentabilidades mostradas son nominales y no consideran comisiones de entrada o salida que pueda cobrar cada fondo. Los retornos calculados en la seccion de carteras utilizan la metodologia TWR (Time-Weighted Return) basada en valor cuota.",
-      "Los indicadores de riesgo (SRRI, volatilidad, RAR) son calculados a partir de datos historicos y no constituyen predicciones de comportamiento futuro.",
-      "El efecto cambiario (FX Effect) en carteras con fondos denominados en USD se calcula ponderando la variacion del Dolar Observado por la exposicion en dolares de la cartera.",
+      "La información contenida en esta aplicación es de carácter referencial e informativo, conforme a lo dispuesto en la Norma de Carácter General N° 311 de la CMF sobre publicidad y difusión de información de fondos mutuos.",
+      "Las rentabilidades mostradas son nominales y no consideran comisiones de entrada o salida que pueda cobrar cada fondo. Los retornos calculados en la sección de carteras utilizan la metodología TWR (Time-Weighted Return) basada en valor cuota.",
+      "Los indicadores de riesgo (SRRI, volatilidad, RAR) son calculados a partir de datos históricos y no constituyen predicciones de comportamiento futuro.",
+      "El efecto cambiario (FX Effect) en carteras con fondos denominados en USD se calcula ponderando la variación del Dólar Observado por la exposición en dólares de la cartera.",
       "Antes de invertir, consulte el Reglamento Interno del fondo, su folleto informativo disponible en cmfchile.cl, y considere su perfil de riesgo personal.",
       "Normativa aplicable: Ley N° 18.045, Ley N° 20.712, DL N° 3.538, NCG N° 311 CMF, Ley N° 19.628.",
     ],
@@ -106,6 +107,9 @@ function SectionCard({
         Haptics.selectionAsync();
         setExpanded(!expanded);
       }}
+      accessibilityLabel={`${section.title}, ${expanded ? "contraer" : "expandir"}`}
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
     >
       <View style={styles.cardHeader}>
         <View
@@ -168,7 +172,7 @@ export default function LegalScreen() {
   const handleDeleteAllData = () => {
     Alert.alert(
       "Eliminar Todos los Datos",
-      "Esta accion eliminara todas sus carteras, posiciones y transacciones de forma permanente. Esta accion no se puede deshacer.",
+      "Esta acción eliminará todas sus carteras, posiciones y transacciones de forma permanente. Esta acción no se puede deshacer.",
       [
         { text: "Cancelar", style: "cancel" },
         {
@@ -218,6 +222,8 @@ export default function LegalScreen() {
             onPress={() => router.back()}
             hitSlop={12}
             style={styles.backBtn}
+            accessibilityLabel="Volver"
+            accessibilityRole="button"
           >
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
           </Pressable>
@@ -233,7 +239,7 @@ export default function LegalScreen() {
                 { fontFamily: "Inter_400Regular" },
               ]}
             >
-              Politica de privacidad, terminos y fuentes
+              Política de privacidad, términos y fuentes
             </Text>
           </View>
           <View style={styles.headerIcon}>
@@ -299,7 +305,7 @@ export default function LegalScreen() {
               ]}
             >
               Elimina todas las carteras, posiciones y transacciones almacenadas.
-              Esta accion es irreversible.
+              Esta acción es irreversible.
             </Text>
             <Pressable
               style={[
@@ -311,6 +317,8 @@ export default function LegalScreen() {
               ]}
               onPress={handleDeleteAllData}
               disabled={deleting}
+              accessibilityLabel="Eliminar todos los datos"
+              accessibilityRole="button"
             >
               {deleting ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
@@ -346,7 +354,7 @@ export default function LegalScreen() {
               { color: colors.textTertiary, fontFamily: "Inter_400Regular" },
             ]}
           >
-            Herramienta informativa — No constituye asesoria financiera
+            Herramienta informativa — No constituye asesoría financiera
           </Text>
         </View>
       </ScrollView>

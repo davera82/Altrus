@@ -130,6 +130,8 @@ function RankingCard({
     <Pressable
       onPress={handlePress}
       testID={`ranking-card-${fondo.foRun}`}
+      accessibilityLabel={`Puesto ${rank}, ${fondo.nombre}, ${fondo.agf}`}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.rankCard,
         {
@@ -266,6 +268,8 @@ const FIRankingCard = React.memo(function FIRankingCard({
     <Pressable
       onPress={handlePress}
       testID={`fi-ranking-card-${fund.rut}`}
+      accessibilityLabel={`Puesto ${rank}, ${fund.name}, ${shortenAdmin(fund.administradora)}`}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.rankCard,
         {
@@ -356,6 +360,9 @@ function RankingToggle({ tab, onTabChange, isDark }: { tab: RankingTab; onTabCha
       <View style={[styles.toggleBar, { backgroundColor: isDark ? "#1A2942" : "#E2E8F0" }]}>
         <Pressable
           testID="ranking-tab-mutuos"
+          accessibilityLabel="Fondos Mutuos"
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === "mutuos" }}
           onPress={() => {
             if (Platform.OS !== "web") Haptics.selectionAsync();
             onTabChange("mutuos");
@@ -372,6 +379,9 @@ function RankingToggle({ tab, onTabChange, isDark }: { tab: RankingTab; onTabCha
         </Pressable>
         <Pressable
           testID="ranking-tab-inversion"
+          accessibilityLabel="Fondos de Inversión"
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === "inversion" }}
           onPress={() => {
             if (Platform.OS !== "web") Haptics.selectionAsync();
             onTabChange("inversion");
@@ -545,6 +555,9 @@ export default function RankingScreen() {
               if (Platform.OS !== "web") Haptics.selectionAsync();
               onSelect(item);
             }}
+            accessibilityLabel={`${label} ${item}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: selected === item }}
             style={[
               styles.chip,
               {
@@ -608,6 +621,9 @@ export default function RankingScreen() {
                   if (Platform.OS !== "web") Haptics.selectionAsync();
                   setFiSortField(opt.key);
                 }}
+                accessibilityLabel={`Ordenar por ${opt.label}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: fiSortField === opt.key }}
                 style={[
                   styles.chip,
                   {
@@ -789,6 +805,9 @@ export default function RankingScreen() {
                   if (Platform.OS !== "web") Haptics.selectionAsync();
                   setSortField(opt.key);
                 }}
+                accessibilityLabel={`Ordenar por ${opt.label}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: sortField === opt.key }}
                 style={[
                   styles.chip,
                   {
@@ -825,6 +844,9 @@ export default function RankingScreen() {
                   if (Platform.OS !== "web") Haptics.selectionAsync();
                   setSelectedMoneda(m);
                 }}
+                accessibilityLabel={`Moneda ${m}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedMoneda === m }}
                 style={[
                   styles.chip,
                   {
@@ -862,6 +884,9 @@ export default function RankingScreen() {
                   setSelectedCategoria(cat);
                   setSelectedCatAafm("Todas");
                 }}
+                accessibilityLabel={`Tipo de fondo ${cat}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedCategoria === cat }}
                 style={[
                   styles.chip,
                   {
@@ -898,6 +923,9 @@ export default function RankingScreen() {
                   if (Platform.OS !== "web") Haptics.selectionAsync();
                   setSelectedCatAafm(cat);
                 }}
+                accessibilityLabel={`Categoría AAFM ${cat}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedCatAafm === cat }}
                 style={[
                   styles.chip,
                   {
@@ -928,7 +956,7 @@ export default function RankingScreen() {
               Administradora
             </Text>
             {selectedAgfs.length > 0 && (
-              <Pressable onPress={() => setSelectedAgfs([])}>
+              <Pressable onPress={() => setSelectedAgfs([])} accessibilityLabel="Limpiar filtros de administradora" accessibilityRole="button">
                 <Text style={[styles.clearFilterText, { color: Colors.emerald, fontFamily: "Inter_500Medium" }]}>
                   Limpiar ({selectedAgfs.length})
                 </Text>
@@ -942,6 +970,9 @@ export default function RankingScreen() {
                 <Pressable
                   key={agf}
                   onPress={() => toggleAgf(agf)}
+                  accessibilityLabel={`Administradora ${agf}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
                   style={[
                     styles.chip,
                     {

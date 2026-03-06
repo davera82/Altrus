@@ -104,6 +104,8 @@ const FIFundCard = React.memo(function FIFundCard({ fund, isDark }: { fund: FIFu
     <Pressable
       onPress={handlePress}
       testID={`fi-fund-card-${fund.rut}`}
+      accessibilityLabel={`Fondo de inversión ${fund.name}, ${shortAdmin}`}
+      accessibilityRole="button"
       style={({ pressed }) => [
         s.card,
         {
@@ -265,6 +267,9 @@ export default function FIFundsListView({
               if (Platform.OS !== "web") Haptics.selectionAsync();
               onSelect(item);
             }}
+            accessibilityLabel={`${label} ${item}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: selected === item }}
             style={[
               s.chip,
               {
@@ -303,7 +308,7 @@ export default function FIFundsListView({
         autoCapitalize="none"
       />
       {searchInput.length > 0 && (
-        <Pressable onPress={handleSearchClear}>
+        <Pressable onPress={handleSearchClear} accessibilityLabel="Limpiar búsqueda" accessibilityRole="button">
           <Feather name="x" size={16} color="rgba(255,255,255,0.5)" />
         </Pressable>
       )}

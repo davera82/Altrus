@@ -76,3 +76,10 @@ The application is built using Expo + React Native for the frontend and an Expre
 - **Google Fonts:** Inter font family via `@expo-google-fonts/inter`.
 - **expo-print & expo-sharing:** For PDF report generation.
 - **react-native-svg:** For rendering SVG pie charts.
+
+## App Store Compliance (March 2026)
+- **App Icon**: 1024x1024 square, no text, green shield + gold arrow + sprout on navy background. Files: icon.png, splash-icon.png, favicon.png, android-icon-foreground.png, altrus-logo.png.
+- **Accessibility**: All interactive elements (Pressable/TouchableOpacity) have `accessibilityLabel`, `accessibilityRole`, and `accessibilityState` for VoiceOver/TalkBack. Covers all tabs, detail screens, modals, ChatOverlay, FI sections.
+- **Privacy Manifest**: iOS `infoPlist` in app.json declares `NSPrivacyTracking: false`, `NSPrivacyAccessedAPITypes` (UserDefaults CA92.1). Privacy policy in legal.tsx updated to mention OpenAI AI chat data processing.
+- **Spanish Tildes**: All legal and education text uses correct accents (Política, términos, aplicación, etc.) and proper ¿? punctuation.
+- **Unused Deps Removed**: expo-location and expo-image-picker removed (no imports existed).

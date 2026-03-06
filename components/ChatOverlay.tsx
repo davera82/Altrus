@@ -116,6 +116,8 @@ export function ChatFAB() {
         onPress={() => setVisible(true)}
         activeOpacity={0.8}
         testID="chat-fab"
+        accessibilityLabel="Abrir chat de consultas"
+        accessibilityRole="button"
       >
         <Ionicons name="chatbubble-ellipses" size={26} color="#FFFFFF" />
       </TouchableOpacity>
@@ -419,6 +421,8 @@ function ChatModal({ onClose }: { onClose: () => void }) {
           onPress={onClose}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           style={styles.closeButton}
+          accessibilityLabel="Cerrar chat"
+          accessibilityRole="button"
         >
           <Ionicons name="chevron-down" size={24} color="#FFFFFF" />
         </TouchableOpacity>
@@ -433,6 +437,8 @@ function ChatModal({ onClose }: { onClose: () => void }) {
             style={styles.clearBtn}
             onPress={() => setMessages([])}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityLabel="Borrar historial de chat"
+            accessibilityRole="button"
           >
             <Ionicons name="trash-outline" size={20} color="#94A3B8" />
           </TouchableOpacity>
@@ -476,6 +482,8 @@ function ChatModal({ onClose }: { onClose: () => void }) {
             onPress={() => sendMessage(input)}
             disabled={!input.trim() || isLoading}
             activeOpacity={0.7}
+            accessibilityLabel="Enviar mensaje"
+            accessibilityRole="button"
           >
             {isLoading ? (
               <ActivityIndicator size="small" color="#FFFFFF" />

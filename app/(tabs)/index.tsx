@@ -90,7 +90,7 @@ const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({
           onBlur={() => { setTimeout(() => setShowSuggestions(false), 200); }}
         />
         {input.length > 0 && (
-          <Pressable onPress={handleClear}>
+          <Pressable onPress={handleClear} accessibilityLabel="Limpiar búsqueda" accessibilityRole="button">
             <Feather name="x" size={18} color="#64748B" />
           </Pressable>
         )}
@@ -102,6 +102,8 @@ const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({
             <Pressable
               key={fondo.foRun}
               onPress={() => handleSelect(fondo)}
+              accessibilityLabel={`Ver fondo ${fondo.nombre}, ${fondo.agf}`}
+              accessibilityRole="button"
               style={({ pressed }) => [
                 styles.suggestionItem,
                 {
@@ -174,6 +176,8 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
     <Pressable
       onPress={handlePress}
       testID={`fondo-card-${fondo.foRun}`}
+      accessibilityLabel={`Fondo ${fondo.nombre}, ${fondo.agf}, ${fondo.categoria}`}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.fondoCard,
         {
@@ -287,6 +291,8 @@ function TopPerformerCard({
   return (
     <Pressable
       onPress={handlePress}
+      accessibilityLabel={`Top ${rank}, ${fondo.nombre}, rentabilidad ${formatRent(fondo.bestRent1a)}`}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.topCard,
         {
@@ -334,6 +340,9 @@ function DashboardToggle({ tab, onTabChange, isDark }: { tab: DashboardTab; onTa
       <View style={[styles.toggleBar, { backgroundColor: isDark ? "#1A2942" : "#E2E8F0" }]}>
         <Pressable
           testID="tab-mutuos"
+          accessibilityLabel="Fondos Mutuos"
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === "mutuos" }}
           onPress={() => {
             if (Platform.OS !== "web") Haptics.selectionAsync();
             onTabChange("mutuos");
@@ -350,6 +359,9 @@ function DashboardToggle({ tab, onTabChange, isDark }: { tab: DashboardTab; onTa
         </Pressable>
         <Pressable
           testID="tab-inversion"
+          accessibilityLabel="Fondos de Inversión"
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === "inversion" }}
           onPress={() => {
             if (Platform.OS !== "web") Haptics.selectionAsync();
             onTabChange("inversion");
@@ -504,6 +516,9 @@ export default function DashboardScreen() {
                   if (Platform.OS !== "web") Haptics.selectionAsync();
                   setSelectedAgf(agf);
                 }}
+                accessibilityLabel={`Administradora ${agf}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedAgf === agf }}
                 style={[
                   styles.chip,
                   {
@@ -541,6 +556,9 @@ export default function DashboardScreen() {
                   setSelectedCategoria(cat);
                   setSelectedCatAafm("Todas");
                 }}
+                accessibilityLabel={`Tipo de fondo ${cat}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedCategoria === cat }}
                 style={[
                   styles.chip,
                   {
@@ -577,6 +595,9 @@ export default function DashboardScreen() {
                   if (Platform.OS !== "web") Haptics.selectionAsync();
                   setSelectedCatAafm(cat);
                 }}
+                accessibilityLabel={`Categoría AAFM ${cat}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedCatAafm === cat }}
                 style={[
                   styles.chip,
                   {
@@ -613,6 +634,9 @@ export default function DashboardScreen() {
                   if (Platform.OS !== "web") Haptics.selectionAsync();
                   setSelectedMoneda(m);
                 }}
+                accessibilityLabel={`Moneda ${m}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedMoneda === m }}
                 style={[
                   styles.chip,
                   {
