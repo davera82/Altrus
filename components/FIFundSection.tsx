@@ -159,9 +159,11 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
 export default function FIFundsListView({
   isDark,
   headerComponent,
+  renderHeaderWithSearch,
 }: {
   isDark: boolean;
   headerComponent?: React.ReactElement;
+  renderHeaderWithSearch?: (searchBar: React.ReactElement) => React.ReactElement;
 }) {
   const colors = isDark ? Colors.dark : Colors.light;
   const [search, setSearch] = useState("");
@@ -276,9 +278,29 @@ export default function FIFundsListView({
     </View>
   );
 
+  const searchBarElement = (
+    <View style={[s.searchBar, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.12)", marginTop: 14 }]}>
+      <Feather name="search" size={16} color="rgba(255,255,255,0.5)" />
+      <TextInput
+        placeholder="Buscar fondo de inversión..."
+        placeholderTextColor="rgba(255,255,255,0.4)"
+        value={search}
+        onChangeText={setSearch}
+        style={[s.searchInput, { color: "#FFFFFF", fontFamily: "Inter_400Regular" }]}
+        autoCorrect={false}
+        autoCapitalize="none"
+      />
+      {search.length > 0 && (
+        <Pressable onPress={() => setSearch("")}>
+          <Feather name="x" size={16} color="rgba(255,255,255,0.5)" />
+        </Pressable>
+      )}
+    </View>
+  );
+
   const renderFIHeader = () => (
     <View>
-      {headerComponent}
+      {renderHeaderWithSearch ? renderHeaderWithSearch(searchBarElement) : headerComponent}
 
       <View style={[s.filtersSection, { backgroundColor: colors.background }]}>
         {renderChipRow("Administradora", adminChips, selectedAdmin, setSelectedAdmin)}
@@ -287,24 +309,6 @@ export default function FIFundsListView({
       </View>
 
       <View style={[s.listHeader, { backgroundColor: colors.background }]}>
-        <View style={[s.searchBar, { backgroundColor: isDark ? "#1A2942" : "#F1F5F9" }]}>
-          <Feather name="search" size={16} color={colors.textTertiary} />
-          <TextInput
-            placeholder="Buscar fondo de inversión..."
-            placeholderTextColor={colors.textTertiary}
-            value={search}
-            onChangeText={setSearch}
-            style={[s.searchInput, { color: colors.text, fontFamily: "Inter_400Regular" }]}
-            autoCorrect={false}
-            autoCapitalize="none"
-          />
-          {search.length > 0 && (
-            <Pressable onPress={() => setSearch("")}>
-              <Feather name="x" size={16} color={colors.textTertiary} />
-            </Pressable>
-          )}
-        </View>
-
         <View style={s.statsRow}>
           <Ionicons name="business-outline" size={14} color={Colors.emerald} />
           <Text style={[s.statsText, { color: colors.text, fontFamily: "Inter_700Bold" }]}>

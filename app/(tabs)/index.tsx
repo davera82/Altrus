@@ -664,7 +664,7 @@ export default function DashboardScreen() {
     </View>
   );
 
-  const fiHeaderComponent = useMemo(() => (
+  const renderFIHeaderWithSearch = useCallback((searchBar: React.ReactElement) => (
     <View>
       <LinearGradient
         colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
@@ -689,6 +689,7 @@ export default function DashboardScreen() {
             </View>
           </View>
         </View>
+        {searchBar}
       </LinearGradient>
       <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
     </View>
@@ -697,7 +698,7 @@ export default function DashboardScreen() {
   if (dashboardTab === "inversion") {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <FIFundsListView isDark={isDark} headerComponent={fiHeaderComponent} />
+        <FIFundsListView isDark={isDark} renderHeaderWithSearch={renderFIHeaderWithSearch} />
       </View>
     );
   }
