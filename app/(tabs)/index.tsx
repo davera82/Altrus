@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   StyleSheet,
   Text,
@@ -386,6 +387,19 @@ export default function DashboardScreen() {
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
 
   const { fondosAgrupados, agfs, monedas, fechaCierre, fechaStats, totalFondosUnicos, totalAGFs, isLoading, isError, refetch } = useFondos();
+
+  const { data: fiData } = useQuery<{ funds: any[]; total: number }>({
+    queryKey: ["/api/fi-funds"],
+    staleTime: 1000 * 60 * 15,
+    refetchOnWindowFocus: false,
+  });
+  const totalFI = fiData?.total || fiData?.funds?.length || 0;
+  const totalFIAGFs = useMemo(() => {
+    if (!fiData?.funds) return 0;
+    const set = new Set<string>();
+    for (const f of fiData.funds) { if (f.administradora) set.add(f.administradora); }
+    return set.size;
+  }, [fiData?.funds]);
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -659,22 +673,17 @@ export default function DashboardScreen() {
         <View style={styles.headerContent}>
           <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
             <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-                Fondos de Inversión Chile · CMF
-              </Text>
-            </View>
           </View>
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>
               <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
-                {totalFondosUnicos}
+                {totalFI}
               </Text>
-              <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>FM</Text>
+              <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>FI</Text>
             </View>
             <View style={styles.headerStat}>
               <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
-                {totalAGFs}
+                {totalFIAGFs}
               </Text>
               <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>AGFs</Text>
             </View>
@@ -683,7 +692,7 @@ export default function DashboardScreen() {
       </LinearGradient>
       <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
     </View>
-  ), [isDark, insets.top, webTopPadding, totalFondosUnicos, totalAGFs, dashboardTab]);
+  ), [isDark, insets.top, webTopPadding, totalFI, totalFIAGFs, dashboardTab]);
 
   if (dashboardTab === "inversion") {
     return (
