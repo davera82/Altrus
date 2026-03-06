@@ -1,9 +1,8 @@
 import OpenAI from "openai";
 import type { Request, Response } from "express";
-import { getAAFMData } from "./aafm-fetcher";
-import { getCMFData } from "./cmf-parser";
+import { getFFMMData } from "./ffmm-fetcher";
 import { agruparFondos, type FondoAgrupado } from "../lib/fondos-data";
-import { getAllCachedCarteras, type CarteraInversiones } from "./cmf-cartera-fetcher";
+import { getAllCachedCarteras, type CarteraInversiones } from "./ffmm-cartera";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -75,12 +74,7 @@ function buildCompactFundLine(f: FondoAgrupado, cartera: CarteraInversiones | un
 }
 
 async function buildFundSummary(): Promise<string> {
-  let data;
-  try {
-    data = await getAAFMData();
-  } catch {
-    data = await getCMFData();
-  }
+  const data = await getFFMMData();
 
   const agrupados = agruparFondos(data);
   const sorted = [...agrupados].sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));

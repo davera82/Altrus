@@ -1,4 +1,4 @@
-import { getValorCuota } from "./valor-cuota-fetcher";
+import { getValorCuota } from "./ffmm-valor-cuota";
 import { getDolarHistorico, DolarHistorico, findClosestDolar } from "./dolar-historico-fetcher";
 import { storage } from "./storage";
 import type { PortfolioTransaction } from "@shared/schema";

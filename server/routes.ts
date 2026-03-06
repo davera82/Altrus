@@ -9,14 +9,13 @@ function todayChile(): string {
 function localDateStr(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
-import { getAAFMData } from "./aafm-fetcher";
-import { getCMFData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./cmf-parser";
-import { fetchCarteraForFund, getCachedCartera, fetchCarteraBatch, setFundNameMap, setFundCurrencyMap } from "./cmf-cartera-fetcher";
+import { getFFMMData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./ffmm-fetcher";
+import { fetchCarteraForFund, getCachedCartera, fetchCarteraBatch, setFundNameMap, setFundCurrencyMap } from "./ffmm-cartera";
 import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
 import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
-import { getValorCuota, getCustomReturn, calculateReturn } from "./valor-cuota-fetcher";
+import { getValorCuota, getCustomReturn, calculateReturn } from "./ffmm-valor-cuota";
 import { initFIFetcher, getFIFunds, isScanInProgress, getFIScanStatus, scanAllFIFunds } from "./fi-fetcher";
 import { initFIReturns, getFIReturnsByRut, fetchReturnsForRut } from "./fi-returns-calculator";
 import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-historico-fetcher";
@@ -69,10 +68,7 @@ async function ensureFundMapsLoaded(): Promise<void> {
   if (fundMapsInitialized) return;
   if (!fundMapsPromise) {
     fundMapsPromise = (async () => {
-      const data = await getAAFMData().catch(async () => {
-        console.warn("[API] AAFM fetch failed for maps, falling back to CMF");
-        return await getCMFData();
-      });
+      const data = await getFFMMData();
       const nameMap = new Map<number, string>();
       const currMap = new Map<number, string>();
       for (const f of data) {
@@ -110,10 +106,7 @@ function updateFundMaps(data: any[]): void {
 export async function prefetchAllCarteras(): Promise<void> {
   try {
     console.log("[Cartera-Prefetch] Starting background cartera fetch for all funds...");
-    const data = await getAAFMData().catch(async () => {
-      console.warn("[Cartera-Prefetch] AAFM failed, using CMF");
-      return await getCMFData();
-    });
+    const data = await getFFMMData();
     const allFoRuns = [...new Set(data.map(f => f.foRun).filter(Boolean))];
     console.log(`[Cartera-Prefetch] ${allFoRuns.length} unique foRuns to fetch`);
 
@@ -183,15 +176,8 @@ function getApplicableReturnPeriods(ageDays: number, oldestPurchaseDate?: string
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/fondos", async (_req, res) => {
     try {
-      let data;
-      let source = "AAFM";
-      try {
-        data = await getAAFMData();
-      } catch (aafmErr) {
-        console.warn("[API] AAFM fetch failed, falling back to CMF:", (aafmErr as Error).message);
-        data = await getCMFData();
-        source = "CMF";
-      }
+      const data = await getFFMMData();
+      const source = "FI-API";
       updateFundMaps(data);
 
       const agfs = getAGFList(data);
@@ -250,15 +236,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/fondos/refresh", async (_req, res) => {
     try {
-      const data = await getAAFMData(true);
-      res.json({ success: true, count: data.length, message: "Datos actualizados desde AAFM", source: "AAFM" });
+      const data = await getFFMMData(true);
+      res.json({ success: true, count: data.length, message: "Datos actualizados desde FI-API", source: "FI-API" });
     } catch (err: any) {
-      try {
-        const data = await getCMFData(true);
-        res.json({ success: true, count: data.length, message: "Datos actualizados desde CMF (fallback)", source: "CMF" });
-      } catch (err2: any) {
-        res.status(500).json({ error: "Error al actualizar datos", message: err2.message });
-      }
+      res.status(500).json({ error: "Error al actualizar datos", message: err.message });
     }
   });
 
@@ -390,7 +371,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const holdings = await storage.getHoldings(portfolio.id);
 
       let data;
-      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      data = await getFFMMData();
 
       const fundMap = new Map<string, any>();
       const foRunCurrencies = new Map<number, Set<string>>();
@@ -941,7 +922,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
 
       let data;
-      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      data = await getFFMMData();
       const fundMap = new Map<string, any>();
       const foRunCurrencies = new Map<number, Set<string>>();
       for (const f of data) {
@@ -1066,7 +1047,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let fundCurrency = "CLP";
       try {
         let data;
-        try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+        data = await getFFMMData();
         const fundKey = `${parsedFoRun}-${serie}`;
         const fund = data.find((f: any) => `${f.foRun}-${f.serie}` === fundKey);
         if (fund) fundCurrency = fund.moneda || "CLP";
@@ -1159,7 +1140,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let exchangeRate: string | null = null;
       try {
         let fdata;
-        try { fdata = await getAAFMData(); } catch { fdata = await getCMFData(); }
+        fdata = await getFFMMData();
         const fund = fdata.find((f: any) => f.foRun === holding.foRun && f.serie === holding.serie);
         if (fund) fundCurrency = fund.moneda || "CLP";
         if (fundCurrency === "USD") {
@@ -1206,7 +1187,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const transactions = await storage.getTransactions(req.params.id, fromDate, toDate);
 
       let data;
-      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      data = await getFFMMData();
       const fundMap = new Map<number, string>();
       const fundMonedaMap = new Map<string, string>();
       for (const f of data) {
@@ -1332,7 +1313,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       auditLog.push(`=== CUSTOM RETURNS ${fromDate} → ${toDate} ===`);
 
       let data;
-      try { data = await getAAFMData(); } catch { data = await getCMFData(); }
+      data = await getFFMMData();
       const fundMap = new Map<string, any>();
       const foRunCurrencies2 = new Map<number, Set<string>>();
       const fundMonedaMap2 = new Map<string, string>();

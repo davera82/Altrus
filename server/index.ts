@@ -1,7 +1,7 @@
 import express from "express";
 import type { Request, Response, NextFunction } from "express";
 import { registerRoutes, prefetchAllCarteras } from "./routes";
-import { startScheduler } from "./aafm-fetcher";
+import { startScheduler } from "./ffmm-fetcher";
 import { initFIFetcher } from "./fi-fetcher";
 import { initFIReturns } from "./fi-returns-calculator";
 
