@@ -472,6 +472,7 @@ export default function RankingScreen() {
   const [fiSelectedTipo, setFiSelectedTipo] = useState("Todos");
   const [fiSelectedAdmin, setFiSelectedAdmin] = useState("Todos");
   const [fiSelectedAcafi, setFiSelectedAcafi] = useState("Todos");
+  const [fiSelectedMoneda, setFiSelectedMoneda] = useState("Todos");
   const [fiRefreshing, setFiRefreshing] = useState(false);
 
   const { data: fiData, isLoading: fiLoading, isError: fiError, refetch: fiRefetch } = useQuery<FIRankingResponse>({
@@ -508,11 +509,18 @@ export default function RankingScreen() {
     return ["Todos", ...Array.from(set).sort()];
   }, [fiFunds]);
 
+  const fiMonedaChips = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of fiFunds) { if (f.currency) set.add(f.currency); }
+    return ["Todos", ...Array.from(set).sort()];
+  }, [fiFunds]);
+
   const fiRankedFunds = useMemo(() => {
     let filtered = fiFunds;
     if (fiSelectedTipo !== "Todos") filtered = filtered.filter((f) => f.tipo === fiSelectedTipo);
     if (fiSelectedAdmin !== "Todos") filtered = filtered.filter((f) => shortenAdmin(f.administradora) === fiSelectedAdmin);
     if (fiSelectedAcafi !== "Todos") filtered = filtered.filter((f) => f.categoriaAcafi === fiSelectedAcafi);
+    if (fiSelectedMoneda !== "Todos") filtered = filtered.filter((f) => f.currency === fiSelectedMoneda);
     return filtered
       .filter((f) => f[fiSortField] !== null)
       .sort((a, b) => {
@@ -520,7 +528,7 @@ export default function RankingScreen() {
         const vb = b[fiSortField] as number ?? -Infinity;
         return vb - va;
       });
-  }, [fiFunds, fiSelectedTipo, fiSelectedAdmin, fiSelectedAcafi, fiSortField]);
+  }, [fiFunds, fiSelectedTipo, fiSelectedAdmin, fiSelectedAcafi, fiSelectedMoneda, fiSortField]);
 
   const renderChipRow = (
     label: string, items: string[], selected: string, onSelect: (v: string) => void
@@ -624,6 +632,7 @@ export default function RankingScreen() {
           </ScrollView>
         </View>
 
+        {renderChipRow("Moneda", fiMonedaChips, fiSelectedMoneda, setFiSelectedMoneda)}
         {renderChipRow("Administradora", fiAdminChips, fiSelectedAdmin, setFiSelectedAdmin)}
         {renderChipRow("Tipo de Fondo", fiTipoChips, fiSelectedTipo, setFiSelectedTipo)}
         {fiAcafiChips.length > 1 && renderChipRow("Categoría ACAFI", fiAcafiChips, fiSelectedAcafi, setFiSelectedAcafi)}
@@ -633,7 +642,7 @@ export default function RankingScreen() {
         <View style={styles.listHeaderRow}>
           <Ionicons name="trophy" size={18} color={Colors.emerald} />
           <Text style={[styles.listHeaderTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-            {fiSelectedTipo === "Todos" && fiSelectedAdmin === "Todos" && fiSelectedAcafi === "Todos"
+            {fiSelectedTipo === "Todos" && fiSelectedAdmin === "Todos" && fiSelectedAcafi === "Todos" && fiSelectedMoneda === "Todos"
               ? "Todos los FI"
               : `${fiRankedFunds.length} fondos encontrados`}
           </Text>
