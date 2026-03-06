@@ -28,13 +28,13 @@ The application is built using Expo + React Native for the frontend and an Expre
 
 **Backend:**
 - An Express TypeScript server running on port 5000.
-- Data fetching is handled by `server/aafm-fetcher.ts`, which batch-fetches fund-series-returns and fund statistics (TAC/volatility/SRRI) from the AAFM API. Currency (moneda) uses fund-level `fund.currency` as primary source (not per-serie `stats.currency` which is unreliable), verified against CMF valor cuota data.
-- A 6-hour TTL cache persists data in `/tmp/aafm_fondos_parsed.json`.
+- **FFMM data fetching** is handled by three modules, all sourcing from `FI-API.replit.app`:
+    - `server/ffmm-fetcher.ts`: Fetches fund list, rentabilidades, and stats from `/ffmm`, `/ffmm/rentabilidades`, `/ffmm/stats`. Merges into `CMFFondo[]`. Cache: 1h TTL in `/tmp/ffmm_api_cache.json`. Exports `getFFMMData()`, `startScheduler()`, `getAGFList()`, `getCategoriaList()`, `getCategoriaDetalleList()`.
+    - `server/ffmm-valor-cuota.ts`: Fetches historical valor cuota from `/ffmm/valor-cuota/{rut}`. Maps `valor_libro` → `price`, parses DD/MM/YYYY dates. Cache: 6h in-memory. Same interface as old valor-cuota-fetcher.
+    - `server/ffmm-cartera.ts`: Fetches portfolio composition from `/ffmm/portfolio/{rut}`. Maps asset_class_dist, risk_classification, top_issuers. Cache: 24h file+memory. Same interface as old cmf-cartera-fetcher.
 - `lib/fondos-data.ts` groups multiple fund series into `FondoAgrupado` objects.
 - `FondosContext` provides fund data via React Context and React Query.
-- CMF parser (`server/cmf-parser.ts`) and CMF TAC Excel are used as fallbacks for data when AAFM API coverage is insufficient.
-- `server/cmf-cartera-fetcher.ts` scrapes CMF for investment portfolio data, including asset allocation and country of origin, with a 24-hour cache.
-- `server/valor-cuota-fetcher.ts` and `server/dolar-historico-fetcher.ts` fetch historical share prices and exchange rates for custom return calculations.
+- `server/dolar-historico-fetcher.ts` fetches historical exchange rates for custom return calculations.
 - `server/portfolio-engine.ts` implements TWR (Time-Weighted Return) quota-based valuation: VC starts at 100, moves only by weighted fund returns (`VC_t = VC_{t-1} × (1 + Σ(w_i × r_i))`), cash flows add/remove portfolio units at current VC. Includes `computePositionValues()` for market value at any date (used for patrimonio actualizado and market-value-weighted distributions), and volatility from log returns (σ×√252). Contribution analysis uses daily attribution with linking factor: each day computes RL_t = Σ(w_{i,t-1} × r_local_{i,t}) and EFX_t = R_portfolio_t - RL_t; daily contributions are scaled by linking factor L_t = V_{t-1}/V_0 (compoundFactor) before accumulation, making Σ(C_local_i × L_t) + Σ(EFX_t × L_t) = geometric portfolio return exactly. API enforces identity by computing fxContribution = returnPct - assetContribution after rounding. MTD period starts from last day of previous month; YTD from Dec 31 of previous year (financial standard). **T+1 FX Rule**: For CLP portfolios with USD funds, the last day of any report uses the next business day's Dólar Observado (T+1) for valuing USD positions. `findFxForward()` finds the strictly next available FX rate after T. Prior days always use standard (backward-looking) FX. Transactions use trade-date FX. FX data range is extended +7 days to ensure T+1 availability even over weekends/holidays. This applies consistently across `calculateTWR`, `computeDailyAttribution`, and `computePositionValues` (via `useTPlus1Fx` parameter). Audit logs are maintained in backend only (not exposed in UI).
 - An AI chat assistant, "Altrus," powered by OpenAI (gpt-5.2), is integrated via `server/chat-handler.ts`. It provides fund data summaries and streams SSE responses.
 - **Serie name mapping**: CMF valor cuota API may return serie names (e.g., "ADC") that differ from AAFM/transaction serie names (e.g., "ADC-GP"). All cuotaMap lookups in `computePositionValues`, `calculateTWR`, and `computeDailyAttribution` include fuzzy matching (prefix-based) to resolve these mismatches.
@@ -53,13 +53,16 @@ The application is built using Expo + React Native for the frontend and an Expre
 - Contribution analysis uses Brinson attribution with 4-decimal precision to ensure Σ(C_i) + FX = Total Return identity.
 
 ## External Dependencies
-- **AAFM API:** `api.dashboardffmm.abaqus.cl` for fund series returns and statistics.
 - **CMF (Comisión para el Mercado Financiero):**
-    - `cmfchile.cl/institucional/inc/reglamento/reg_int_ffmm.php` for internal regulations PDFs.
-    - `fm.fm_bpr_dia.php` endpoint for historical valor cuota.
-    - TAC Excel files for fallback TAC data.
-    - CMF cartera de inversiones page for portfolio holdings data.
-- **FI API (`FI-API.replit.app`):** All fondos de inversión (FI) data comes from this API. Endpoints used:
+    - `cmfchile.cl/institucional/inc/reglamento/reg_int_ffmm.php` for internal regulations PDFs (folleto/reglamento interno).
+- **FI API (`FI-API.replit.app`):** All fund data (FFMM + FI) comes from this API.
+  - **FFMM endpoints:**
+    - `GET /ffmm` → fund list (442 funds) as `{ funds: Record<rut, FIFund> }`. Backend: `server/ffmm-fetcher.ts`.
+    - `GET /ffmm/rentabilidades` → returns by series (MTD, 3M, 6M, YTD, 1A, 3A, 5A). Backend: `server/ffmm-fetcher.ts`.
+    - `GET /ffmm/stats` → risk/cost stats (tac, volatilidad, srri, rar, performance). Backend: `server/ffmm-fetcher.ts`.
+    - `GET /ffmm/valor-cuota/{rut}?serie=X&desde=YYYY-MM-DD` → historical valor cuota (valor_libro, DD/MM/YYYY dates). Backend: `server/ffmm-valor-cuota.ts`.
+    - `GET /ffmm/portfolio/{rut}` → portfolio composition (asset_class_dist, risk_classification, top_issuers). Backend: `server/ffmm-cartera.ts`.
+  - **FI endpoints:**
     - `GET /fondos` → 959 funds with series, categories, types. Cached 1h in `/tmp/fi_funds_cache.json`. Backend proxy: `GET /api/fi-funds`.
     - `GET /fondos/{rut}` → fund detail. Backend proxy: `GET /api/fi-portfolio/:rut` (also uses `/portfolio/{rut}` with 1h LRU cache).
     - `GET /rentabilidades/{rut}` → pre-calculated returns (MTD, YTD, 3M, 6M, 1A, 3A, 5A) with `valor` (dividend-adjusted) and `valor_precio` (price-only). Backend proxy: `GET /api/fi-returns/:rut` with memory+disk cache.

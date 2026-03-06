@@ -437,13 +437,13 @@ export default function FIFundDetailScreen() {
                   </View>
                   <View style={[st.dividendDropBadge, { backgroundColor: "rgba(239,68,68,0.1)" }]}>
                     <Text style={[st.dividendDropText, { color: "#EF4444", fontFamily: "Inter_600SemiBold" }]}>
-                      {div.drop_pct.toFixed(2)}%
+                      {Number(div.drop_pct).toFixed(2)}%
                     </Text>
                   </View>
                 </View>
                 <View style={st.dividendDetails}>
                   <Text style={[st.dividendLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-                    Factor: {div.factor.toFixed(8)}
+                    Factor: {Number(div.factor).toFixed(8)}
                   </Text>
                   <Text style={[st.dividendLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
                     Series: {div.series_affected.join(", ")}

@@ -87,6 +87,18 @@ const ASSET_CLASS_LABELS: Record<string, string> = {
   "Pagarés Estado": "Pagarés Estado",
   "Bonos Estado": "Bonos Estado",
   "Otros Instrumentos": "Otros Instrumentos",
+  "Dep. y/o Pag. Bcos. e Inst. Fin.": "Depósitos a Plazo",
+  "Bonos Bancos e Inst. Financieras": "Bonos Bancarios",
+  "Pagarés de Empresas": "Pagarés Empresas",
+  "Bonos de empresas y Sociedades securitizadoras": "Bonos Empresas",
+  "Bonos emitidos por Estados y Bcos. Centrales": "Bonos Estado",
+  "Letras hipotecarias": "Letras de Crédito",
+  "Acciones de S.A. abiertas": "Acciones",
+  "Acciones de S.A. cerradas": "Acciones",
+  "Cuotas de Fondos Mutuos": "Cuotas F. Mutuos",
+  "Cuotas de Fondos de Inversión": "C.F.I.",
+  "Otros instrumentos de capitalización": "Otros Instrumentos",
+  "Otros instrumentos o activos": "Otros Instrumentos",
 };
 
 const ASSET_CLASS_TO_FIELD: Record<string, string> = {
@@ -117,6 +129,18 @@ const ASSET_CLASS_TO_FIELD: Record<string, string> = {
   ETF: "acciones",
   FWD: "otrosInstrumentos",
   FUT: "otrosInstrumentos",
+  "Dep. y/o Pag. Bcos. e Inst. Fin.": "depositosBancarios",
+  "Bonos Bancos e Inst. Financieras": "bonosBancarios",
+  "Pagarés de Empresas": "pagaresEmpresas",
+  "Bonos de empresas y Sociedades securitizadoras": "bonosEmpresas",
+  "Bonos emitidos por Estados y Bcos. Centrales": "bonosEstado",
+  "Letras hipotecarias": "letrasCredito",
+  "Acciones de S.A. abiertas": "acciones",
+  "Acciones de S.A. cerradas": "acciones",
+  "Cuotas de Fondos Mutuos": "cuotasFM",
+  "Cuotas de Fondos de Inversión": "cfi",
+  "Otros instrumentos de capitalización": "otrosInstrumentos",
+  "Otros instrumentos o activos": "otrosInstrumentos",
 };
 
 const RV_FIELDS = new Set(["acciones", "cfi", "cuotasFM", "opciones", "otrosCapitalizacion"]);

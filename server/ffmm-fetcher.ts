@@ -60,14 +60,14 @@ interface FIFund {
   administradora: string;
   categoria: string;
   moneda: string;
-  patrimonio: string | null;
+  patrimonio: string | number | null;
   n_series: number;
   series: {
     serie: string;
     moneda: string;
     valor_cuota: number | null;
     fecha: string;
-    patrimonio: string | null;
+    patrimonio: number | string | null;
     aportantes: string;
   }[];
 }
@@ -164,12 +164,23 @@ function roundTo2(val: number | null): number | null {
 async function fetchAllFFMMData(): Promise<CMFFondo[]> {
   console.log("[FFMM] Fetching data from FI-API...");
 
-  const [fundsList, rentResponse, statsResponse] = await Promise.all([
-    fetchJSON<FIFund[]>(`${FI_API_BASE}/ffmm`),
+  const [fundsResponse, rentResponse, statsResponse] = await Promise.all([
+    fetchJSON<{ funds: Record<string, FIFund> }>(`${FI_API_BASE}/ffmm`),
     fetchJSON<FIRentabilidadesResponse>(`${FI_API_BASE}/ffmm/rentabilidades`),
     fetchJSON<FIStatsResponse>(`${FI_API_BASE}/ffmm/stats`),
   ]);
 
+  if (!fundsResponse?.funds || typeof fundsResponse.funds !== "object") {
+    throw new Error("[FFMM] Invalid response from /ffmm: missing 'funds' object");
+  }
+  if (!rentResponse?.funds || typeof rentResponse.funds !== "object") {
+    throw new Error("[FFMM] Invalid response from /ffmm/rentabilidades: missing 'funds' object");
+  }
+  if (!statsResponse?.funds || typeof statsResponse.funds !== "object") {
+    throw new Error("[FFMM] Invalid response from /ffmm/stats: missing 'funds' object");
+  }
+
+  const fundsList = Object.values(fundsResponse.funds);
   console.log(`[FFMM] Received ${fundsList.length} funds, ${Object.keys(rentResponse.funds).length} with returns, ${Object.keys(statsResponse.funds).length} with stats`);
 
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -183,7 +194,7 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
     const rentFund = rentResponse.funds[rut];
     const statsFund = statsResponse.funds[rut];
     const categoriaDetalle = fund.categoria || "";
-    const patrimonio = fund.patrimonio ? parseFloat(fund.patrimonio) : null;
+    const patrimonio = fund.patrimonio != null ? parseFloat(String(fund.patrimonio)) : null;
 
     const seriesFromFund = fund.series || [];
     const seriesFromRent = rentFund?.series || {};
