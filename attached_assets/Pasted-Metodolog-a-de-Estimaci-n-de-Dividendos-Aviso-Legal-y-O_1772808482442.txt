@@ -1,0 +1,19 @@
+Metodología de Estimación de Dividendos
+
+Aviso Legal y Origen de los Datos La información referente a la distribución de dividendos, fechas de pago y factores de ajuste presentada en este documento/herramienta ha sido generada mediante un modelo cuantitativo de estimación propio. Estos datos no provienen de reportes oficiales emitidos por las Administradoras de Fondos ni por entidades reguladoras, y deben utilizarse estrictamente con fines referenciales o de análisis preliminar.
+
+Metodología de Estimación Dado que los dividendos se descuentan directamente del valor cuota (NAV) de los fondos, este modelo aplica un algoritmo de ingeniería inversa basado en dos etapas:
+
+Detección Estadística (Identificación del evento): Se identifican los días de pago de dividendos buscando caídas abruptas en el valor cuota que rompen estadísticamente con la inercia del mercado. Se utiliza un análisis de desviación estándar móvil (Z-Score) combinado con filtros de magnitud absoluta para diferenciar un pago de dividendos de la volatilidad normal del fondo.
+
+Estimación del Factor (Cálculo del monto): Para aislar el porcentaje exacto del dividendo, el modelo neutraliza el efecto del mercado de ese día. Esto se logra interpolando la rentabilidad del fondo en los días hábiles inmediatamente anteriores y posteriores al evento, proyectando así un valor cuota teórico y comparándolo con el valor cuota real publicado.
+
+Limitaciones y Riesgos del Modelo Al tratarse de una aproximación algorítmica, los resultados están sujetos a las siguientes limitaciones matemáticas y operativas:
+
+Margen de Error por Redondeo: Los valores cuota públicos suelen estar limitados a una cantidad específica de decimales (ej. 4 decimales). Esta pérdida de precisión genera pequeñas variaciones entre el porcentaje de dividendo estimado y el real.
+
+Falsos Positivos/Negativos: En escenarios de estrés extremo del mercado (caídas sistémicas severas en un solo día), el modelo estadístico podría interpretar erróneamente una corrección del mercado como un reparto de dividendos. Asimismo, distribuciones de dividendos de magnitudes muy pequeñas podrían quedar ocultas por la volatilidad diaria normal y no ser detectadas.
+
+Sesgo de Interpolación: El cálculo del factor asume que el comportamiento de los activos subyacentes el día del dividendo fue consistente con los días adyacentes.
+
+Para fines contables, tributarios, de auditoría o liquidación, el usuario siempre debe remitirse a los certificados oficiales y actas de asamblea proporcionados por la respectiva administradora del fondo.

@@ -425,7 +425,7 @@ export default function FIFundDetailScreen() {
         </SectionCard>
 
         {dividendsData && dividendsData.dividends && dividendsData.dividends.length > 0 && (
-          <SectionCard title="Dividendos Detectados por Modelo" icon="cash" isDark={isDark}>
+          <SectionCard title="Dividendos Estimados por Modelo" icon="cash" isDark={isDark}>
             {dividendsData.dividends.map((div, idx) => (
               <View key={String(idx)} style={[st.dividendRow, { borderBottomColor: colors.separator }]}>
                 <View style={st.dividendHeader}>
@@ -456,6 +456,23 @@ export default function FIFundDetailScreen() {
                 </View>
               </View>
             ))}
+            <View style={[st.disclaimerBox, { backgroundColor: isDark ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.02)", borderColor: colors.separator }]}>
+              <Ionicons name="information-circle-outline" size={14} color={colors.textTertiary} style={{ marginTop: 2 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={[st.disclaimerTitle, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+                  Metodología de Estimación de Dividendos
+                </Text>
+                <Text style={[st.disclaimerText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                  La información referente a la distribución de dividendos, fechas de pago y factores de ajuste ha sido generada mediante un modelo cuantitativo de estimación propio. Estos datos no provienen de reportes oficiales emitidos por las Administradoras de Fondos ni por entidades reguladoras, y deben utilizarse estrictamente con fines referenciales o de análisis preliminar.
+                </Text>
+                <Text style={[st.disclaimerText, { color: colors.textTertiary, fontFamily: "Inter_400Regular", marginTop: 6 }]}>
+                  Se identifican los días de pago buscando caídas abruptas en el valor cuota que rompen estadísticamente con la inercia del mercado, utilizando un análisis de Z-Score combinado con filtros de magnitud absoluta. Para aislar el porcentaje exacto, el modelo neutraliza el efecto del mercado interpolando la rentabilidad en los días hábiles adyacentes.
+                </Text>
+                <Text style={[st.disclaimerText, { color: colors.textTertiary, fontFamily: "Inter_400Regular", marginTop: 6 }]}>
+                  Los resultados están sujetos a margen de error por redondeo de decimales publicados, posibles falsos positivos en escenarios de estrés extremo del mercado, y sesgo de interpolación. Para fines contables, tributarios o de auditoría, remítase a los certificados oficiales de la respectiva administradora del fondo.
+                </Text>
+              </View>
+            </View>
           </SectionCard>
         )}
 
@@ -661,4 +678,7 @@ const st = StyleSheet.create({
   dividendDropText: { fontSize: 12 },
   dividendDetails: { gap: 2 },
   dividendLabel: { fontSize: 12 },
+  disclaimerBox: { flexDirection: "row" as const, gap: 8, marginTop: 16, padding: 12, borderRadius: 10, borderWidth: 1 },
+  disclaimerTitle: { fontSize: 11, marginBottom: 4 },
+  disclaimerText: { fontSize: 10, lineHeight: 14 },
 });
