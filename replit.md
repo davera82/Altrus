@@ -29,7 +29,7 @@ The application is built using Expo + React Native for the frontend and an Expre
 **Backend:**
 - An Express TypeScript server running on port 5000.
 - **FFMM data fetching** is handled by three modules, all sourcing from `FI-API.replit.app`:
-    - `server/ffmm-fetcher.ts`: Fetches fund list, rentabilidades, and stats from `/ffmm`, `/ffmm/rentabilidades`, `/ffmm/stats`. Merges into `CMFFondo[]`. Cache: 1h TTL in `/tmp/ffmm_api_cache.json`. Exports `getFFMMData()`, `startScheduler()`, `getAGFList()`, `getCategoriaList()`, `getCategoriaDetalleList()`.
+    - `server/ffmm-fetcher.ts`: Fetches fund list, rentabilidades, and stats from `/ffmm`, `/ffmm/rentabilidades`, `/ffmm/stats`. Merges into `CMFFondo[]`. Uses `tipo_fondo` directly as `categoria` (8 values: Libre Inversión, Capitalización, Deuda < 90 días, Deuda > 365 días, Deuda < 365 días, Estructurados, Mixto, Inv. Calificados) and `categoria_descripcion` as `categoriaDetalle` (31 AAFM codes). Cache: 1h TTL in `/tmp/ffmm_api_cache.json`. Exports `getFFMMData()`, `startScheduler()`, `getAGFList()`, `getCategoriaList()`, `getCategoriaDetalleList()`.
     - `server/ffmm-valor-cuota.ts`: Fetches historical valor cuota from `/ffmm/valor-cuota/{rut}`. Maps `valor_libro` → `price`, parses DD/MM/YYYY dates. Cache: 6h in-memory. Same interface as old valor-cuota-fetcher.
     - `server/ffmm-cartera.ts`: Fetches portfolio composition from `/ffmm/portfolio/{rut}`. Maps asset_class_dist, risk_classification, top_issuers. Cache: 24h file+memory. Same interface as old cmf-cartera-fetcher.
 - `lib/fondos-data.ts` groups multiple fund series into `FondoAgrupado` objects.
