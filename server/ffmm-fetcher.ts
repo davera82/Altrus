@@ -118,23 +118,38 @@ interface FIStatsResponse {
 function mapCategoriaFromFI(categoria: string): string {
   if (!categoria) return "Otros";
   const c = categoria.toLowerCase();
-  if (c.includes("money market") || c.includes("mercado monetario") || c.includes("corto plazo") || c.includes("< 90")) return "Money Market";
-  if (c.includes("estructurado")) return "Estructurado";
-  if (c.includes("accionario")) return "Accionario";
+  if (c.includes("< 90") || c.includes("money market") || c.includes("mercado monetario") || c.includes("corto plazo")) return "Money Market";
   if (c.includes("deuda") || c.includes("rf")) return "Deuda";
-  if (c.includes("balanceado")) return "Balanceado";
-  if (c.includes("inversionistas calificados")) return "Otros";
+  if (c.includes("estructurado")) return "Estructurado";
+  if (c === "capitalización" || c.includes("accionario")) return "Accionario";
+  if (c === "mixto" || c.includes("balanceado")) return "Balanceado";
+  if (c === "libre inversión") return "Libre Inversión";
+  if (c.includes("inv. calificados") || c.includes("inversionistas calificados")) return "Inv. Calificados";
   return "Otros";
 }
 
-function mapTipoInversion(categoriaDetalle: string): "Nacional" | "Internacional" | "Money Market" | "Otros" {
+function mapTipoInversion(categoriaDetalle: string, fundName: string): "Nacional" | "Internacional" | "Money Market" | "Otros" {
   const c = categoriaDetalle.toLowerCase();
-  if (c.includes("money market") || c.includes("mercado monetario") || c.includes("corto plazo") || c.includes("< 90")) return "Money Market";
-  if (c.includes("internacional") || c.includes("global") || c.includes("eeuu") || c.includes("ee.uu") ||
-      c.includes("europa") || c.includes("asia") || c.includes("emergente") || c.includes("desarrollado") ||
-      c.includes("america latina") || c.includes("latam") || c.includes("brasil") || c.includes("sectorial") ||
-      /\bint\b/.test(c) || /\bint\./.test(c)) return "Internacional";
-  if (c.includes("nacional") || c.includes("chile") || /\bnac\b/.test(c) || /\bnac\./.test(c)) return "Nacional";
+  const n = fundName.toLowerCase();
+  if (c.includes("< 90") || c.includes("money market") || c.includes("mercado monetario") || c.includes("corto plazo")) return "Money Market";
+
+  const intlKeywords = ["internacional", "global", "eeuu", "ee.uu", "europa", "asia",
+    "emergente", "desarrollado", "america latina", "latam", "brasil", "sectorial",
+    "emerging", "world", "japan", "china", "india", "us equity", "s&p"];
+  const naclKeywords = ["nacional", "chile", "chileno", "chilena", "local"];
+
+  for (const kw of intlKeywords) {
+    if (c.includes(kw) || n.includes(kw)) return "Internacional";
+  }
+  if (/\bint\b/.test(c) || /\bint\./.test(c) || /\bint\b/.test(n) || /\bint\./.test(n)) return "Internacional";
+
+  for (const kw of naclKeywords) {
+    if (c.includes(kw) || n.includes(kw)) return "Nacional";
+  }
+  if (/\bnac\b/.test(c) || /\bnac\./.test(c) || /\bnac\b/.test(n) || /\bnac\./.test(n)) return "Nacional";
+
+  if (c.includes("deuda") || c.includes("< 365") || c.includes("> 365")) return "Nacional";
+
   return "Otros";
 }
 
@@ -272,7 +287,7 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
         patrimonio: patrimonio !== null && !isNaN(patrimonio) ? patrimonio : null,
         minAmount: minAmount !== null && !isNaN(minAmount) ? minAmount : null,
         minAmountMoneda: serieMoneda,
-        tipoInversion: mapTipoInversion(categoriaDetalle),
+        tipoInversion: mapTipoInversion(categoriaDetalle, fund.name || ""),
         fechaStats: undefined,
         fechaInicio: null,
         tipoFondo: null,

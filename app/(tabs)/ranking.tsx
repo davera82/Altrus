@@ -43,7 +43,7 @@ const SORT_OPTIONS: { key: SortField; label: string }[] = [
   { key: "rent5a", label: "5A" },
 ];
 
-const CATEGORIES = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
+const CATEGORIES = ["Todas", "Money Market", "Deuda", "Accionario", "Balanceado", "Libre Inversión", "Estructurado", "Inv. Calificados", "Otros"];
 const TYPES = ["Todos", "Nacional", "Internacional"];
 const MONEDAS = ["Todas", "CLP", "USD"];
 

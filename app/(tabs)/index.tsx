@@ -24,7 +24,7 @@ import { useFondos } from "@/lib/fondos-context";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
 import FIFundsListView from "@/components/FIFundSection";
 
-const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
+const ALL_CATS = ["Todas", "Money Market", "Deuda", "Accionario", "Balanceado", "Libre Inversión", "Estructurado", "Inv. Calificados", "Otros"];
 const ALL_TYPES = ["Todos", "Nacional", "Internacional"];
 
 const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({

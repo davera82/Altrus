@@ -25,7 +25,7 @@ import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, for
 import { useFondos } from "@/lib/fondos-context";
 import { getApiUrl } from "@/lib/query-client";
 
-const ALL_CATS = ["Todas", "Accionario", "Deuda", "Balanceado", "Estructurado", "Money Market", "Otros"];
+const ALL_CATS = ["Todas", "Money Market", "Deuda", "Accionario", "Balanceado", "Libre Inversión", "Estructurado", "Inv. Calificados", "Otros"];
 
 function CompareRow({
   label,
