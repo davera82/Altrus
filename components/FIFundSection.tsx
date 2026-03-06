@@ -369,7 +369,7 @@ export default function FIFundsListView({
       data={filteredFunds}
       keyExtractor={(item) => item.rut}
       renderItem={({ item }) => <FIFundCard fund={item} isDark={isDark} />}
-      ListHeaderComponent={renderFIHeader}
+      ListHeaderComponent={renderFIHeader()}
       ListFooterComponent={<View style={{ height: 100 }} />}
       contentContainerStyle={s.listContent}
       showsVerticalScrollIndicator={false}
