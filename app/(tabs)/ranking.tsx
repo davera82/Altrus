@@ -18,6 +18,7 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
+import FIFundsListView from "@/components/FIFundSection";
 import {
   getRiskColor,
   formatRent,
@@ -29,6 +30,8 @@ import {
   type FondoAgrupado,
 } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
+
+type RankingTab = "mutuos" | "inversion";
 
 type SortField = "rar" | "rent1a" | "rentMtd" | "rent3m" | "rent6m" | "rentYtd" | "rent3a" | "rent5a";
 
@@ -191,6 +194,48 @@ function RankingCard({
   );
 }
 
+function RankingToggle({ tab, onTabChange, isDark }: { tab: RankingTab; onTabChange: (t: RankingTab) => void; isDark: boolean }) {
+  const colors = isDark ? Colors.dark : Colors.light;
+  return (
+    <View style={[styles.toggleContainer, { backgroundColor: colors.background }]}>
+      <View style={[styles.toggleBar, { backgroundColor: isDark ? "#1A2942" : "#E2E8F0" }]}>
+        <Pressable
+          testID="ranking-tab-mutuos"
+          onPress={() => {
+            if (Platform.OS !== "web") Haptics.selectionAsync();
+            onTabChange("mutuos");
+          }}
+          style={[
+            styles.toggleBtn,
+            tab === "mutuos" && [styles.toggleBtnActive, { backgroundColor: Colors.emerald }],
+          ]}
+        >
+          <Ionicons name="bar-chart" size={15} color={tab === "mutuos" ? "#FFFFFF" : colors.textTertiary} />
+          <Text style={[styles.toggleText, { color: tab === "mutuos" ? "#FFFFFF" : colors.textSecondary, fontFamily: tab === "mutuos" ? "Inter_600SemiBold" : "Inter_500Medium" }]}>
+            Fondos Mutuos
+          </Text>
+        </Pressable>
+        <Pressable
+          testID="ranking-tab-inversion"
+          onPress={() => {
+            if (Platform.OS !== "web") Haptics.selectionAsync();
+            onTabChange("inversion");
+          }}
+          style={[
+            styles.toggleBtn,
+            tab === "inversion" && [styles.toggleBtnActive, { backgroundColor: Colors.emerald }],
+          ]}
+        >
+          <Ionicons name="business" size={15} color={tab === "inversion" ? "#FFFFFF" : colors.textTertiary} />
+          <Text style={[styles.toggleText, { color: tab === "inversion" ? "#FFFFFF" : colors.textSecondary, fontFamily: tab === "inversion" ? "Inter_600SemiBold" : "Inter_500Medium" }]}>
+            Fondos de Inversión
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export default function RankingScreen() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -198,6 +243,7 @@ export default function RankingScreen() {
   const insets = useSafeAreaInsets();
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
+  const [rankingTab, setRankingTab] = useState<RankingTab>("mutuos");
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
   const [selectedCatAafm, setSelectedCatAafm] = useState("Todas");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
@@ -267,6 +313,34 @@ export default function RankingScreen() {
     return base.length;
   }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedMoneda, selectedAgfs]);
 
+  const renderFIHeaderWithSearch = useCallback((searchBar: React.ReactElement) => (
+    <View>
+      <LinearGradient
+        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+        style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+      >
+        <View style={styles.headerContent}>
+          <View>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+              Fondos de inversión
+            </Text>
+          </View>
+        </View>
+        {searchBar}
+      </LinearGradient>
+      <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
+    </View>
+  ), [isDark, insets.top, webTopPadding, rankingTab]);
+
+  if (rankingTab === "inversion") {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <FIFundsListView isDark={isDark} renderHeaderWithSearch={renderFIHeaderWithSearch} />
+      </View>
+    );
+  }
+
   if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -276,6 +350,7 @@ export default function RankingScreen() {
         >
           <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
         </LinearGradient>
+        <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Colors.emerald} />
         </View>
@@ -319,6 +394,7 @@ export default function RankingScreen() {
           </View>
         </View>
       </LinearGradient>
+      <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
 
       <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>
         <View style={styles.filterGroup}>
@@ -537,7 +613,7 @@ export default function RankingScreen() {
         renderItem={({ item, index }) => (
           <RankingCard fondo={item} rank={index + 1} isDark={isDark} sortField={sortField} />
         )}
-        ListHeaderComponent={renderHeader}
+        ListHeaderComponent={renderHeader()}
         ListFooterComponent={<DisclaimerBanner compact />}
         contentContainerStyle={[styles.listContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
@@ -618,4 +694,17 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 16 },
   loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
   loadingText: { fontSize: 16, textAlign: "center" as const },
+  toggleContainer: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 },
+  toggleBar: { flexDirection: "row", borderRadius: 12, padding: 3 },
+  toggleBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  toggleBtnActive: {},
+  toggleText: { fontSize: 13 },
 });
