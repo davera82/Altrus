@@ -401,7 +401,7 @@ export default function FIFundDetailScreen() {
                 <View style={st.retDateRow}>
                   <Ionicons name="shield-checkmark-outline" size={12} color={Colors.emerald} />
                   <Text style={[st.returnsMeta, { color: Colors.emerald }]}>
-                    Retornos basados en valor precio
+                    Retornos del Valor Cuota. No consideran dividendos
                   </Text>
                 </View>
                 {returnsData.lastComputed ? (
