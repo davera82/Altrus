@@ -1,0 +1,333 @@
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  ScrollView,
+  useColorScheme,
+  Platform,
+  ActivityIndicator,
+  Modal,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { useSubscription } from "@/lib/revenuecat";
+import { useAuth } from "@/contexts/AuthContext";
+import { apiRequest } from "@/lib/query-client";
+
+const Colors = {
+  navy: "#0A1628",
+  deepBlue: "#0D1F3C",
+  emerald: "#10B981",
+  emeraldDark: "#059669",
+  gold: "#F59E0B",
+  card: "#111B2E",
+  cardBorder: "#1E2D45",
+  text: "#FFFFFF",
+  textSecondary: "#94A3B8",
+  accent: "#3B82F6",
+};
+
+const TIERS = [
+  {
+    id: "free",
+    name: "Gratis",
+    color: "#64748B",
+    features: [
+      "Fondos mutuos: lista y ranking",
+      "Detalle completo de fondos mutuos",
+      "Datos de mercado",
+      "Educación financiera",
+    ],
+    excluded: [
+      "Sin carteras de inversión",
+      "Sin comparador",
+      "Sin fondos de inversión",
+      "Sin chat IA",
+      "Sin reportes PDF",
+    ],
+  },
+  {
+    id: "plus",
+    name: "Plus",
+    color: Colors.emerald,
+    packageKey: "altrus_plus",
+    popular: true,
+    features: [
+      "Todo lo del plan Gratis",
+      "Fondos de inversión completo",
+      "Comparador de fondos",
+      "Chat con asistente IA",
+      "Reportes PDF",
+      "Hasta 2 carteras",
+    ],
+    excluded: [],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    color: Colors.gold,
+    packageKey: "altrus_pro",
+    features: [
+      "Todo lo del plan Plus",
+      "Hasta 50 carteras",
+      "Chat IA ilimitado",
+      "Acceso prioritario",
+    ],
+    excluded: [],
+  },
+];
+
+export default function SubscriptionScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme !== "light";
+  const { offerings, purchase, restore, isPurchasing, isRestoring, tier: rcTier } = useSubscription();
+  const { user, updateTier } = useAuth();
+  const webTop = Platform.OS === "web" ? 67 : 0;
+  const webBottom = Platform.OS === "web" ? 34 : 0;
+
+  const [confirmPkg, setConfirmPkg] = useState<any>(null);
+  const [confirmTierName, setConfirmTierName] = useState("");
+
+  const currentTier = user?.subscriptionTier || "free";
+
+  const getPackage = (packageKey: string) => {
+    const currentOffering = offerings?.current;
+    if (!currentOffering) return null;
+    return currentOffering.availablePackages.find(
+      (p: any) => p.identifier === packageKey
+    );
+  };
+
+  const getPrice = (packageKey: string) => {
+    const pkg = getPackage(packageKey);
+    return pkg?.product.priceString || "";
+  };
+
+  const handlePurchase = async (tierDef: any) => {
+    if (!tierDef.packageKey) return;
+    const pkg = getPackage(tierDef.packageKey);
+    if (!pkg) return;
+    setConfirmPkg(pkg);
+    setConfirmTierName(tierDef.name);
+  };
+
+  const confirmPurchase = async () => {
+    if (!confirmPkg) return;
+    try {
+      await purchase(confirmPkg);
+      const newTier = confirmPkg.identifier.includes("pro") ? "pro" : "plus";
+      try {
+        await apiRequest("PUT", "/api/auth/subscription", { tier: newTier });
+      } catch {}
+      updateTier(newTier as any);
+      setConfirmPkg(null);
+      router.back();
+    } catch (e: any) {
+      if (!e.userCancelled) {
+        console.warn("Purchase error:", e);
+      }
+      setConfirmPkg(null);
+    }
+  };
+
+  const handleRestore = async () => {
+    try {
+      const info = await restore();
+      const hasPro = info?.entitlements.active?.pro !== undefined;
+      const hasPlus = info?.entitlements.active?.plus !== undefined;
+      const newTier = hasPro ? "pro" : hasPlus ? "plus" : "free";
+      try {
+        await apiRequest("PUT", "/api/auth/subscription", { tier: newTier });
+      } catch {}
+      updateTier(newTier as any);
+    } catch (e: any) {
+      console.warn("Restore error:", e);
+    }
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: isDark ? Colors.navy : "#F8FAFC" }]}>
+      <View style={[styles.header, { paddingTop: insets.top + webTop + 12 }]}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Volver">
+          <Ionicons name="chevron-back" size={24} color={isDark ? Colors.text : "#1E293B"} />
+        </Pressable>
+        <Text style={[styles.headerTitle, { color: isDark ? Colors.text : "#1E293B" }]}>Planes</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + webBottom + 24 }]}>
+        {TIERS.map((tier) => {
+          const isCurrent = currentTier === tier.id;
+          const price = tier.packageKey ? getPrice(tier.packageKey) : null;
+
+          return (
+            <View
+              key={tier.id}
+              style={[
+                styles.tierCard,
+                {
+                  backgroundColor: isDark ? Colors.card : "#FFFFFF",
+                  borderColor: isCurrent ? tier.color : isDark ? Colors.cardBorder : "#E2E8F0",
+                  borderWidth: isCurrent ? 2 : 1,
+                },
+              ]}
+            >
+              <View style={styles.tierHeader}>
+                <View style={[styles.tierBadge, { backgroundColor: tier.color + "20" }]}>
+                  <Text style={[styles.tierBadgeText, { color: tier.color }]}>{tier.name}</Text>
+                </View>
+                {tier.popular ? (
+                  <View style={[styles.popularBadge, { backgroundColor: Colors.emerald }]}>
+                    <Text style={styles.popularText}>Popular</Text>
+                  </View>
+                ) : null}
+                {isCurrent ? (
+                  <View style={[styles.currentBadge, { backgroundColor: tier.color + "20" }]}>
+                    <Ionicons name="checkmark-circle" size={14} color={tier.color} />
+                    <Text style={[styles.currentText, { color: tier.color }]}>Actual</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {price ? (
+                <Text style={[styles.price, { color: isDark ? Colors.text : "#1E293B" }]}>
+                  {price}
+                  <Text style={[styles.pricePeriod, { color: isDark ? Colors.textSecondary : "#64748B" }]}>/mes</Text>
+                </Text>
+              ) : (
+                <Text style={[styles.price, { color: isDark ? Colors.text : "#1E293B" }]}>
+                  $0
+                  <Text style={[styles.pricePeriod, { color: isDark ? Colors.textSecondary : "#64748B" }]}> gratis</Text>
+                </Text>
+              )}
+
+              <View style={styles.featuresList}>
+                {tier.features.map((f, i) => (
+                  <View key={i} style={styles.featureRow}>
+                    <Ionicons name="checkmark-circle" size={16} color={tier.color} />
+                    <Text style={[styles.featureText, { color: isDark ? Colors.textSecondary : "#475569" }]}>{f}</Text>
+                  </View>
+                ))}
+                {tier.excluded.map((f, i) => (
+                  <View key={`ex-${i}`} style={styles.featureRow}>
+                    <Ionicons name="close-circle" size={16} color="#475569" />
+                    <Text style={[styles.featureText, { color: "#64748B" }]}>{f}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {tier.packageKey && !isCurrent ? (
+                <Pressable
+                  onPress={() => handlePurchase(tier)}
+                  disabled={isPurchasing}
+                  style={({ pressed }) => [
+                    styles.purchaseBtn,
+                    { backgroundColor: tier.color, opacity: pressed || isPurchasing ? 0.8 : 1 },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Suscribirse a ${tier.name}`}
+                >
+                  {isPurchasing ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <Text style={styles.purchaseBtnText}>
+                      {currentTier !== "free" ? "Cambiar a " : "Suscribirse a "}{tier.name}
+                    </Text>
+                  )}
+                </Pressable>
+              ) : null}
+            </View>
+          );
+        })}
+
+        <Pressable
+          onPress={handleRestore}
+          disabled={isRestoring}
+          style={styles.restoreBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Restaurar compras"
+        >
+          {isRestoring ? (
+            <ActivityIndicator color={Colors.emerald} size="small" />
+          ) : (
+            <Text style={[styles.restoreText, { color: Colors.emerald }]}>Restaurar Compras</Text>
+          )}
+        </Pressable>
+
+        <Text style={[styles.legalText, { color: isDark ? "#475569" : "#94A3B8" }]}>
+          La suscripción se renueva automáticamente. Puede cancelar en cualquier momento desde la configuración de su tienda de aplicaciones.
+        </Text>
+      </ScrollView>
+
+      <Modal visible={!!confirmPkg} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: isDark ? Colors.card : "#FFFFFF" }]}>
+            <Text style={[styles.modalTitle, { color: isDark ? Colors.text : "#1E293B" }]}>
+              Confirmar Suscripción
+            </Text>
+            <Text style={[styles.modalDesc, { color: isDark ? Colors.textSecondary : "#64748B" }]}>
+              ¿Desea suscribirse al plan {confirmTierName}?
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setConfirmPkg(null)}
+                style={[styles.modalBtn, { backgroundColor: isDark ? "#1E2D45" : "#E2E8F0" }]}
+                accessibilityRole="button"
+                accessibilityLabel="Cancelar"
+              >
+                <Text style={[styles.modalBtnText, { color: isDark ? Colors.textSecondary : "#475569" }]}>Cancelar</Text>
+              </Pressable>
+              <Pressable
+                onPress={confirmPurchase}
+                style={[styles.modalBtn, { backgroundColor: Colors.emerald }]}
+                accessibilityRole="button"
+                accessibilityLabel="Confirmar suscripción"
+              >
+                <Text style={[styles.modalBtnText, { color: "#FFFFFF" }]}>Confirmar</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingBottom: 12 },
+  backBtn: { width: 40, height: 40, justifyContent: "center", alignItems: "center" },
+  headerTitle: { flex: 1, fontSize: 18, fontFamily: "Inter_600SemiBold", textAlign: "center" },
+  scroll: { flex: 1 },
+  scrollContent: { paddingHorizontal: 16, gap: 16, paddingTop: 8 },
+  tierCard: { borderRadius: 16, padding: 20, borderWidth: 1 },
+  tierHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },
+  tierBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  tierBadgeText: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  popularBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  popularText: { color: "#FFFFFF", fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  currentBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginLeft: "auto" },
+  currentText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  price: { fontSize: 32, fontFamily: "Inter_700Bold", marginBottom: 16 },
+  pricePeriod: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  featuresList: { gap: 8, marginBottom: 16 },
+  featureRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  featureText: { fontSize: 13, fontFamily: "Inter_400Regular", flex: 1 },
+  purchaseBtn: { height: 48, borderRadius: 12, justifyContent: "center", alignItems: "center" },
+  purchaseBtnText: { color: "#FFFFFF", fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  restoreBtn: { alignItems: "center", paddingVertical: 16 },
+  restoreText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  legalText: { fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 16, paddingHorizontal: 16 },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: 32 },
+  modalCard: { borderRadius: 16, padding: 24, width: "100%", maxWidth: 320 },
+  modalTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold", textAlign: "center", marginBottom: 8 },
+  modalDesc: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", marginBottom: 24 },
+  modalActions: { flexDirection: "row", gap: 12 },
+  modalBtn: { flex: 1, height: 44, borderRadius: 10, justifyContent: "center", alignItems: "center" },
+  modalBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+});

@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq, and, gte, lte, desc } from "drizzle-orm";
+import { eq, and, gte, lte, desc, sql, isNull } from "drizzle-orm";
 import pg from "pg";
 import {
   type User,
@@ -23,13 +23,17 @@ const db = drizzle(pool);
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
-  getPortfolios(): Promise<Portfolio[]>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(user: InsertUser & { password: string }): Promise<User>;
+  updateUserSubscription(id: string, tier: string, revenuecatId?: string): Promise<User | undefined>;
+  deleteUser(id: string): Promise<boolean>;
+  getPortfolios(userId?: string): Promise<Portfolio[]>;
   getPortfolio(id: string): Promise<Portfolio | undefined>;
-  createPortfolio(p: InsertPortfolio): Promise<Portfolio>;
+  createPortfolio(p: InsertPortfolio & { userId?: string }): Promise<Portfolio>;
   updatePortfolio(id: string, data: Partial<InsertPortfolio>): Promise<Portfolio | undefined>;
   deletePortfolio(id: string): Promise<boolean>;
+  deleteAllPortfolios(userId?: string): Promise<number>;
+  countPortfolios(userId: string): Promise<number>;
   getHoldings(portfolioId: string): Promise<PortfolioHolding[]>;
   getHolding(id: string): Promise<PortfolioHolding | undefined>;
   addHolding(h: InsertHolding): Promise<PortfolioHolding>;
@@ -45,17 +49,35 @@ class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
     return user;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
+  async createUser(insertUser: InsertUser & { password: string }): Promise<User> {
+    const [user] = await db.insert(users).values({
+      email: insertUser.email.toLowerCase(),
+      password: insertUser.password,
+    }).returning();
     return user;
   }
 
-  async getPortfolios(): Promise<Portfolio[]> {
+  async updateUserSubscription(id: string, tier: string, revenuecatId?: string): Promise<User | undefined> {
+    const data: any = { subscriptionTier: tier };
+    if (revenuecatId) data.revenuecatId = revenuecatId;
+    const [updated] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return updated;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await db.delete(users).where(eq(users.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getPortfolios(userId?: string): Promise<Portfolio[]> {
+    if (userId) {
+      return db.select().from(portfolios).where(eq(portfolios.userId, userId)).orderBy(portfolios.createdAt);
+    }
     return db.select().from(portfolios).orderBy(portfolios.createdAt);
   }
 
@@ -64,7 +86,7 @@ class DatabaseStorage implements IStorage {
     return p;
   }
 
-  async createPortfolio(p: InsertPortfolio): Promise<Portfolio> {
+  async createPortfolio(p: InsertPortfolio & { userId?: string }): Promise<Portfolio> {
     const [created] = await db.insert(portfolios).values(p).returning();
     return created;
   }
@@ -81,6 +103,23 @@ class DatabaseStorage implements IStorage {
   async deletePortfolio(id: string): Promise<boolean> {
     const result = await db.delete(portfolios).where(eq(portfolios.id, id)).returning();
     return result.length > 0;
+  }
+
+  async deleteAllPortfolios(userId?: string): Promise<number> {
+    if (userId) {
+      const result = await db.delete(portfolios).where(eq(portfolios.userId, userId)).returning();
+      return result.length;
+    }
+    const result = await db.delete(portfolios).returning();
+    return result.length;
+  }
+
+  async countPortfolios(userId: string): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(portfolios)
+      .where(eq(portfolios.userId, userId));
+    return result[0]?.count ?? 0;
   }
 
   async getHoldings(portfolioId: string): Promise<PortfolioHolding[]> {

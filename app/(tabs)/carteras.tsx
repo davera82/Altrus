@@ -20,6 +20,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { apiRequest } from "@/lib/query-client";
 import CalendarPicker from "@/components/CalendarPicker";
+import { useAuth } from "@/contexts/AuthContext";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 interface PortfolioSummary {
   id: string;
@@ -44,6 +46,8 @@ export default function CarterasScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isWeb = Platform.OS === "web";
+  const { user } = useAuth();
+  const tier = user?.subscriptionTier ?? "free";
 
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
@@ -166,8 +170,26 @@ export default function CarterasScreen() {
             </Text>
           </View>
           <TouchableOpacity
-            style={styles.headerAddBtn}
-            onPress={() => setShowCreate(true)}
+            style={[styles.headerAddBtn, tier === "free" ? { opacity: 0.5 } : undefined]}
+            onPress={() => {
+              if (tier === "free") return;
+              if (tier === "plus" && (portfolios?.length ?? 0) >= 2) {
+                if (Platform.OS === "web") {
+                  alert("Límite alcanzado: El plan Plus permite hasta 2 carteras. Actualice a Pro para carteras ilimitadas.");
+                } else {
+                  Alert.alert(
+                    "Límite de Carteras",
+                    "El plan Plus permite hasta 2 carteras. Actualice a Pro para crear carteras ilimitadas.",
+                    [
+                      { text: "Cancelar", style: "cancel" },
+                      { text: "Ver Planes", onPress: () => router.push("/subscription") },
+                    ]
+                  );
+                }
+                return;
+              }
+              setShowCreate(true);
+            }}
             activeOpacity={0.7}
             testID="create-portfolio-btn"
             accessibilityLabel="Crear nueva cartera"
@@ -178,7 +200,14 @@ export default function CarterasScreen() {
         </View>
       </View>
 
-      {isLoading ? (
+      {tier === "free" ? (
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <UpgradePrompt
+            feature="Carteras de Inversión"
+            description="Suscríbase a Plus para crear y gestionar sus carteras de inversión"
+          />
+        </View>
+      ) : isLoading ? (
         <ActivityIndicator size="large" color={Colors.emerald} style={{ marginTop: 40 }} />
       ) : (
         <FlatList

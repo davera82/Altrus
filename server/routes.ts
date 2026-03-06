@@ -1,6 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import * as https from "https";
+import bcrypt from "bcryptjs";
+import { authRequired, authOptional, requireTier, generateToken, type AuthRequest } from "./auth-middleware";
 
 function todayChile(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
@@ -322,9 +324,113 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/portfolios", async (_req, res) => {
+  // ── Auth endpoints ──
+
+  app.post("/api/auth/register", async (req, res) => {
     try {
-      const all = await storage.getPortfolios();
+      const { email, password } = req.body;
+      if (!email || !password) return res.status(400).json({ error: "Email y contraseña son requeridos" });
+      if (password.length < 6) return res.status(400).json({ error: "La contraseña debe tener al menos 6 caracteres" });
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) return res.status(400).json({ error: "Email inválido" });
+
+      const existing = await storage.getUserByEmail(email);
+      if (existing) return res.status(409).json({ error: "Ya existe una cuenta con este email" });
+
+      const hashed = await bcrypt.hash(password, 10);
+      const user = await storage.createUser({ email, password: hashed });
+      const token = generateToken(user.id);
+      res.json({ token, user: { id: user.id, email: user.email, subscriptionTier: user.subscriptionTier } });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al crear cuenta", message: err.message });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      if (!email || !password) return res.status(400).json({ error: "Email y contraseña son requeridos" });
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) return res.status(401).json({ error: "Credenciales inválidas" });
+
+      const valid = await bcrypt.compare(password, user.password);
+      if (!valid) return res.status(401).json({ error: "Credenciales inválidas" });
+
+      const token = generateToken(user.id);
+      res.json({ token, user: { id: user.id, email: user.email, subscriptionTier: user.subscriptionTier } });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al iniciar sesión", message: err.message });
+    }
+  });
+
+  app.get("/api/auth/me", authRequired, async (req: AuthRequest, res) => {
+    try {
+      const user = await storage.getUser(req.userId!);
+      if (!user) return res.status(404).json({ error: "Usuario no encontrado" });
+      res.json({ id: user.id, email: user.email, subscriptionTier: user.subscriptionTier });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al obtener usuario", message: err.message });
+    }
+  });
+
+  app.put("/api/auth/subscription", authRequired, async (req: AuthRequest, res) => {
+    try {
+      const { tier, revenuecatId } = req.body;
+      if (!tier || !["free", "plus", "pro"].includes(tier)) {
+        return res.status(400).json({ error: "Tier inválido" });
+      }
+
+      if (tier !== "free" && revenuecatId) {
+        try {
+          const rcProjectId = process.env.REVENUECAT_PROJECT_ID;
+          const rcApiKey = process.env.REVENUECAT_API_V2_KEY;
+          if (rcProjectId && rcApiKey) {
+            const rcRes = await fetch(
+              `https://api.revenuecat.com/v2/projects/${rcProjectId}/customers/${revenuecatId}/active_entitlements`,
+              { headers: { Authorization: `Bearer ${rcApiKey}`, "Content-Type": "application/json" } }
+            );
+            if (rcRes.ok) {
+              const rcData = await rcRes.json() as { items?: Array<{ entitlement_id: string }> };
+              const activeEntitlements = rcData.items?.map((e: any) => e.entitlement_id) || [];
+              const hasPro = activeEntitlements.includes("pro");
+              const hasPlus = activeEntitlements.includes("plus");
+              const verifiedTier = hasPro ? "pro" : hasPlus ? "plus" : "free";
+              if (verifiedTier !== tier) {
+                return res.status(403).json({ error: "Suscripción no verificada con la tienda" });
+              }
+            }
+          }
+        } catch (rcErr) {
+          console.warn("[Auth] RevenueCat verification skipped:", rcErr);
+        }
+      }
+
+      const updated = await storage.updateUserSubscription(req.userId!, tier, revenuecatId);
+      if (!updated) return res.status(404).json({ error: "Usuario no encontrado" });
+      res.json({ id: updated.id, email: updated.email, subscriptionTier: updated.subscriptionTier });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al actualizar suscripción", message: err.message });
+    }
+  });
+
+  app.delete("/api/auth/account", authRequired, async (req: AuthRequest, res) => {
+    try {
+      await storage.deleteAllPortfolios(req.userId!);
+      await storage.deleteUser(req.userId!);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al eliminar cuenta", message: err.message });
+    }
+  });
+
+  // ── Portfolio endpoints (auth-protected) ──
+
+  const TIER_PORTFOLIO_LIMITS: Record<string, number> = { free: 0, plus: 2, pro: 50 };
+
+  app.get("/api/portfolios", authRequired, async (req: AuthRequest, res) => {
+    try {
+      const all = await storage.getPortfolios(req.userId!);
       const result = [];
       for (const p of all) {
         const holdings = await storage.getHoldings(p.id);
@@ -336,27 +442,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/portfolios/all", async (_req, res) => {
+  app.delete("/api/portfolios/all", authRequired, async (req: AuthRequest, res) => {
     try {
-      const all = await storage.getPortfolios();
-      for (const p of all) {
-        await storage.deletePortfolio(p.id);
-      }
-      res.json({ success: true, deleted: all.length });
+      const deleted = await storage.deleteAllPortfolios(req.userId!);
+      res.json({ success: true, deleted });
     } catch (err: any) {
       res.status(500).json({ error: "Error al eliminar datos", message: err.message });
     }
   });
 
-  app.post("/api/portfolios", async (req, res) => {
+  app.post("/api/portfolios", authRequired, async (req: AuthRequest, res) => {
     try {
       const { name, description, inceptionDate, currency } = req.body;
       if (!name) return res.status(400).json({ error: "Nombre requerido" });
+
+      const user = await storage.getUser(req.userId!);
+      const tier = user?.subscriptionTier || "free";
+      const limit = TIER_PORTFOLIO_LIMITS[tier] ?? 0;
+      const count = await storage.countPortfolios(req.userId!);
+      if (count >= limit) {
+        return res.status(403).json({
+          error: "Límite de carteras alcanzado",
+          limit,
+          tier,
+          message: tier === "free"
+            ? "Actualice a Plus para crear carteras"
+            : tier === "plus"
+            ? "Actualice a Pro para crear más carteras (máximo 50)"
+            : "Límite máximo alcanzado",
+        });
+      }
+
       const created = await storage.createPortfolio({
         name,
         description: description || null,
         inceptionDate: inceptionDate || null,
         currency: currency || "CLP",
+        userId: req.userId!,
       });
       res.json(created);
     } catch (err: any) {
@@ -1547,7 +1669,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/chat", handleChatStream);
+  app.post("/api/chat", authRequired, requireTier("plus", "pro"), handleChatStream);
 
   const fiCache = new Map<string, { data: any; ts: number }>();
   const FI_CACHE_TTL = 60 * 60 * 1000;
@@ -1565,7 +1687,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   }
 
-  app.get("/api/fi-portfolio/:rut", async (req, res) => {
+  app.get("/api/fi-portfolio/:rut", authRequired, requireTier("plus", "pro"), async (req: AuthRequest, res) => {
     const rut = req.params.rut;
     try {
       fiCacheCleanup();
@@ -1634,7 +1756,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/fi-returns/:rut", async (req, res) => {
+  app.get("/api/fi-returns/:rut", authRequired, requireTier("plus", "pro"), async (req: AuthRequest, res) => {
     const rut = req.params.rut;
     try {
       let ret = getFIReturnsByRut(rut);
@@ -1659,7 +1781,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ status: "started", message: "Actualización iniciada" });
   });
 
-  app.get("/api/fi-dividendos/:rut", async (req, res) => {
+  app.get("/api/fi-dividendos/:rut", authRequired, requireTier("plus", "pro"), async (req: AuthRequest, res) => {
     const rut = req.params.rut;
     const numericRut = rut.indexOf("-") > 0 ? rut.substring(0, rut.indexOf("-")) : rut;
     try {

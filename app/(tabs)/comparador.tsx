@@ -24,6 +24,8 @@ import DisclaimerBanner from "@/components/DisclaimerBanner";
 import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, formatVolatilidad, formatSrri, getSrriColor, getSrriLabel, formatPatrimonio, getSharpeColor, formatAntiguedad, type FondoAgrupado } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
 import { getApiUrl } from "@/lib/query-client";
+import { useAuth } from "@/contexts/AuthContext";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 const ALL_CATS = ["Todas", "Libre Inversión", "Capitalización", "Deuda < 90 días", "Deuda > 365 días", "Deuda < 365 días", "Estructurados", "Mixto", "Inv. Calificados"];
 
@@ -128,6 +130,8 @@ export default function ComparadorScreen() {
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const subscriptionTier = user?.subscriptionTier ?? "free";
   const [modalVisible, setModalVisible] = useState(false);
   const [modalSearch, setModalSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -269,6 +273,28 @@ export default function ComparadorScreen() {
       color: num >= 0 ? colors.positive : colors.negative,
     };
   };
+
+  if (subscriptionTier === "free") {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <LinearGradient
+          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+        >
+          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Comparador</Text>
+          <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+            Selecciona hasta 3 fondos
+          </Text>
+        </LinearGradient>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <UpgradePrompt
+            feature="Comparador de Fondos"
+            description="Suscríbase a Plus para comparar fondos mutuos lado a lado"
+          />
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>

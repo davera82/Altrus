@@ -19,6 +19,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetch } from "expo/fetch";
 import Colors from "@/constants/colors";
 import { getApiUrl } from "@/lib/query-client";
+import { useAuth } from "@/contexts/AuthContext";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 interface ChatMessage {
   id: string;
@@ -140,6 +142,8 @@ function ChatModal({ onClose }: { onClose: () => void }) {
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
+  const { user } = useAuth();
+  const tier = user?.subscriptionTier ?? "free";
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -445,54 +449,65 @@ function ChatModal({ onClose }: { onClose: () => void }) {
         )}
       </View>
 
-      {messages.length === 0 && !isTyping ? (
-        renderEmptyState()
-      ) : (
-        <FlatList
-          ref={flatListRef}
-          data={messages}
-          keyExtractor={(item) => item.id}
-          renderItem={renderMessage}
-          ListFooterComponent={listFooter}
-          contentContainerStyle={[styles.messagesList, { paddingBottom: 16 }]}
-          showsVerticalScrollIndicator={false}
-          scrollEnabled={!!messages.length || isTyping}
-          onContentSizeChange={scrollToEnd}
-        />
-      )}
-
-      <View style={[styles.inputContainer, { backgroundColor: colors.background, borderTopColor: colors.separator, paddingBottom: Math.max(insets.bottom, isWeb ? 34 : 8) }]}>
-        <View style={[styles.inputRow, { backgroundColor: isDark ? Colors.navyLight : "#F1F5F9", borderColor: colors.cardBorder }]}>
-          <TextInput
-            style={[styles.input, { color: colors.text }]}
-            placeholder="Escribe tu consulta..."
-            placeholderTextColor={colors.textTertiary}
-            value={input}
-            onChangeText={setInput}
-            multiline
-            maxLength={500}
-            editable={!isLoading}
-            onSubmitEditing={() => sendMessage(input)}
-            returnKeyType="send"
-            blurOnSubmit={false}
+      {tier === "free" ? (
+        <View style={styles.upgradeContainer}>
+          <UpgradePrompt
+            feature="Asistente IA"
+            description="Suscríbase a Plus para acceder al asistente financiero inteligente"
           />
-          <TouchableOpacity
-            testID="chat-send-btn"
-            style={[styles.sendButton, { backgroundColor: input.trim() && !isLoading ? colors.tint : isDark ? "#243452" : "#E2E8F0" }]}
-            onPress={() => sendMessage(input)}
-            disabled={!input.trim() || isLoading}
-            activeOpacity={0.7}
-            accessibilityLabel="Enviar mensaje"
-            accessibilityRole="button"
-          >
-            {isLoading ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Ionicons name="send" size={18} color={input.trim() ? "#FFFFFF" : colors.textTertiary} />
-            )}
-          </TouchableOpacity>
         </View>
-      </View>
+      ) : (
+        <>
+          {messages.length === 0 && !isTyping ? (
+            renderEmptyState()
+          ) : (
+            <FlatList
+              ref={flatListRef}
+              data={messages}
+              keyExtractor={(item) => item.id}
+              renderItem={renderMessage}
+              ListFooterComponent={listFooter}
+              contentContainerStyle={[styles.messagesList, { paddingBottom: 16 }]}
+              showsVerticalScrollIndicator={false}
+              scrollEnabled={!!messages.length || isTyping}
+              onContentSizeChange={scrollToEnd}
+            />
+          )}
+
+          <View style={[styles.inputContainer, { backgroundColor: colors.background, borderTopColor: colors.separator, paddingBottom: Math.max(insets.bottom, isWeb ? 34 : 8) }]}>
+            <View style={[styles.inputRow, { backgroundColor: isDark ? Colors.navyLight : "#F1F5F9", borderColor: colors.cardBorder }]}>
+              <TextInput
+                style={[styles.input, { color: colors.text }]}
+                placeholder="Escribe tu consulta..."
+                placeholderTextColor={colors.textTertiary}
+                value={input}
+                onChangeText={setInput}
+                multiline
+                maxLength={500}
+                editable={!isLoading}
+                onSubmitEditing={() => sendMessage(input)}
+                returnKeyType="send"
+                blurOnSubmit={false}
+              />
+              <TouchableOpacity
+                testID="chat-send-btn"
+                style={[styles.sendButton, { backgroundColor: input.trim() && !isLoading ? colors.tint : isDark ? "#243452" : "#E2E8F0" }]}
+                onPress={() => sendMessage(input)}
+                disabled={!input.trim() || isLoading}
+                activeOpacity={0.7}
+                accessibilityLabel="Enviar mensaje"
+                accessibilityRole="button"
+              >
+                {isLoading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="send" size={18} color={input.trim() ? "#FFFFFF" : colors.textTertiary} />
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -647,5 +662,10 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     textAlign: "center",
     lineHeight: 22,
+  },
+  upgradeContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
   },
 });

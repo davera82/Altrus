@@ -16,6 +16,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
 import Colors from "@/constants/colors";
+import { useAuth } from "@/contexts/AuthContext";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 const ASSET_COLORS: Record<string, string> = {
   CFM: "#3B82F6",
@@ -220,6 +222,8 @@ export default function FIFundDetailScreen() {
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
+  const { user } = useAuth();
+  const tier = user?.subscriptionTier ?? "free";
 
   const rutNum = rut?.split("-")[0] || rut || "";
 
@@ -245,6 +249,27 @@ export default function FIFundDetailScreen() {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.back();
   };
+
+  if (tier === "free") {
+    return (
+      <View style={[st.container, { backgroundColor: colors.background }]}>
+        <LinearGradient
+          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+          style={[st.header, { paddingTop: insets.top + webTopPadding + 12 }]}
+        >
+          <Pressable onPress={handleBack} style={st.backBtn} accessibilityRole="button" accessibilityLabel="Volver">
+            <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+          </Pressable>
+          <Text style={[st.headerTitle, { fontFamily: "Inter_600SemiBold" }]}>Fondo de Inversión</Text>
+          <View style={{ width: 40 }} />
+        </LinearGradient>
+        <UpgradePrompt
+          feature="Fondos de Inversión"
+          description="Suscríbase a Plus para acceder a los detalles de fondos de inversión"
+        />
+      </View>
+    );
+  }
 
   if (isLoading) {
     return (

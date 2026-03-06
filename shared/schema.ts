@@ -7,14 +7,18 @@ export const users = pgTable("users", {
   id: varchar("id")
     .primaryKey()
     .default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
+  email: text("email").notNull().unique(),
   password: text("password").notNull(),
+  subscriptionTier: text("subscription_tier").default("free").notNull(),
+  revenuecatId: text("revenuecat_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const portfolios = pgTable("portfolios", {
   id: varchar("id")
     .primaryKey()
     .default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   description: text("description"),
   inceptionDate: date("inception_date"),
@@ -58,9 +62,9 @@ export const portfolioTransactions = pgTable("portfolio_transactions", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertUserSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
 });
 
 export const insertPortfolioSchema = createInsertSchema(portfolios).pick({

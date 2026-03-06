@@ -24,6 +24,8 @@ import { getRiskFromRent, getRiskColor, formatRent, getRentColor, formatTac, for
 import { useFondos } from "@/lib/fondos-context";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
 import FIFundsListView from "@/components/FIFundSection";
+import { useAuth } from "@/contexts/AuthContext";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 const ALL_CATS = ["Todas", "Libre Inversión", "Capitalización", "Deuda < 90 días", "Deuda > 365 días", "Deuda < 365 días", "Estructurados", "Mixto", "Inv. Calificados"];
 
@@ -386,6 +388,8 @@ export default function DashboardScreen() {
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const tier = user?.subscriptionTier ?? "free";
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>("mutuos");
   const [search, setSearch] = useState("");
 
@@ -478,6 +482,14 @@ export default function DashboardScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
             <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
           </View>
+          <Pressable
+            onPress={() => router.push("/profile")}
+            style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.12)", justifyContent: "center", alignItems: "center", marginRight: 12 }}
+            accessibilityRole="button"
+            accessibilityLabel="Mi cuenta"
+          >
+            <Ionicons name="person-circle-outline" size={22} color="#FFFFFF" />
+          </Pressable>
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>
               <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
@@ -720,6 +732,17 @@ export default function DashboardScreen() {
   ), [isDark, insets.top, webTopPadding, totalFI, totalFIAGFs, dashboardTab]);
 
   if (dashboardTab === "inversion") {
+    if (tier === "free") {
+      return (
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
+          {renderFIHeaderWithSearch}
+          <UpgradePrompt
+            feature="Fondos de Inversión"
+            description="Suscríbase a Plus para acceder a datos completos de fondos de inversión"
+          />
+        </View>
+      );
+    }
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <FIFundsListView isDark={isDark} renderHeaderWithSearch={renderFIHeaderWithSearch} />
