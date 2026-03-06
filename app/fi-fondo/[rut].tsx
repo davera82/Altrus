@@ -442,7 +442,7 @@ export default function FIFundDetailScreen() {
                       </Text>
                     </View>
                     <Text style={[{ fontSize: 10, marginTop: 2, color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-                      Tasa de distribución
+                      Porcentaje de distribución
                     </Text>
                   </View>
                 </View>
