@@ -437,7 +437,7 @@ export default function FIFundDetailScreen() {
                   </View>
                   <View style={[st.dividendDropBadge, { backgroundColor: "rgba(239,68,68,0.1)" }]}>
                     <Text style={[st.dividendDropText, { color: "#EF4444", fontFamily: "Inter_600SemiBold" }]}>
-                      {Number(div.drop_pct).toFixed(2)}%
+                      {parseFloat(String(div.drop_pct).replace("%", "")).toFixed(2)}%
                     </Text>
                   </View>
                 </View>
