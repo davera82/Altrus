@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -90,7 +90,7 @@ function shortenAdmin(name: string): string {
   return name;
 }
 
-function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
+const FIFundCard = React.memo(function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
 
   const shortAdmin = shortenAdmin(fund.administradora);
@@ -154,7 +154,7 @@ function FIFundCard({ fund, isDark }: { fund: FIFund; isDark: boolean }) {
       </View>
     </Pressable>
   );
-}
+});
 
 export default function FIFundsListView({
   isDark,
@@ -166,7 +166,19 @@ export default function FIFundsListView({
   renderHeaderWithSearch?: (searchBar: React.ReactElement) => React.ReactElement;
 }) {
   const colors = isDark ? Colors.dark : Colors.light;
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleSearchChange = useCallback((text: string) => {
+    setSearchInput(text);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => setSearch(text), 300);
+  }, []);
+  const handleSearchClear = useCallback(() => {
+    setSearchInput("");
+    setSearch("");
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+  }, []);
   const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedAdmin, setSelectedAdmin] = useState("Todos");
   const [selectedAcafi, setSelectedAcafi] = useState("Todos");
@@ -284,14 +296,14 @@ export default function FIFundsListView({
       <TextInput
         placeholder="Buscar fondo de inversión..."
         placeholderTextColor="rgba(255,255,255,0.4)"
-        value={search}
-        onChangeText={setSearch}
+        value={searchInput}
+        onChangeText={handleSearchChange}
         style={[s.searchInput, { color: "#FFFFFF", fontFamily: "Inter_400Regular" }]}
         autoCorrect={false}
         autoCapitalize="none"
       />
-      {search.length > 0 && (
-        <Pressable onPress={() => setSearch("")}>
+      {searchInput.length > 0 && (
+        <Pressable onPress={handleSearchClear}>
           <Feather name="x" size={16} color="rgba(255,255,255,0.5)" />
         </Pressable>
       )}
