@@ -44,7 +44,7 @@ const SORT_OPTIONS: { key: SortField; label: string }[] = [
 ];
 
 const CATEGORIES = ["Todas", "Money Market", "Deuda", "Accionario", "Balanceado", "Libre Inversión", "Estructurado", "Inv. Calificados", "Otros"];
-const TYPES = ["Todos", "Nacional", "Internacional"];
+
 const MONEDAS = ["Todas", "CLP", "USD"];
 
 function getSortValue(f: FondoAgrupado, field: SortField): number | null {
@@ -200,7 +200,6 @@ export default function RankingScreen() {
 
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
   const [selectedCatAafm, setSelectedCatAafm] = useState("Todas");
-  const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
   const [selectedAgfs, setSelectedAgfs] = useState<string[]>([]);
   const [sortField, setSortField] = useState<SortField>("rar");
@@ -247,9 +246,6 @@ export default function RankingScreen() {
     if (selectedCatAafm !== "Todas") {
       filtered = filtered.filter((f) => f.categoriaDetalle === selectedCatAafm);
     }
-    if (selectedTipo !== "Todos") {
-      filtered = filtered.filter((f) => f.tipoInversion === selectedTipo || f.tipoInversion === "Otros");
-    }
     if (selectedAgfs.length > 0) {
       filtered = filtered.filter((f) => selectedAgfs.includes(f.agf));
     }
@@ -260,17 +256,16 @@ export default function RankingScreen() {
         const vb = getSortValue(b, sortField) ?? -Infinity;
         return vb - va;
       });
-  }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedTipo, selectedMoneda, selectedAgfs, sortField]);
+  }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedMoneda, selectedAgfs, sortField]);
 
   const totalInCategory = useMemo(() => {
     let base = fondosAgrupados;
     if (selectedMoneda !== "Todas") base = base.filter((f) => f.moneda === selectedMoneda);
     if (selectedCategoria !== "Todas") base = base.filter((f) => f.categoria === selectedCategoria);
     if (selectedCatAafm !== "Todas") base = base.filter((f) => f.categoriaDetalle === selectedCatAafm);
-    if (selectedTipo !== "Todos") base = base.filter((f) => f.tipoInversion === selectedTipo || f.tipoInversion === "Otros");
     if (selectedAgfs.length > 0) base = base.filter((f) => selectedAgfs.includes(f.agf));
     return base.length;
-  }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedTipo, selectedMoneda, selectedAgfs]);
+  }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedMoneda, selectedAgfs]);
 
   if (isLoading) {
     return (
@@ -392,42 +387,6 @@ export default function RankingScreen() {
                   ]}
                 >
                   {m === "Todas" ? "Todas" : m === "CLP" ? "CLP (Peso)" : m === "USD" ? "USD (Dolar)" : m}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-
-        <View style={styles.filterGroup}>
-          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
-            Enfoque
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            {TYPES.map((tipo) => (
-              <Pressable
-                key={tipo}
-                onPress={() => {
-                  if (Platform.OS !== "web") Haptics.selectionAsync();
-                  setSelectedTipo(tipo);
-                }}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: selectedTipo === tipo ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedTipo === tipo ? Colors.emerald : colors.cardBorder,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: selectedTipo === tipo ? colors.chipTextActive : colors.chipText,
-                      fontFamily: selectedTipo === tipo ? "Inter_600SemiBold" : "Inter_500Medium",
-                    },
-                  ]}
-                >
-                  {tipo}
                 </Text>
               </Pressable>
             ))}

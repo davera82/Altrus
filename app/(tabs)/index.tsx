@@ -25,7 +25,7 @@ import DisclaimerBanner from "@/components/DisclaimerBanner";
 import FIFundsListView from "@/components/FIFundSection";
 
 const ALL_CATS = ["Todas", "Money Market", "Deuda", "Accionario", "Balanceado", "Libre Inversión", "Estructurado", "Inv. Calificados", "Otros"];
-const ALL_TYPES = ["Todos", "Nacional", "Internacional"];
+
 
 const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({
   fondos,
@@ -249,11 +249,6 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
             </Text>
           </View>
         )}
-        <View style={[styles.tipoBadge, { backgroundColor: colors.chipBg }]}>
-          <Text style={[styles.tipoBadgeText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-            {fondo.tipoInversion || "Otros"}
-          </Text>
-        </View>
         {fondo.antiguedadAnos !== null && (
           <View style={[styles.monedaBadge, { backgroundColor: "rgba(148, 163, 184, 0.08)" }]}>
             <Text style={[styles.monedaBadgeText, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
@@ -388,7 +383,6 @@ export default function DashboardScreen() {
   const [selectedAgf, setSelectedAgf] = useState("Todos");
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
   const [selectedCatAafm, setSelectedCatAafm] = useState("Todas");
-  const [selectedTipo, setSelectedTipo] = useState("Todos");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
 
   const { fondosAgrupados, agfs, monedas, fechaCierre, fechaStats, totalFondosUnicos, totalAGFs, isLoading, isError, refetch } = useFondos();
@@ -434,9 +428,6 @@ export default function DashboardScreen() {
     if (selectedCatAafm !== "Todas") {
       result = result.filter((f) => f.categoriaDetalle === selectedCatAafm);
     }
-    if (selectedTipo !== "Todos") {
-      result = result.filter((f) => f.tipoInversion === selectedTipo || f.tipoInversion === "Otros");
-    }
     if (search) {
       const q = search.toLowerCase();
       result = result.filter(
@@ -447,7 +438,7 @@ export default function DashboardScreen() {
       );
     }
     return result.sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));
-  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedCatAafm, selectedTipo, selectedMoneda, search]);
+  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedCatAafm, selectedMoneda, search]);
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
@@ -590,42 +581,6 @@ export default function DashboardScreen() {
                   ]}
                 >
                   {cat}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-
-        <View style={styles.filterGroup}>
-          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
-            Enfoque
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            {ALL_TYPES.map((tipo) => (
-              <Pressable
-                key={tipo}
-                onPress={() => {
-                  if (Platform.OS !== "web") Haptics.selectionAsync();
-                  setSelectedTipo(tipo);
-                }}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: selectedTipo === tipo ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedTipo === tipo ? Colors.emerald : colors.cardBorder,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: selectedTipo === tipo ? colors.chipTextActive : colors.chipText,
-                      fontFamily: selectedTipo === tipo ? "Inter_600SemiBold" : "Inter_500Medium",
-                    },
-                  ]}
-                >
-                  {tipo}
                 </Text>
               </Pressable>
             ))}
@@ -898,8 +853,6 @@ const styles = StyleSheet.create({
   monedaBadgeText: { fontSize: 10 },
   patrimonioBadge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 },
   patrimonioBadgeText: { fontSize: 10 },
-  tipoBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  tipoBadgeText: { fontSize: 11 },
   seriesBadge: { flexDirection: "row", alignItems: "center", gap: 4 },
   seriesText: { fontSize: 11 },
   suggestionsContainer: {
