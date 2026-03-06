@@ -425,7 +425,7 @@ export default function FIFundDetailScreen() {
         </SectionCard>
 
         {dividendsData && dividendsData.dividends && dividendsData.dividends.length > 0 && (
-          <SectionCard title="Tasa de Distribución" icon="cash" isDark={isDark}>
+          <SectionCard title="Dividendos Detectados por Modelo" icon="cash" isDark={isDark}>
             {dividendsData.dividends.map((div, idx) => (
               <View key={String(idx)} style={[st.dividendRow, { borderBottomColor: colors.separator }]}>
                 <View style={st.dividendHeader}>
@@ -435,9 +435,14 @@ export default function FIFundDetailScreen() {
                       {div.fecha}
                     </Text>
                   </View>
-                  <View style={[st.dividendDropBadge, { backgroundColor: "rgba(16,185,129,0.1)" }]}>
-                    <Text style={[st.dividendDropText, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}>
-                      {(Math.abs(parseFloat(String(div.drop_pct).replace("%", "")))).toFixed(2)}%
+                  <View style={{ alignItems: "flex-end" }}>
+                    <View style={[st.dividendDropBadge, { backgroundColor: "rgba(16,185,129,0.1)" }]}>
+                      <Text style={[st.dividendDropText, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}>
+                        {(Math.abs(parseFloat(String(div.drop_pct).replace("%", "")))).toFixed(2)}%
+                      </Text>
+                    </View>
+                    <Text style={[{ fontSize: 10, marginTop: 2, color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+                      Tasa de distribución
                     </Text>
                   </View>
                 </View>
