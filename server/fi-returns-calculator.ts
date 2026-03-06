@@ -158,7 +158,118 @@ export function getFIReturnsByRut(rut: string): FIFundReturns | null {
 }
 
 export function isComputeInProgress(): boolean {
-  return false;
+  return batchFetchInProgress;
+}
+
+let batchFetchInProgress = false;
+let lastBatchFetch = 0;
+const BATCH_COOLDOWN = 30 * 60 * 1000;
+
+export async function fetchAllFIReturns(): Promise<number> {
+  if (batchFetchInProgress) return Object.keys(returnsCache).length;
+  if (Date.now() - lastBatchFetch < BATCH_COOLDOWN && Object.keys(returnsCache).length > 100) {
+    return Object.keys(returnsCache).length;
+  }
+  batchFetchInProgress = true;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+    const res = await fetch(`${FI_API_BASE}/rentabilidades`, {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
+    clearTimeout(timeout);
+    if (!res.ok) {
+      console.error(`[FI-Returns] Batch fetch failed: ${res.status}`);
+      return Object.keys(returnsCache).length;
+    }
+    const data = await res.json();
+    const funds = data.funds || {};
+    let count = 0;
+    for (const [numericRut, fundData] of Object.entries(funds)) {
+      const fd = fundData as any;
+      const rut = fd.rut || numericRut;
+      const mapped = mapApiReturns({ fund: fd, last_computed: data.last_computed }, rut);
+      if (mapped) {
+        returnsCache[rut] = mapped;
+        count++;
+      }
+    }
+    lastBatchFetch = Date.now();
+    saveReturnsCacheToDisk();
+    console.log(`[FI-Returns] Batch fetched ${count} funds' returns`);
+    return count;
+  } catch (err: any) {
+    console.error(`[FI-Returns] Batch fetch error: ${err.message}`);
+    return Object.keys(returnsCache).length;
+  } finally {
+    batchFetchInProgress = false;
+  }
+}
+
+export interface FIRankedFund {
+  rut: string;
+  name: string;
+  administradora: string;
+  tipo: string;
+  categoriaAcafi: string;
+  currency: string;
+  bestRentMtd: number | null;
+  bestRent3m: number | null;
+  bestRent6m: number | null;
+  bestRentYtd: number | null;
+  bestRent1a: number | null;
+  bestRent3a: number | null;
+  bestRent5a: number | null;
+  bestRentMtdPrecio: number | null;
+  bestRent3mPrecio: number | null;
+  bestRent6mPrecio: number | null;
+  bestRentYtdPrecio: number | null;
+  bestRent1aPrecio: number | null;
+  bestRent3aPrecio: number | null;
+  bestRent5aPrecio: number | null;
+  nSeries: number;
+}
+
+function bestVal(series: FISerieReturn[], field: keyof FISerieReturn): number | null {
+  let best: number | null = null;
+  for (const s of series) {
+    const v = s[field] as number | null;
+    if (v !== null && (best === null || v > best)) best = v;
+  }
+  return best;
+}
+
+export function buildFIRanking(fiFunds: any[]): FIRankedFund[] {
+  const ranked: FIRankedFund[] = [];
+  for (const fund of fiFunds) {
+    const ret = returnsCache[fund.rut];
+    if (!ret || ret.series.length === 0) continue;
+    ranked.push({
+      rut: fund.rut,
+      name: fund.name,
+      administradora: fund.administradora,
+      tipo: fund.tipo || "",
+      categoriaAcafi: fund.categoriaAcafi || "",
+      currency: fund.currency || "CLP",
+      bestRentMtd: bestVal(ret.series, "rentMtd"),
+      bestRent3m: bestVal(ret.series, "rent3m"),
+      bestRent6m: bestVal(ret.series, "rent6m"),
+      bestRentYtd: bestVal(ret.series, "rentYtd"),
+      bestRent1a: bestVal(ret.series, "rent1a"),
+      bestRent3a: bestVal(ret.series, "rent3a"),
+      bestRent5a: bestVal(ret.series, "rent5a"),
+      bestRentMtdPrecio: bestVal(ret.series, "rentMtdPrecio"),
+      bestRent3mPrecio: bestVal(ret.series, "rent3mPrecio"),
+      bestRent6mPrecio: bestVal(ret.series, "rent6mPrecio"),
+      bestRentYtdPrecio: bestVal(ret.series, "rentYtdPrecio"),
+      bestRent1aPrecio: bestVal(ret.series, "rent1aPrecio"),
+      bestRent3aPrecio: bestVal(ret.series, "rent3aPrecio"),
+      bestRent5aPrecio: bestVal(ret.series, "rent5aPrecio"),
+      nSeries: fund.nSeries || ret.series.length,
+    });
+  }
+  return ranked;
 }
 
 export function initFIReturns() {

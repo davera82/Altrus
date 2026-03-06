@@ -17,7 +17,7 @@ import { getFinancialNews } from "./news-fetcher";
 import { handleChatStream, invalidateSummaryCache } from "./chat-handler";
 import { getValorCuota, getCustomReturn, calculateReturn } from "./ffmm-valor-cuota";
 import { initFIFetcher, getFIFunds, isScanInProgress, getFIScanStatus, scanAllFIFunds } from "./fi-fetcher";
-import { initFIReturns, getFIReturnsByRut, fetchReturnsForRut } from "./fi-returns-calculator";
+import { initFIReturns, getFIReturnsByRut, fetchReturnsForRut, fetchAllFIReturns, buildFIRanking } from "./fi-returns-calculator";
 import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-historico-fetcher";
 import { calculateTWR, computePositionValues, computeDailyAttribution } from "./portfolio-engine";
 import { storage } from "./storage";
@@ -1616,6 +1616,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (err: any) {
       res.status(500).json({ error: "Error al obtener fondos de inversión", message: err.message });
+    }
+  });
+
+  app.get("/api/fi-ranking", async (_req, res) => {
+    try {
+      const funds = getFIFunds();
+      const fundsWithVC = funds.filter((f: any) =>
+        f.series && f.series.length > 0 && f.series.some((s: any) => s.valor_cuota != null && s.valor_cuota > 0)
+      );
+      const returnsCount = await fetchAllFIReturns();
+      const ranking = buildFIRanking(fundsWithVC);
+      res.json({ funds: ranking, total: ranking.length, returnsLoaded: returnsCount });
+    } catch (err: any) {
+      console.error("[API] Error fi-ranking:", err.message);
+      res.status(500).json({ error: "Error al obtener ranking FI", message: err.message });
     }
   });
 

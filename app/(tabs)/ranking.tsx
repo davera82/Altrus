@@ -12,13 +12,13 @@ import {
   RefreshControl,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQuery } from "@tanstack/react-query";
 import { Ionicons, Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
-import FIFundsListView from "@/components/FIFundSection";
 import {
   getRiskColor,
   formatRent,
@@ -45,6 +45,41 @@ const SORT_OPTIONS: { key: SortField; label: string }[] = [
   { key: "rent3a", label: "3A" },
   { key: "rent5a", label: "5A" },
 ];
+
+type FISortField = "bestRent1a" | "bestRentMtd" | "bestRent3m" | "bestRent6m" | "bestRentYtd" | "bestRent3a" | "bestRent5a";
+
+const FI_SORT_OPTIONS: { key: FISortField; label: string }[] = [
+  { key: "bestRentMtd", label: "MTD" },
+  { key: "bestRent3m", label: "3M" },
+  { key: "bestRent6m", label: "6M" },
+  { key: "bestRentYtd", label: "YTD" },
+  { key: "bestRent1a", label: "1A" },
+  { key: "bestRent3a", label: "3A" },
+  { key: "bestRent5a", label: "5A" },
+];
+
+interface FIRankedFund {
+  rut: string;
+  name: string;
+  administradora: string;
+  tipo: string;
+  categoriaAcafi: string;
+  currency: string;
+  bestRentMtd: number | null;
+  bestRent3m: number | null;
+  bestRent6m: number | null;
+  bestRentYtd: number | null;
+  bestRent1a: number | null;
+  bestRent3a: number | null;
+  bestRent5a: number | null;
+  nSeries: number;
+}
+
+interface FIRankingResponse {
+  funds: FIRankedFund[];
+  total: number;
+  returnsLoaded: number;
+}
 
 const CATEGORIES = ["Todas", "Libre Inversión", "Capitalización", "Deuda < 90 días", "Deuda > 365 días", "Deuda < 365 días", "Estructurados", "Mixto", "Inv. Calificados"];
 
@@ -194,6 +229,126 @@ function RankingCard({
   );
 }
 
+function shortenAdmin(name: string): string {
+  if (!name) return "Sin info";
+  const upper = name.toUpperCase();
+  const knownShort: Record<string, string> = {
+    BANCHILE: "Banchile", "BCI ASSET": "BCI Asset", "BICE INVERSIONES": "BICE",
+    "BTG PACTUAL": "BTG Pactual", CREDICORP: "Credicorp", SECURITY: "Security",
+    FYNSA: "Fynsa", LARRAIN: "LarrainVial", LARRAINVIAL: "LarrainVial",
+    MONEDA: "Moneda", AMERIS: "Ameris", FALCOM: "Falcom", HMC: "HMC",
+    PENTA: "Penta", TOESCA: "Toesca", COMPASS: "Compass", SARTOR: "Sartor",
+    SURA: "SURA", ITAU: "Itaú", SCOTIA: "Scotiabank", SANTANDER: "Santander",
+  };
+  for (const [key, short] of Object.entries(knownShort)) {
+    if (upper.includes(key)) return short;
+  }
+  const words = name.split(" ").filter(Boolean);
+  if (words.length >= 2) return words.slice(0, 2).join(" ");
+  return name;
+}
+
+const FIRankingCard = React.memo(function FIRankingCard({
+  fund, rank, isDark, sortField,
+}: {
+  fund: FIRankedFund; rank: number; isDark: boolean; sortField: FISortField;
+}) {
+  const colors = isDark ? Colors.dark : Colors.light;
+  const sortVal = fund[sortField] as number | null;
+  const medalColor = getMedalColor(rank);
+
+  const handlePress = () => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.push({ pathname: "/fi-fondo/[rut]", params: { rut: fund.rut } });
+  };
+
+  return (
+    <Pressable
+      onPress={handlePress}
+      testID={`fi-ranking-card-${fund.rut}`}
+      style={({ pressed }) => [
+        styles.rankCard,
+        {
+          backgroundColor: colors.card,
+          borderColor: rank <= 3 ? (medalColor + "60") : colors.cardBorder,
+          borderWidth: rank <= 3 ? 1.5 : 1,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+          opacity: pressed ? 0.9 : 1,
+        },
+      ]}
+    >
+      <View style={styles.rankLeft}>
+        <View
+          style={[
+            styles.rankBadge,
+            {
+              backgroundColor: medalColor
+                ? medalColor + "25"
+                : isDark ? "#1E3050" : "#F1F5F9",
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.rankNumber,
+              {
+                color: medalColor || colors.textTertiary,
+                fontFamily: rank <= 3 ? "Inter_700Bold" : "Inter_600SemiBold",
+              },
+            ]}
+          >
+            {rank}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.rankCenter}>
+        <Text
+          style={[styles.rankNombre, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}
+          numberOfLines={1}
+        >
+          {fund.name}
+        </Text>
+        <Text style={[styles.rankAgf, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
+          {shortenAdmin(fund.administradora)}
+        </Text>
+        <View style={styles.rankMeta}>
+          {fund.categoriaAcafi ? (
+            <Text style={[styles.rankCat, { color: "#A855F7", fontFamily: "Inter_500Medium" }]}>
+              {fund.categoriaAcafi}
+            </Text>
+          ) : null}
+          <Text style={[styles.rankCat, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+            {fund.currency}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.rankRight}>
+        <Text
+          style={[
+            styles.rankValue,
+            {
+              color: getRentColor(sortVal, isDark),
+              fontFamily: "Inter_700Bold",
+            },
+          ]}
+        >
+          {formatRent(sortVal)}
+        </Text>
+        <Text style={[styles.rankValueLabel, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+          {FI_SORT_OPTIONS.find((o) => o.key === sortField)?.label}
+        </Text>
+        {sortField !== "bestRent1a" && fund.bestRent1a !== null && (
+          <Text style={[styles.rankRarSub, { color: getRentColor(fund.bestRent1a, isDark), fontFamily: "Inter_500Medium" }]}>
+            1A {formatRent(fund.bestRent1a)}
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+});
+
 function RankingToggle({ tab, onTabChange, isDark }: { tab: RankingTab; onTabChange: (t: RankingTab) => void; isDark: boolean }) {
   const colors = isDark ? Colors.dark : Colors.light;
   return (
@@ -313,7 +468,101 @@ export default function RankingScreen() {
     return base.length;
   }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedMoneda, selectedAgfs]);
 
-  const renderFIHeaderWithSearch = useCallback((searchBar: React.ReactElement) => (
+  const [fiSortField, setFiSortField] = useState<FISortField>("bestRent1a");
+  const [fiSelectedTipo, setFiSelectedTipo] = useState("Todos");
+  const [fiSelectedAdmin, setFiSelectedAdmin] = useState("Todos");
+  const [fiSelectedAcafi, setFiSelectedAcafi] = useState("Todos");
+  const [fiRefreshing, setFiRefreshing] = useState(false);
+
+  const { data: fiData, isLoading: fiLoading, isError: fiError, refetch: fiRefetch } = useQuery<FIRankingResponse>({
+    queryKey: ["/api/fi-ranking"],
+    staleTime: 1000 * 60 * 15,
+    refetchOnWindowFocus: false,
+  });
+
+  const onFiRefresh = useCallback(async () => {
+    setFiRefreshing(true);
+    try { await fiRefetch(); } finally { setFiRefreshing(false); }
+  }, [fiRefetch]);
+
+  const fiFunds = fiData?.funds || [];
+
+  const fiTipoChips = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of fiFunds) { if (f.tipo) set.add(f.tipo); }
+    return ["Todos", ...Array.from(set).sort()];
+  }, [fiFunds]);
+
+  const fiAdminChips = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of fiFunds) {
+      const short = shortenAdmin(f.administradora);
+      if (!set.has(short)) set.add(short);
+    }
+    return ["Todos", ...Array.from(set).sort()];
+  }, [fiFunds]);
+
+  const fiAcafiChips = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of fiFunds) { if (f.categoriaAcafi) set.add(f.categoriaAcafi); }
+    return ["Todos", ...Array.from(set).sort()];
+  }, [fiFunds]);
+
+  const fiRankedFunds = useMemo(() => {
+    let filtered = fiFunds;
+    if (fiSelectedTipo !== "Todos") filtered = filtered.filter((f) => f.tipo === fiSelectedTipo);
+    if (fiSelectedAdmin !== "Todos") filtered = filtered.filter((f) => shortenAdmin(f.administradora) === fiSelectedAdmin);
+    if (fiSelectedAcafi !== "Todos") filtered = filtered.filter((f) => f.categoriaAcafi === fiSelectedAcafi);
+    return filtered
+      .filter((f) => f[fiSortField] !== null)
+      .sort((a, b) => {
+        const va = a[fiSortField] as number ?? -Infinity;
+        const vb = b[fiSortField] as number ?? -Infinity;
+        return vb - va;
+      });
+  }, [fiFunds, fiSelectedTipo, fiSelectedAdmin, fiSelectedAcafi, fiSortField]);
+
+  const renderChipRow = (
+    label: string, items: string[], selected: string, onSelect: (v: string) => void
+  ) => (
+    <View style={styles.filterGroup}>
+      <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+        {label}
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+        {items.map((item) => (
+          <Pressable
+            key={item}
+            onPress={() => {
+              if (Platform.OS !== "web") Haptics.selectionAsync();
+              onSelect(item);
+            }}
+            style={[
+              styles.chip,
+              {
+                backgroundColor: selected === item ? colors.chipBgActive : colors.chipBg,
+                borderColor: selected === item ? Colors.emerald : colors.cardBorder,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                {
+                  color: selected === item ? colors.chipTextActive : colors.chipText,
+                  fontFamily: selected === item ? "Inter_600SemiBold" : "Inter_500Medium",
+                },
+              ]}
+            >
+              {item}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+
+  const renderFIRankingHeader = () => (
     <View>
       <LinearGradient
         colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
@@ -323,20 +572,142 @@ export default function RankingScreen() {
           <View>
             <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
             <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-              Fondos de inversión
+              Fondos de inversión por rentabilidad
+            </Text>
+          </View>
+          <View style={styles.headerStat}>
+            <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
+              {fiRankedFunds.length}
+            </Text>
+            <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>
+              de {fiFunds.length}
             </Text>
           </View>
         </View>
-        {searchBar}
       </LinearGradient>
       <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
+
+      <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Ordenar por
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {FI_SORT_OPTIONS.map((opt) => (
+              <Pressable
+                key={opt.key}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  setFiSortField(opt.key);
+                }}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: fiSortField === opt.key ? Colors.emerald : colors.chipBg,
+                    borderColor: fiSortField === opt.key ? Colors.emerald : colors.cardBorder,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
+                    {
+                      color: fiSortField === opt.key ? "#FFFFFF" : colors.chipText,
+                      fontFamily: fiSortField === opt.key ? "Inter_600SemiBold" : "Inter_500Medium",
+                    },
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        {renderChipRow("Administradora", fiAdminChips, fiSelectedAdmin, setFiSelectedAdmin)}
+        {renderChipRow("Tipo de Fondo", fiTipoChips, fiSelectedTipo, setFiSelectedTipo)}
+        {fiAcafiChips.length > 1 && renderChipRow("Categoría ACAFI", fiAcafiChips, fiSelectedAcafi, setFiSelectedAcafi)}
+      </View>
+
+      <View style={[styles.listHeader, { backgroundColor: colors.background }]}>
+        <View style={styles.listHeaderRow}>
+          <Ionicons name="trophy" size={18} color={Colors.emerald} />
+          <Text style={[styles.listHeaderTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
+            {fiSelectedTipo === "Todos" && fiSelectedAdmin === "Todos" && fiSelectedAcafi === "Todos"
+              ? "Todos los FI"
+              : `${fiRankedFunds.length} fondos encontrados`}
+          </Text>
+        </View>
+        <Text style={[styles.listHeaderSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+          Ordenados por rentabilidad {FI_SORT_OPTIONS.find((o) => o.key === fiSortField)?.label} (Valor Cuota)
+        </Text>
+      </View>
     </View>
-  ), [isDark, insets.top, webTopPadding, rankingTab]);
+  );
 
   if (rankingTab === "inversion") {
+    if ((fiLoading || fiError) && fiFunds.length === 0) {
+      return (
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
+          <LinearGradient
+            colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+            style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+          >
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
+          </LinearGradient>
+          <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
+          <View style={styles.loadingContainer}>
+            {fiError ? (
+              <>
+                <Feather name="alert-circle" size={48} color={colors.textTertiary} />
+                <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                  Error al cargar datos FI
+                </Text>
+                <Pressable
+                  onPress={onFiRefresh}
+                  style={[styles.chip, { backgroundColor: Colors.emerald, borderColor: Colors.emerald, marginTop: 12 }]}
+                >
+                  <Text style={[styles.chipText, { color: "#FFFFFF", fontFamily: "Inter_600SemiBold" }]}>Reintentar</Text>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <ActivityIndicator size="large" color={Colors.emerald} />
+                <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                  Cargando rentabilidades FI...
+                </Text>
+              </>
+            )}
+          </View>
+        </View>
+      );
+    }
+
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <FIFundsListView isDark={isDark} renderHeaderWithSearch={renderFIHeaderWithSearch} />
+        <FlatList
+          data={fiRankedFunds}
+          keyExtractor={(item) => item.rut}
+          renderItem={({ item, index }) => (
+            <FIRankingCard fund={item} rank={index + 1} isDark={isDark} sortField={fiSortField} />
+          )}
+          ListHeaderComponent={renderFIRankingHeader()}
+          ListFooterComponent={<View style={{ height: 100 }} />}
+          contentContainerStyle={[styles.listContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : insets.bottom + 100 }]}
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={20}
+          maxToRenderPerBatch={25}
+          windowSize={10}
+          refreshControl={<RefreshControl refreshing={fiRefreshing} onRefresh={onFiRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
+          ListEmptyComponent={
+            <View style={styles.emptyState}>
+              <Feather name="bar-chart-2" size={48} color={colors.textTertiary} />
+              <Text style={[styles.emptyText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
+                Sin datos para este periodo
+              </Text>
+            </View>
+          }
+        />
       </View>
     );
   }
