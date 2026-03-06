@@ -344,7 +344,15 @@ export default function FIFundDetailScreen() {
           {fund.categoria_acafi ? <InfoRow label="Categoría ACAFI" value={fund.categoria_acafi} isDark={isDark} /> : null}
           <InfoRow label="Moneda" value={fund.currency || "Sin información"} isDark={isDark} />
           <InfoRow label="RUT" value={fund.rut} isDark={isDark} />
-          <InfoRow label="Serie" value={market.serie || "—"} isDark={isDark} />
+          <InfoRow
+            label="Series"
+            value={
+              returnsData && returnsData.series && returnsData.series.length > 0
+                ? returnsData.series.map((s) => s.serie).join(", ")
+                : market.serie || "—"
+            }
+            isDark={isDark}
+          />
           <InfoRow label="Total Instrumentos" value={String(summary.total_instruments)} isDark={isDark} />
           <InfoRow label="Fuente" value={meta.source} isDark={isDark} />
           <InfoRow label="Período Datos" value={meta.periodo} isDark={isDark} />
