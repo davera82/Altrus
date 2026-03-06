@@ -1678,9 +1678,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const funds = getFIFunds();
       const status = getFIScanStatus();
 
+      const fundsWithVC = funds.filter((f: any) =>
+        f.series && f.series.length > 0 && f.series.some((s: any) => s.valor_cuota != null && s.valor_cuota > 0)
+      );
+
       res.json({
-        funds,
-        total: funds.length,
+        funds: fundsWithVC,
+        total: fundsWithVC.length,
         scanning: status.scanning,
         lastScan: status.lastScan ? new Date(status.lastScan).toISOString() : null,
       });
