@@ -160,7 +160,13 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
   }
 
   const fundsList = Object.values(fundsResponse.funds);
-  console.log(`[FFMM] Received ${fundsList.length} funds, ${Object.keys(rentResponse.funds).length} with returns, ${Object.keys(statsResponse.funds).length} with stats`);
+  const rentCount = Object.keys(rentResponse.funds).length;
+  const statsCount = Object.keys(statsResponse.funds).length;
+  console.log(`[FFMM] Received ${fundsList.length} funds, ${rentCount} with returns, ${statsCount} with stats`);
+
+  if (fundsList.length === 0 && (rentCount > 0 || statsCount > 0)) {
+    throw new Error(`[FFMM] API returned 0 funds but ${rentCount} returns/${statsCount} stats — likely transient error`);
+  }
 
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const fondos: CMFFondo[] = [];
@@ -282,7 +288,7 @@ function isWithinActiveWindow(): boolean {
 }
 
 export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
-  if (!forceRefresh && cachedData && (Date.now() - lastFetchTime < CACHE_TTL)) {
+  if (!forceRefresh && cachedData && cachedData.length > 0 && (Date.now() - lastFetchTime < CACHE_TTL)) {
     return cachedData;
   }
 
@@ -291,18 +297,27 @@ export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
       const stat = fs.statSync(CACHE_JSON);
       if (Date.now() - stat.mtimeMs < CACHE_TTL) {
         const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
-        cachedData = JSON.parse(jsonData);
-        lastFetchTime = Date.now();
-        console.log(`[FFMM] Loaded ${cachedData!.length} entries from file cache`);
-        return cachedData!;
+        const parsed = JSON.parse(jsonData);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          cachedData = parsed;
+          lastFetchTime = Date.now();
+          console.log(`[FFMM] Loaded ${cachedData!.length} entries from file cache`);
+          return cachedData!;
+        } else {
+          console.warn(`[FFMM] File cache is empty, ignoring and fetching fresh data`);
+        }
       }
     } catch {}
   }
 
   try {
     cachedData = await fetchAllFFMMData();
-    fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
     lastFetchTime = Date.now();
+    if (cachedData.length > 0) {
+      fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
+    } else {
+      console.warn("[FFMM] Fetched 0 entries, not overwriting cache file");
+    }
     console.log(`[FFMM] Fetched and cached ${cachedData.length} fund entries from FI-API`);
     return cachedData;
   } catch (err) {
@@ -376,7 +391,12 @@ export function startScheduler() {
     console.log(`[FFMM-Scheduler] Within active window (9-13), refreshing now...`);
     scheduledRefresh();
   } else {
-    console.log(`[FFMM-Scheduler] Outside active window, using cached data until 9:00`);
+    console.log(`[FFMM-Scheduler] Outside active window, loading initial data...`);
+    getFFMMData().then((data) => {
+      console.log(`[FFMM-Scheduler] Initial load: ${data.length} fund entries`);
+    }).catch((err: any) => {
+      console.error(`[FFMM-Scheduler] Initial load failed: ${err.message}`);
+    });
     scheduleNext();
   }
 }
