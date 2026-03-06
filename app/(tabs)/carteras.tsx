@@ -76,19 +76,6 @@ export default function CarterasScreen() {
     },
   });
 
-  const demoMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/portfolios/demo");
-      return res.json();
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/portfolios"] });
-      if (data?.portfolioId) {
-        router.push(`/cartera/${data.portfolioId}`);
-      }
-    },
-  });
-
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await apiRequest("DELETE", `/api/portfolios/${id}`);
@@ -163,21 +150,6 @@ export default function CarterasScreen() {
       <Text style={[styles.emptyDesc, { color: colors.textTertiary }]}>
         Cree una cartera para agrupar fondos y comparar su rendimiento consolidado.
       </Text>
-      <TouchableOpacity
-        style={[styles.demoBtn, { borderColor: Colors.emerald }]}
-        onPress={() => demoMutation.mutate()}
-        disabled={demoMutation.isPending}
-        activeOpacity={0.7}
-      >
-        {demoMutation.isPending ? (
-          <ActivityIndicator size="small" color={Colors.emerald} />
-        ) : (
-          <>
-            <Ionicons name="flask-outline" size={18} color={Colors.emerald} />
-            <Text style={[styles.demoBtnText, { color: Colors.emerald }]}>Cargar Demo</Text>
-          </>
-        )}
-      </TouchableOpacity>
     </View>
   );
 
@@ -315,12 +287,6 @@ const styles = StyleSheet.create({
   emptyWrap: { alignItems: "center", justifyContent: "center", paddingTop: 80, paddingHorizontal: 40 },
   emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold", marginTop: 16 },
   emptyDesc: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 8, lineHeight: 20 },
-  demoBtn: {
-    flexDirection: "row", alignItems: "center", gap: 8,
-    marginTop: 24, paddingVertical: 12, paddingHorizontal: 24,
-    borderRadius: 12, borderWidth: 1.5,
-  },
-  demoBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   modalOverlay: {
     flex: 1, backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "center", alignItems: "center", padding: 20,
