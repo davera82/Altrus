@@ -125,6 +125,16 @@ function formatReturnDate(dateStr: string): string {
   return dateStr;
 }
 
+const MONTH_NAMES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+
+function formatPeriodo(periodo: string): string {
+  if (!periodo || periodo.length < 6) return periodo || "—";
+  const year = periodo.substring(0, 4);
+  const monthIdx = parseInt(periodo.substring(4, 6), 10) - 1;
+  if (monthIdx < 0 || monthIdx > 11) return periodo;
+  return `${MONTH_NAMES[monthIdx]} ${year}`;
+}
+
 interface FIPortfolioData {
   metadata: {
     timestamp: string;
@@ -354,8 +364,8 @@ export default function FIFundDetailScreen() {
             isDark={isDark}
           />
           <InfoRow label="Total Instrumentos" value={String(summary.total_instruments)} isDark={isDark} />
-          <InfoRow label="Fuente" value={meta.source} isDark={isDark} />
-          <InfoRow label="Período Datos" value={meta.periodo} isDark={isDark} />
+          <InfoRow label="Últ. Valor Cuota" value={market.date || "—"} isDark={isDark} />
+          <InfoRow label="Cartera Disponible" value={formatPeriodo(meta.periodo)} isDark={isDark} />
         </SectionCard>
 
         <SectionCard title="Rentabilidades" icon="trending-up" isDark={isDark}>
