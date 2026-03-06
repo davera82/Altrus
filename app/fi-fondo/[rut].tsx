@@ -95,13 +95,13 @@ interface FIDividendsData {
 }
 
 const PERIOD_LABELS: { key: keyof FISerieReturn; label: string }[] = [
-  { key: "rentMtd", label: "MTD" },
-  { key: "rent3m", label: "3M" },
-  { key: "rent6m", label: "6M" },
-  { key: "rentYtd", label: "YTD" },
-  { key: "rent1a", label: "1A" },
-  { key: "rent3a", label: "3A" },
-  { key: "rent5a", label: "5A" },
+  { key: "rentMtdPrecio", label: "MTD" },
+  { key: "rent3mPrecio", label: "3M" },
+  { key: "rent6mPrecio", label: "6M" },
+  { key: "rentYtdPrecio", label: "YTD" },
+  { key: "rent1aPrecio", label: "1A" },
+  { key: "rent3aPrecio", label: "3A" },
+  { key: "rent5aPrecio", label: "5A" },
 ];
 
 function fmtRent(v: number | null): string {
@@ -401,7 +401,7 @@ export default function FIFundDetailScreen() {
                 <View style={st.retDateRow}>
                   <Ionicons name="shield-checkmark-outline" size={12} color={Colors.emerald} />
                   <Text style={[st.returnsMeta, { color: Colors.emerald }]}>
-                    Retornos ajustados por dividendos
+                    Retornos basados en valor precio
                   </Text>
                 </View>
                 {returnsData.lastComputed ? (
