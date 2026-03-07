@@ -110,8 +110,21 @@ export default function SubscriptionScreen() {
     return pkg?.product.priceString || "";
   };
 
+  const [devPurchaseTier, setDevPurchaseTier] = useState<string | null>(null);
+  const [devPurchasing, setDevPurchasing] = useState(false);
+
+  const hasOfferings = !!offerings?.current?.availablePackages?.length;
+
   const handlePurchase = async (tierDef: any) => {
     if (!tierDef.packageKey) return;
+
+    if (!hasOfferings) {
+      setDevPurchaseTier(tierDef.id);
+      setConfirmTierName(tierDef.name);
+      setConfirmPkg({ identifier: tierDef.packageKey });
+      return;
+    }
+
     const pkg = getPackage(tierDef.packageKey);
     if (!pkg) return;
     setConfirmPkg(pkg);
@@ -120,6 +133,23 @@ export default function SubscriptionScreen() {
 
   const confirmPurchase = async () => {
     if (!confirmPkg) return;
+
+    if (devPurchaseTier) {
+      setDevPurchasing(true);
+      try {
+        await apiRequest("PUT", "/api/auth/subscription", { tier: devPurchaseTier });
+        updateTier(devPurchaseTier as any);
+        setConfirmPkg(null);
+        setDevPurchaseTier(null);
+        router.back();
+      } catch (e: any) {
+        console.warn("Dev purchase error:", e);
+      } finally {
+        setDevPurchasing(false);
+      }
+      return;
+    }
+
     try {
       await purchase(confirmPkg);
       const newTier = confirmPkg.identifier.includes("asesor") ? "asesor" : "pro";
@@ -283,7 +313,9 @@ export default function SubscriptionScreen() {
               Confirmar Suscripción
             </Text>
             <Text style={[styles.modalDesc, { color: isDark ? Colors.textSecondary : "#64748B" }]}>
-              ¿Desea suscribirse al plan {confirmTierName}?
+              {devPurchaseTier
+                ? `¿Activar plan ${confirmTierName}? (modo sandbox — sin cargo real)`
+                : `¿Desea suscribirse al plan ${confirmTierName}?`}
             </Text>
             <View style={styles.modalActions}>
               <Pressable
@@ -296,11 +328,16 @@ export default function SubscriptionScreen() {
               </Pressable>
               <Pressable
                 onPress={confirmPurchase}
-                style={[styles.modalBtn, { backgroundColor: Colors.petrol }]}
+                disabled={devPurchasing || isPurchasing}
+                style={[styles.modalBtn, { backgroundColor: Colors.petrol, opacity: devPurchasing || isPurchasing ? 0.7 : 1 }]}
                 accessibilityRole="button"
                 accessibilityLabel="Confirmar suscripción"
               >
-                <Text style={[styles.modalBtnText, { color: "#FFFFFF" }]}>Confirmar</Text>
+                {devPurchasing || isPurchasing ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={[styles.modalBtnText, { color: "#FFFFFF" }]}>Confirmar</Text>
+                )}
               </Pressable>
             </View>
           </View>
