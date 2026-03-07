@@ -1,7 +1,6 @@
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Tabs } from "expo-router";
 import { NativeTabs, Icon, Label } from "expo-router/unstable-native-tabs";
-import { BlurView } from "expo-blur";
 import { Platform, StyleSheet, useColorScheme, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
@@ -38,6 +37,27 @@ function NativeTabLayout() {
   );
 }
 
+function TabIcon({ name, color, focused }: { name: React.ComponentProps<typeof Ionicons>["name"]; color: string; focused: boolean }) {
+  return (
+    <View style={[tabIconStyles.wrap, focused && tabIconStyles.wrapActive]}>
+      <Ionicons name={name} size={focused ? 24 : 22} color={color} />
+    </View>
+  );
+}
+
+const tabIconStyles = StyleSheet.create({
+  wrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  wrapActive: {
+    backgroundColor: "rgba(26,115,232,0.12)",
+  },
+});
+
 function ClassicTabLayout() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -51,30 +71,28 @@ function ClassicTabLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.tint,
         tabBarInactiveTintColor: colors.tabIconDefault,
+        tabBarShowLabel: false,
         tabBarStyle: {
           position: "absolute" as const,
-          backgroundColor: isIOS ? "transparent" : isDark ? Colors.deepBlue : "#FFFFFF",
-          borderTopWidth: isWeb ? 1 : 0,
-          borderTopColor: isDark ? "#1E3050" : "#E2E8F0",
+          backgroundColor: isDark ? Colors.deepBlue : "#FAFAF9",
+          borderTopWidth: 1,
+          borderTopColor: isDark ? "#1E3050" : "#E8E5E0",
           elevation: 0,
           ...(isWeb ? { height: 84 } : {}),
         },
-        tabBarLabelStyle: {
-          fontFamily: "Inter_500Medium",
-          fontSize: 11,
-        },
         tabBarBackground: () =>
           isIOS ? (
-            <BlurView
-              intensity={100}
-              tint={isDark ? "dark" : "light"}
-              style={StyleSheet.absoluteFill}
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: isDark ? Colors.deepBlue : "#FAFAF9" },
+              ]}
             />
           ) : isWeb ? (
             <View
               style={[
                 StyleSheet.absoluteFill,
-                { backgroundColor: isDark ? Colors.deepBlue : "#FFFFFF" },
+                { backgroundColor: isDark ? Colors.deepBlue : "#FAFAF9" },
               ]}
             />
           ) : null,
@@ -84,8 +102,8 @@ function ClassicTabLayout() {
         name="index"
         options={{
           title: "Dashboard",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="bar-chart" size={size} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name={focused ? "bar-chart" : "bar-chart-outline"} color={color} focused={focused} />
           ),
         }}
       />
@@ -93,8 +111,8 @@ function ClassicTabLayout() {
         name="ranking"
         options={{
           title: "Ranking",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trophy" size={size} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name={focused ? "trophy" : "trophy-outline"} color={color} focused={focused} />
           ),
         }}
       />
@@ -102,8 +120,8 @@ function ClassicTabLayout() {
         name="carteras"
         options={{
           title: "Carteras",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="briefcase" size={size} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name={focused ? "briefcase" : "briefcase-outline"} color={color} focused={focused} />
           ),
         }}
       />
@@ -111,8 +129,8 @@ function ClassicTabLayout() {
         name="mercados"
         options={{
           title: "Mercado",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="trending-up" size={size} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name={focused ? "trending-up" : "trending-up-outline"} color={color} focused={focused} />
           ),
         }}
       />
@@ -120,8 +138,8 @@ function ClassicTabLayout() {
         name="educacion"
         options={{
           title: "Aprende",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="school" size={size} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name={focused ? "school" : "school-outline"} color={color} focused={focused} />
           ),
         }}
       />
@@ -130,8 +148,8 @@ function ClassicTabLayout() {
         options={{
           href: null,
           title: "Comparar",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="git-compare" size={size} color={color} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name={focused ? "git-compare" : "git-compare-outline"} color={color} focused={focused} />
           ),
         }}
       />

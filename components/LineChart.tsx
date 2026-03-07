@@ -19,7 +19,7 @@ export default function LineChart({
   data,
   isDark,
   height = 200,
-  lineColor = "#10B981",
+  lineColor = "#1A73E8",
   baselineValue = 100,
 }: LineChartProps) {
   const [width, setWidth] = useState(0);
@@ -177,8 +177,8 @@ export default function LineChart({
             )}
           </View>
 
-          <View style={[styles.returnBadge, { backgroundColor: isPositive ? (isDark ? "rgba(16,185,129,0.12)" : "#ECFDF5") : (isDark ? "rgba(239,68,68,0.12)" : "#FEF2F2") }]}>
-            <Text style={[styles.returnText, { color: isPositive ? "#10B981" : "#EF4444" }]}>
+          <View style={[styles.returnBadge, { backgroundColor: isPositive ? (isDark ? "rgba(26,115,232,0.12)" : "#ECFDF5") : (isDark ? "rgba(239,68,68,0.12)" : "#FEF2F2") }]}>
+            <Text style={[styles.returnText, { color: isPositive ? "#1A73E8" : "#EF4444" }]}>
               {totalReturn >= 0 ? "+" : ""}{totalReturn.toFixed(2)}%
             </Text>
           </View>

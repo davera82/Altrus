@@ -197,12 +197,12 @@ function serveLegalPage(_req: Request, res: Response, page: "privacy" | "terms",
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;padding:32px 20px;background:#fff;color:#222;line-height:1.7}
 .wrap{max-width:640px;margin:0 auto}
 h1{font-size:24px;font-weight:600;margin:0 0 8px;color:#0A1628}
-.back{display:inline-block;margin-bottom:16px;color:#10B981;text-decoration:none;font-size:14px}
+.back{display:inline-block;margin-bottom:16px;color:#1A73E8;text-decoration:none;font-size:14px}
 .back:hover{text-decoration:underline}
 p{font-size:14px;margin:0 0 12px;color:#334155}
 strong{color:#1E293B}
 .footer{margin-top:32px;padding-top:16px;border-top:1px solid #E2E8F0;font-size:12px;color:#94A3B8;text-align:center}
-@media(prefers-color-scheme:dark){body{background:#0A1628;color:#E2E8F0}h1{color:#F8FAFC}p{color:#CBD5E1}strong{color:#F1F5F9}.footer{border-color:#1E2D45;color:#475569}.back{color:#10B981}}
+@media(prefers-color-scheme:dark){body{background:#0A1628;color:#E2E8F0}h1{color:#F8FAFC}p{color:#CBD5E1}strong{color:#F1F5F9}.footer{border-color:#1E2D45;color:#475569}.back{color:#1A73E8}}
 </style>
 </head>
 <body>

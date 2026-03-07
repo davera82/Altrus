@@ -137,8 +137,8 @@ const FIFundCard = React.memo(function FIFundCard({ fund, isDark }: { fund: FIFu
             </Text>
           </View>
         ) : null}
-        <View style={[s.badge, { backgroundColor: isDark ? "rgba(16,185,129,0.1)" : "rgba(16,185,129,0.06)" }]}>
-          <Text style={[s.badgeText, { color: Colors.emerald, fontFamily: "Inter_500Medium" }]}>
+        <View style={[s.badge, { backgroundColor: isDark ? "rgba(26,115,232,0.1)" : "rgba(26,115,232,0.06)" }]}>
+          <Text style={[s.badgeText, { color: Colors.cobalt, fontFamily: "Inter_500Medium" }]}>
             {fund.tipo || "FI"}
           </Text>
         </View>
@@ -274,7 +274,7 @@ export default function FIFundsListView({
               s.chip,
               {
                 backgroundColor: selected === item ? colors.chipBgActive : colors.chipBg,
-                borderColor: selected === item ? Colors.emerald : colors.cardBorder,
+                borderColor: selected === item ? Colors.cobalt : colors.cardBorder,
               },
             ]}
           >
@@ -327,7 +327,7 @@ export default function FIFundsListView({
 
       <View style={[s.listHeader, { backgroundColor: colors.background }]}>
         <View style={s.statsRow}>
-          <Ionicons name="business-outline" size={14} color={Colors.emerald} />
+          <Ionicons name="business-outline" size={14} color={Colors.cobalt} />
           <Text style={[s.statsText, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
             {scanning
               ? "Cargando fondos..."
@@ -335,7 +335,7 @@ export default function FIFundsListView({
                 ? `${filteredFunds.length} fondos encontrados`
                 : `Todos los Fondos (${funds.length})`}
           </Text>
-          {scanning && <ActivityIndicator size="small" color={Colors.emerald} style={{ marginLeft: 6 }} />}
+          {scanning && <ActivityIndicator size="small" color={Colors.cobalt} style={{ marginLeft: 6 }} />}
         </View>
       </View>
     </View>
@@ -346,7 +346,7 @@ export default function FIFundsListView({
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         {headerComponent}
         <View style={s.centered}>
-          <ActivityIndicator size="large" color={Colors.emerald} />
+          <ActivityIndicator size="large" color={Colors.cobalt} />
           <Text style={[s.centeredText, { color: colors.textSecondary }]}>
             Cargando fondos de inversión...
           </Text>
@@ -386,8 +386,8 @@ export default function FIFundsListView({
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          tintColor={Colors.emerald}
-          colors={[Colors.emerald]}
+          tintColor={Colors.cobalt}
+          colors={[Colors.cobalt]}
         />
       }
       ListEmptyComponent={

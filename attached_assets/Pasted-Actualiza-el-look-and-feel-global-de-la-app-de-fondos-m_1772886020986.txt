@@ -1,0 +1,29 @@
+Actualiza el look and feel global de la app de fondos mutuos basada en la estructura existente. El nuevo diseño debe ser moderno, limpio y premium, enfocándose en un diseño basado en tarjetas y contexto, con una paleta de colores sofisticada.
+> 1. Configuración de Estilo Global (Paleta y Tipografía):
+>  * Colores Principales: Cambiar el color de acento de verde esmeralda a un azul cobalto profundo (ej. #0A2351 para fondo oscuro, #1A73E8 para acentos claros).
+>  * Fondo: Cambiar el fondo de la app de blanco puro a un off-white muy claro y cálido (ej. #FAFAF9).
+>  * Métricas: Usar un color coral vibrante (ej. #E57373) para los porcentajes de retorno positivo, reemplazando el verde. Usar un ámbar suave para variaciones positivas medias.
+>  * Tipografía: Actualizar todas las fuentes CSS a una fuente sans-serif moderna, geométrica y limpia (ej. Inter o Poppins). Usar un peso bold audaz para encabezados de sección.
+> 2. Rediseño de la Barra de Navegación Inferior (BottomNav):
+>  * Visibilidad: Ocultar las etiquetas de texto de los iconos (Dashboard, Ranking, etc.).
+>  * Iconos: Reemplazar los iconos actuales por iconos de línea finos y precisos de estilo SF Symbols.
+>  * Estado Seleccionado: Agrandar ligeramente el icono seleccionado. Aplicar un efecto de resalte circular con un halo sutil del color de acento (azul cobalto) alrededor del icono activo.
+>  * Estilo: El fondo de la barra de navegación debe ser del mismo color off-white, no oscuro.
+> 3. Rediseño de Componentes de Tarjetas de Fondos (FundCard):
+>  * Forma: Aumentar el radio de borde de todas las tarjetas a un valor mayor (ej. 20px). Añadir una sombra suave y sutil (box-shadow) para dar profundidad.
+>  * Visualización de Riesgo (SRRI): Reemplazar el texto "SRRI X/Y" por un icono de medidor de riesgo visual (ej. un arco o una serie de barras) que se llene parcialmente con el color de acento (azul cobalto) según el nivel de riesgo.
+>  * Rendimiento: Destacar el porcentaje principal con tipografía audaz en color coral. Añadir un mini-gráfico de línea de tendencia (sparkline) de 1 año (un mini-componente SVG) dentro de la tarjeta de fondo, en el color coral o ámbar correspondiente.
+> 4. Rediseño de la Página Dashboard (DashboardView):
+>  * Encabezado: Mantener el título "Dashboard" en fuente audaz, pero integrarlo sobre el fondo off-white con un color de texto oscuro. El subtítulo debe ser de peso ligero. Los controles de filtro superior (Cat. AAFM, Moneda) deben ser chips de filtro sutiles con bordes redondeados, no botones gruesos.
+>  * Sección "Top Rentabilidad": Reorganizar de tarjetas horizontales a una vista de tarjetas verticales inmersivas y más grandes.
+>  * Tarjetas Inmersivas de Top Rentabilidad: Para estas tarjetas destacadas:
+>    * Añadir el mini-gráfico de línea de 1 año como un 'watermark' o un gráfico de fondo muy sutil detrás del texto principal de la tarjeta.
+>    * Usar tipografía premium y bold para los nombres de los fondos y los porcentajes.
+>    * Usar iconos sofisticados para la gestora, capitalización, etc., en shades de azul cobalto.
+>  * Sección "Todos los Fondos": Aplicar el nuevo diseño de FundCard detallado en el punto 3, que incluye el sparkline de 1 año en todas las tarjetas de fondo. Asegurarse de que el logo de la gestora sea un elemento sutil a la izquierda.
+> 5. Actualización de Otros Elementos de UI:
+>  * Búsqueda y "+": Integrar el icono "+" en la parte superior derecha de las vistas de carteras de manera más fluida.
+>  * Indicadores de Chile (Mercados): Integrar esta sección en el Dashboard como chips de filtro sutiles en la parte superior.
+>  * Botón de Chat Flotante: Mantener el botón de chat en su posición, pero actualizar el color de su icono al nuevo color de acento (azul cobalto), y usar un diseño de icono más sofisticado.
+>  * Estado Superior (iOS): Asegurarse de que el estado de la hora y la batería sea legible y del color adecuado (blanco sobre fondo oscuro, oscuro sobre fondo claro)."
+> 

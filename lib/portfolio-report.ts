@@ -134,7 +134,7 @@ function legendHTML(slices: { label: string; pct: number; color: string }[]): st
   ).join("");
 }
 
-const COLORS = ["#1E3A5F", "#10B981", "#D4A017", "#EF4444", "#8B5CF6", "#EC4899", "#0891B2", "#65A30D", "#EA580C", "#64748B"];
+const COLORS = ["#1E3A5F", "#1A73E8", "#D4A017", "#EF4444", "#8B5CF6", "#EC4899", "#0891B2", "#65A30D", "#EA580C", "#64748B"];
 const SRRI_COLORS = ["#16A34A", "#22C55E", "#3B82F6", "#60A5FA", "#EAB308", "#F97316", "#DC2626"];
 
 function altrusLogoSVG(): string {
@@ -173,7 +173,7 @@ export function generatePortfolioReportHTML(data: ReportData): string {
 
   const allocSlices = [
     { label: "Renta Fija", pct: rfPct, color: "#1E3A5F" },
-    { label: "Renta Variable", pct: rvPct, color: "#10B981" },
+    { label: "Renta Variable", pct: rvPct, color: "#1A73E8" },
     { label: "Otros / Caja", pct: otrosPct, color: "#D4A017" },
   ].filter(s => s.pct > 0);
 

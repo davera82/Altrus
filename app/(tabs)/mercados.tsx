@@ -133,7 +133,7 @@ const MarketRow = React.memo(({ item, isLast, hasVarColumn, colors, isDark, flas
   const isZero = item.changePercent === 0;
   const varColor = isPositive ? colors.positive : isNegative ? colors.negative : colors.textSecondary;
 
-  const flashUpColor = isDark ? "rgba(16, 185, 129, 0.25)" : "rgba(16, 185, 129, 0.15)";
+  const flashUpColor = isDark ? "rgba(26, 115, 232, 0.25)" : "rgba(26, 115, 232, 0.15)";
   const flashDownColor = isDark ? "rgba(239, 68, 68, 0.25)" : "rgba(239, 68, 68, 0.15)";
   const transparent = "rgba(0,0,0,0)";
 
@@ -149,8 +149,8 @@ const MarketRow = React.memo(({ item, isLast, hasVarColumn, colors, isDark, flas
         inputRange: [0, 0.5, 1],
         outputRange: [
           colors.text,
-          flash === "up" ? (isDark ? "#34D399" : "#059669") : (isDark ? "#F87171" : "#DC2626"),
-          flash === "up" ? (isDark ? "#34D399" : "#059669") : (isDark ? "#F87171" : "#DC2626"),
+          flash === "up" ? (isDark ? "#4A9AF5" : "#0A2351") : (isDark ? "#F87171" : "#DC2626"),
+          flash === "up" ? (isDark ? "#4A9AF5" : "#0A2351") : (isDark ? "#F87171" : "#DC2626"),
         ],
       })
     : colors.text;
@@ -252,8 +252,8 @@ const NewsCard = React.memo(({ item, colors, isDark }: { item: NewsItem; colors:
         </View>
         <Text style={[styles.sourceName, { color: colors.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{item.source}</Text>
         {item.category ? (
-          <View style={[styles.categoryBadge, { backgroundColor: isDark ? "rgba(16,185,129,0.15)" : "rgba(16,185,129,0.1)" }]}>
-            <Text style={[styles.categoryText, { color: Colors.emerald }]}>{item.category}</Text>
+          <View style={[styles.categoryBadge, { backgroundColor: isDark ? "rgba(26,115,232,0.15)" : "rgba(26,115,232,0.1)" }]}>
+            <Text style={[styles.categoryText, { color: Colors.cobalt }]}>{item.category}</Text>
           </View>
         ) : null}
         <Text style={[styles.newsTime, { color: colors.textTertiary }]}>{formatTimeAgo(item.pubDate)}</Text>
@@ -472,7 +472,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "rgba(16, 185, 129, 0.15)",
+    backgroundColor: "rgba(26, 115, 232, 0.15)",
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 10,
@@ -481,12 +481,12 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: "#10B981",
+    backgroundColor: "#1A73E8",
   },
   liveText: {
     fontSize: 10,
     fontFamily: "Inter_700Bold",
-    color: "#10B981",
+    color: "#1A73E8",
     letterSpacing: 1,
   },
   updateBadge: {

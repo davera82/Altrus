@@ -163,11 +163,11 @@ function TopicCard({ topic, isDark }: { topic: EducationTopic; isDark: boolean }
   const getIcon = () => {
     switch (topic.iconSet) {
       case "ionicons":
-        return <Ionicons name={topic.icon as any} size={22} color={Colors.emerald} />;
+        return <Ionicons name={topic.icon as any} size={22} color={Colors.cobalt} />;
       case "feather":
-        return <Feather name={topic.icon as any} size={22} color={Colors.emerald} />;
+        return <Feather name={topic.icon as any} size={22} color={Colors.cobalt} />;
       case "material":
-        return <MaterialCommunityIcons name={topic.icon as any} size={22} color={Colors.emerald} />;
+        return <MaterialCommunityIcons name={topic.icon as any} size={22} color={Colors.cobalt} />;
     }
   };
 
@@ -184,12 +184,12 @@ function TopicCard({ topic, isDark }: { topic: EducationTopic; isDark: boolean }
         styles.topicCard,
         {
           backgroundColor: colors.card,
-          borderColor: expanded ? Colors.emerald : colors.cardBorder,
+          borderColor: expanded ? Colors.cobalt : colors.cardBorder,
         },
       ]}
     >
       <View style={styles.topicHeader}>
-        <View style={[styles.topicIconContainer, { backgroundColor: isDark ? "rgba(16, 185, 129, 0.12)" : "rgba(16, 185, 129, 0.08)" }]}>
+        <View style={[styles.topicIconContainer, { backgroundColor: isDark ? "rgba(26, 115, 232, 0.12)" : "rgba(26, 115, 232, 0.08)" }]}>
           {getIcon()}
         </View>
         <View style={styles.topicInfo}>
@@ -217,9 +217,9 @@ function TopicCard({ topic, isDark }: { topic: EducationTopic; isDark: boolean }
               {paragraph}
             </Text>
           ))}
-          <View style={[styles.tipBox, { backgroundColor: isDark ? "rgba(16, 185, 129, 0.08)" : "#ECFDF5" }]}>
-            <Ionicons name="bulb-outline" size={18} color={Colors.emerald} />
-            <Text style={[styles.tipText, { color: isDark ? Colors.emeraldLight : Colors.emeraldDark, fontFamily: "Inter_500Medium" }]}>
+          <View style={[styles.tipBox, { backgroundColor: isDark ? "rgba(26, 115, 232, 0.08)" : "#EBF2FC" }]}>
+            <Ionicons name="bulb-outline" size={18} color={Colors.cobalt} />
+            <Text style={[styles.tipText, { color: isDark ? Colors.cobaltLight : Colors.cobaltDark, fontFamily: "Inter_500Medium" }]}>
               {topic.tip}
             </Text>
           </View>
@@ -251,7 +251,7 @@ export default function EducacionScreen() {
             </Text>
           </View>
           <View style={styles.headerIcon}>
-            <Ionicons name="school" size={26} color={Colors.emeraldLight} />
+            <Ionicons name="school" size={26} color={Colors.cobaltLight} />
           </View>
         </View>
       </LinearGradient>
@@ -260,9 +260,9 @@ export default function EducacionScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.introBanner, { backgroundColor: isDark ? Colors.navyLight : "#F0FDF4" }]}>
-          <Ionicons name="information-circle" size={20} color={Colors.emerald} />
-          <Text style={[styles.introText, { color: isDark ? Colors.emeraldLight : Colors.emeraldDark, fontFamily: "Inter_500Medium" }]}>
+        <View style={[styles.introBanner, { backgroundColor: isDark ? Colors.navyLight : "#EEF4FC" }]}>
+          <Ionicons name="information-circle" size={20} color={Colors.cobalt} />
+          <Text style={[styles.introText, { color: isDark ? Colors.cobaltLight : Colors.cobaltDark, fontFamily: "Inter_500Medium" }]}>
             Entender estos conceptos te ayudará a tomar mejores decisiones con tus inversiones.
           </Text>
         </View>
@@ -305,8 +305,8 @@ export default function EducacionScreen() {
           accessibilityLabel="Legal y Privacidad"
           accessibilityRole="link"
         >
-          <View style={[styles.legalLinkIcon, { backgroundColor: isDark ? "rgba(16,185,129,0.12)" : "rgba(16,185,129,0.08)" }]}>
-            <Ionicons name="shield-checkmark" size={20} color={Colors.emerald} />
+          <View style={[styles.legalLinkIcon, { backgroundColor: isDark ? "rgba(26,115,232,0.12)" : "rgba(26,115,232,0.08)" }]}>
+            <Ionicons name="shield-checkmark" size={20} color={Colors.cobalt} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.legalLinkTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: "rgba(16, 185, 129, 0.15)",
+    backgroundColor: "rgba(26, 115, 232, 0.15)",
     alignItems: "center",
     justifyContent: "center",
   },

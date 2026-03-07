@@ -117,12 +117,12 @@ function SectionCard({
             styles.iconWrap,
             {
               backgroundColor: isDark
-                ? "rgba(16,185,129,0.12)"
-                : "rgba(16,185,129,0.08)",
+                ? "rgba(26,115,232,0.12)"
+                : "rgba(26,115,232,0.08)",
             },
           ]}
         >
-          <Ionicons name={section.icon} size={22} color={Colors.emerald} />
+          <Ionicons name={section.icon} size={22} color={Colors.cobalt} />
         </View>
         <Text
           style={[
@@ -246,7 +246,7 @@ export default function LegalScreen() {
             <Ionicons
               name="shield-checkmark"
               size={24}
-              color={Colors.emeraldLight}
+              color={Colors.cobaltLight}
             />
           </View>
         </View>
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "rgba(16,185,129,0.15)",
+    backgroundColor: "rgba(26,115,232,0.15)",
     alignItems: "center",
     justifyContent: "center",
   },

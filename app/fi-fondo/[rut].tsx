@@ -21,7 +21,7 @@ import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 const ASSET_COLORS: Record<string, string> = {
   CFM: "#3B82F6",
-  OIIF: "#10B981",
+  OIIF: "#1A73E8",
   CFI: "#8B5CF6",
   BE: "#F59E0B",
   ACC: "#EF4444",
@@ -113,7 +113,7 @@ function fmtRent(v: number | null): string {
 
 function rentColor(v: number | null, isDark: boolean): string {
   if (v === null || v === undefined) return isDark ? "#64748B" : "#94A3B8";
-  if (v > 0) return isDark ? "#34D399" : "#059669";
+  if (v > 0) return isDark ? "#4A9AF5" : "#0A2351";
   if (v < 0) return isDark ? "#F87171" : "#DC2626";
   return isDark ? "#94A3B8" : "#64748B";
 }
@@ -205,7 +205,7 @@ function SectionCard({
   return (
     <View style={[st.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
       <View style={st.sectionHeader}>
-        <Ionicons name={icon as any} size={18} color={Colors.emerald} />
+        <Ionicons name={icon as any} size={18} color={Colors.cobalt} />
         <Text style={[st.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
           {title}
         </Text>
@@ -285,7 +285,7 @@ export default function FIFundDetailScreen() {
           <View style={{ width: 40 }} />
         </LinearGradient>
         <View style={st.centered}>
-          <ActivityIndicator size="large" color={Colors.emerald} />
+          <ActivityIndicator size="large" color={Colors.cobalt} />
           <Text style={[st.centeredText, { color: colors.textSecondary }]}>Cargando información...</Text>
         </View>
       </View>
@@ -310,7 +310,7 @@ export default function FIFundDetailScreen() {
           <Text style={[st.centeredText, { color: colors.textSecondary }]}>
             No se encontró información para este fondo
           </Text>
-          <Pressable onPress={handleBack} style={[st.retryBtn, { backgroundColor: Colors.emerald }]} accessibilityRole="button" accessibilityLabel="Volver">
+          <Pressable onPress={handleBack} style={[st.retryBtn, { backgroundColor: Colors.cobalt }]} accessibilityRole="button" accessibilityLabel="Volver">
             <Text style={[st.retryText, { fontFamily: "Inter_600SemiBold" }]}>Volver</Text>
           </Pressable>
         </View>
@@ -352,8 +352,8 @@ export default function FIFundDetailScreen() {
           </Text>
 
           <View style={st.heroBadges}>
-            <View style={[st.badge, { backgroundColor: "rgba(16,185,129,0.1)" }]}>
-              <Text style={[st.badgeText, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}>
+            <View style={[st.badge, { backgroundColor: "rgba(26,115,232,0.1)" }]}>
+              <Text style={[st.badgeText, { color: Colors.cobalt, fontFamily: "Inter_600SemiBold" }]}>
                 {fund.tipo}
               </Text>
             </View>
@@ -396,7 +396,7 @@ export default function FIFundDetailScreen() {
         <SectionCard title="Rentabilidades" icon="trending-up" isDark={isDark}>
           {returnsLoading ? (
             <View style={{ alignItems: "center" as const, paddingVertical: 16 }}>
-              <ActivityIndicator size="small" color={Colors.emerald} />
+              <ActivityIndicator size="small" color={Colors.cobalt} />
               <Text style={[st.returnsMeta, { color: colors.textTertiary, marginTop: 8 }]}>
                 Calculando rentabilidades...
               </Text>
@@ -416,7 +416,7 @@ export default function FIFundDetailScreen() {
                   {returnsData.series.map((sr) => (
                     <View key={sr.serie} style={[st.retDataRow, { borderTopColor: colors.separator }]}>
                       <View style={st.retSerieCell}>
-                        <Text style={[st.retSerieText, { color: Colors.emerald }]} numberOfLines={1}>
+                        <Text style={[st.retSerieText, { color: Colors.cobalt }]} numberOfLines={1}>
                           {sr.serie}
                         </Text>
                         {sr.moneda ? (
@@ -442,8 +442,8 @@ export default function FIFundDetailScreen() {
                   </Text>
                 </View>
                 <View style={st.retDateRow}>
-                  <Ionicons name="shield-checkmark-outline" size={12} color={Colors.emerald} />
-                  <Text style={[st.returnsMeta, { color: Colors.emerald }]}>
+                  <Ionicons name="shield-checkmark-outline" size={12} color={Colors.cobalt} />
+                  <Text style={[st.returnsMeta, { color: Colors.cobalt }]}>
                     Retornos del Valor Cuota. No consideran dividendos
                   </Text>
                 </View>
@@ -473,14 +473,14 @@ export default function FIFundDetailScreen() {
               <View key={String(idx)} style={[st.dividendRow, { borderBottomColor: colors.separator }]}>
                 <View style={st.dividendHeader}>
                   <View style={st.dividendDateBox}>
-                    <Ionicons name="calendar" size={14} color={Colors.emerald} />
+                    <Ionicons name="calendar" size={14} color={Colors.cobalt} />
                     <Text style={[st.dividendDate, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
                       {div.fecha}
                     </Text>
                   </View>
                   <View style={{ alignItems: "flex-end" }}>
-                    <View style={[st.dividendDropBadge, { backgroundColor: "rgba(16,185,129,0.1)" }]}>
-                      <Text style={[st.dividendDropText, { color: Colors.emerald, fontFamily: "Inter_600SemiBold" }]}>
+                    <View style={[st.dividendDropBadge, { backgroundColor: "rgba(26,115,232,0.1)" }]}>
+                      <Text style={[st.dividendDropText, { color: Colors.cobalt, fontFamily: "Inter_600SemiBold" }]}>
                         {(Math.abs(parseFloat(String(div.drop_pct).replace("%", "")))).toFixed(2)}%
                       </Text>
                     </View>
@@ -557,7 +557,7 @@ export default function FIFundDetailScreen() {
                 <Text style={[st.riskLabel, { color: colors.text, fontFamily: "Inter_500Medium" }]}>{k}</Text>
                 <View style={st.riskBarWrap}>
                   <View style={[st.riskBarBg, { backgroundColor: isDark ? "#1E3050" : "#E2E8F0" }]}>
-                    <View style={[st.riskBarFill, { width: Math.min(v, 100) + "%", backgroundColor: Colors.emerald }]} />
+                    <View style={[st.riskBarFill, { width: Math.min(v, 100) + "%", backgroundColor: Colors.cobalt }]} />
                   </View>
                   <Text style={[st.riskPct, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
                     {v.toFixed(1)}%
@@ -572,8 +572,8 @@ export default function FIFundDetailScreen() {
           <SectionCard title="Principales Emisores" icon="list" isDark={isDark}>
             {summary.top_issuers.slice(0, 15).map((iss, idx) => (
               <View key={String(idx)} style={[st.issuerRow, { borderBottomColor: colors.separator }]}>
-                <View style={[st.issuerRankBox, { backgroundColor: idx < 3 ? "rgba(16,185,129,0.1)" : "rgba(148,163,184,0.06)" }]}>
-                  <Text style={[st.issuerRank, { color: idx < 3 ? Colors.emerald : colors.textTertiary, fontFamily: "Inter_700Bold" }]}>
+                <View style={[st.issuerRankBox, { backgroundColor: idx < 3 ? "rgba(26,115,232,0.1)" : "rgba(148,163,184,0.06)" }]}>
+                  <Text style={[st.issuerRank, { color: idx < 3 ? Colors.cobalt : colors.textTertiary, fontFamily: "Inter_700Bold" }]}>
                     {String(idx + 1)}
                   </Text>
                 </View>

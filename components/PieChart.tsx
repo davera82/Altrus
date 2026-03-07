@@ -18,7 +18,7 @@ interface PieChartProps {
 }
 
 const CHART_COLORS = [
-  "#10B981", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6",
+  "#1A73E8", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6",
   "#EC4899", "#14B8A6", "#F97316", "#6366F1", "#84CC16",
   "#06B6D4", "#D946EF", "#A3E635", "#FB923C",
 ];

@@ -18,7 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 const Colors = {
   navy: "#0A1628",
   deepBlue: "#0D1F3C",
-  emerald: "#10B981",
+  cobalt: "#1A73E8",
   card: "#111B2E",
   cardBorder: "#1E2D45",
   text: "#FFFFFF",
@@ -180,7 +180,7 @@ export default function RegisterScreen() {
         >
           <Text style={[styles.linkText, { color: isDark ? Colors.textSecondary : "#64748B" }]}>
             ¿Ya tienes cuenta?{" "}
-            <Text style={{ color: Colors.emerald, fontFamily: "Inter_600SemiBold" }}>Iniciar sesión</Text>
+            <Text style={{ color: Colors.cobalt, fontFamily: "Inter_600SemiBold" }}>Iniciar sesión</Text>
           </Text>
         </Pressable>
       </View>
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   passwordWrap: { position: "relative" },
   passwordInput: { paddingRight: 48 },
   eyeBtn: { position: "absolute", right: 12, top: 12 },
-  btn: { backgroundColor: Colors.emerald, height: 50, borderRadius: 12, justifyContent: "center", alignItems: "center", marginTop: 8 },
+  btn: { backgroundColor: Colors.cobalt, height: 50, borderRadius: 12, justifyContent: "center", alignItems: "center", marginTop: 8 },
   btnText: { color: "#FFFFFF", fontSize: 16, fontFamily: "Inter_600SemiBold" },
   linkBtn: { marginTop: 24, alignItems: "center" },
   linkText: { fontSize: 14, fontFamily: "Inter_400Regular" },

@@ -1,43 +1,44 @@
-const emerald = "#10B981";
-const emeraldLight = "#34D399";
-const emeraldDark = "#059669";
+const cobalt = "#1A73E8";
+const cobaltLight = "#4A9AF5";
+const cobaltDark = "#0A2351";
 const deepBlue = "#0A1628";
 const navy = "#111D33";
 const navyLight = "#1A2942";
-const accent = "#3B82F6";
-const accentLight = "#60A5FA";
+const coral = "#E57373";
+const coralLight = "#EF9A9A";
+const amber = "#FFB74D";
 
 export default {
   light: {
     text: "#1A1A2E",
     textSecondary: "#64748B",
     textTertiary: "#94A3B8",
-    background: "#F8FAFC",
+    background: "#FAFAF9",
     backgroundSecondary: "#FFFFFF",
     card: "#FFFFFF",
-    cardBorder: "#E2E8F0",
-    tint: emerald,
-    tintDark: emeraldDark,
-    accent: accent,
-    accentLight: accentLight,
-    tabIconDefault: "#94A3B8",
-    tabIconSelected: emerald,
-    positive: "#10B981",
+    cardBorder: "#E8E5E0",
+    tint: cobalt,
+    tintDark: cobaltDark,
+    accent: cobalt,
+    accentLight: cobaltLight,
+    tabIconDefault: "#A0998F",
+    tabIconSelected: cobalt,
+    positive: coral,
     negative: "#EF4444",
     warning: "#F59E0B",
-    headerBg: deepBlue,
+    headerBg: cobaltDark,
     headerText: "#FFFFFF",
-    searchBg: "#F1F5F9",
-    searchBorder: "#E2E8F0",
-    chipBg: "#F1F5F9",
-    chipBgActive: emerald,
+    searchBg: "#F3F2EF",
+    searchBorder: "#E8E5E0",
+    chipBg: "#F3F2EF",
+    chipBgActive: cobalt,
     chipText: "#64748B",
     chipTextActive: "#FFFFFF",
-    riskLow: "#10B981",
+    riskLow: "#4CAF50",
     riskMedium: "#F59E0B",
     riskHigh: "#EF4444",
     riskVeryHigh: "#DC2626",
-    separator: "#E2E8F0",
+    separator: "#E8E5E0",
   },
   dark: {
     text: "#F1F5F9",
@@ -47,13 +48,13 @@ export default {
     backgroundSecondary: navy,
     card: navyLight,
     cardBorder: "#243452",
-    tint: emeraldLight,
-    tintDark: emerald,
-    accent: accentLight,
-    accentLight: accent,
+    tint: cobaltLight,
+    tintDark: cobalt,
+    accent: cobaltLight,
+    accentLight: cobalt,
     tabIconDefault: "#64748B",
-    tabIconSelected: emeraldLight,
-    positive: "#34D399",
+    tabIconSelected: cobaltLight,
+    positive: coralLight,
     negative: "#F87171",
     warning: "#FBBF24",
     headerBg: navy,
@@ -61,19 +62,22 @@ export default {
     searchBg: navyLight,
     searchBorder: "#243452",
     chipBg: navyLight,
-    chipBgActive: emerald,
+    chipBgActive: cobalt,
     chipText: "#94A3B8",
     chipTextActive: "#FFFFFF",
-    riskLow: "#34D399",
+    riskLow: "#66BB6A",
     riskMedium: "#FBBF24",
     riskHigh: "#F87171",
     riskVeryHigh: "#EF4444",
     separator: "#1E3050",
   },
-  emerald,
-  emeraldLight,
-  emeraldDark,
+  cobalt,
+  cobaltLight,
+  cobaltDark,
   deepBlue,
   navy,
   navyLight,
+  coral,
+  coralLight,
+  amber,
 };

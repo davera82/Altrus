@@ -306,13 +306,13 @@ function TopPerformerCard({
       <LinearGradient
         colors={
           isDark
-            ? ["#0F2A1D", "#0A1628"]
-            : ["#ECFDF5", "#F0FDF4"]
+            ? ["#0D1A3A", "#0A1628"]
+            : ["#EBF2FC", "#F0F5FF"]
         }
-        style={[styles.topCardGradient, { borderColor: isDark ? "#1A3D2E" : "#A7F3D0" }]}
+        style={[styles.topCardGradient, { borderColor: isDark ? "#1A2D5A" : "#B3D4FC" }]}
       >
         <View style={styles.topRankContainer}>
-          <Text style={[styles.topRank, { color: Colors.emerald, fontFamily: "Inter_700Bold" }]}>
+          <Text style={[styles.topRank, { color: Colors.cobalt, fontFamily: "Inter_700Bold" }]}>
             #{rank}
           </Text>
         </View>
@@ -351,7 +351,7 @@ function DashboardToggle({ tab, onTabChange, isDark }: { tab: DashboardTab; onTa
           }}
           style={[
             styles.toggleBtn,
-            tab === "mutuos" && [styles.toggleBtnActive, { backgroundColor: Colors.emerald }],
+            tab === "mutuos" && [styles.toggleBtnActive, { backgroundColor: Colors.cobalt }],
           ]}
         >
           <Ionicons name="bar-chart" size={15} color={tab === "mutuos" ? "#FFFFFF" : colors.textTertiary} />
@@ -370,7 +370,7 @@ function DashboardToggle({ tab, onTabChange, isDark }: { tab: DashboardTab; onTa
           }}
           style={[
             styles.toggleBtn,
-            tab === "inversion" && [styles.toggleBtnActive, { backgroundColor: Colors.emerald }],
+            tab === "inversion" && [styles.toggleBtnActive, { backgroundColor: Colors.cobalt }],
           ]}
         >
           <Ionicons name="business" size={15} color={tab === "inversion" ? "#FFFFFF" : colors.textTertiary} />
@@ -535,7 +535,7 @@ export default function DashboardScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedAgf === agf ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedAgf === agf ? Colors.emerald : colors.cardBorder,
+                    borderColor: selectedAgf === agf ? Colors.cobalt : colors.cardBorder,
                   },
                 ]}
               >
@@ -575,7 +575,7 @@ export default function DashboardScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedCategoria === cat ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedCategoria === cat ? Colors.emerald : colors.cardBorder,
+                    borderColor: selectedCategoria === cat ? Colors.cobalt : colors.cardBorder,
                   },
                 ]}
               >
@@ -614,7 +614,7 @@ export default function DashboardScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedCatAafm === cat ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedCatAafm === cat ? Colors.emerald : colors.cardBorder,
+                    borderColor: selectedCatAafm === cat ? Colors.cobalt : colors.cardBorder,
                   },
                 ]}
               >
@@ -653,7 +653,7 @@ export default function DashboardScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedMoneda === m ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedMoneda === m ? Colors.emerald : colors.cardBorder,
+                    borderColor: selectedMoneda === m ? Colors.cobalt : colors.cardBorder,
                   },
                 ]}
               >
@@ -677,7 +677,7 @@ export default function DashboardScreen() {
       {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && selectedCatAafm === "Todas" && topPerformers.length > 0 && (
         <View style={[styles.topSection, { backgroundColor: colors.background }]}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="trophy" size={20} color={Colors.emerald} />
+            <Ionicons name="trophy" size={20} color={Colors.cobalt} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
               Top Rentabilidad 1 Ano
             </Text>
@@ -766,7 +766,7 @@ export default function DashboardScreen() {
         </LinearGradient>
         <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.emerald} />
+          <ActivityIndicator size="large" color={Colors.cobalt} />
           <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
             Descargando datos de fondos mutuos
           </Text>
@@ -805,7 +805,7 @@ export default function DashboardScreen() {
         maxToRenderPerBatch={20}
         windowSize={10}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.cobalt} colors={[Colors.cobalt]} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Feather name="search" size={48} color={colors.textTertiary} />
@@ -831,7 +831,8 @@ const styles = StyleSheet.create({
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
   headerStats: { flexDirection: "row", gap: 16 },
   headerStat: { alignItems: "center" },
-  headerStatValue: { fontSize: 20, color: Colors.emeraldLight },
+  headerStatValue: { fontSize: 20, color: Colors.cobaltLight },
+
   headerStatLabel: { fontSize: 11, color: "#94A3B8", marginTop: 2 },
   searchBar: {
     flexDirection: "row",
@@ -865,11 +866,16 @@ const styles = StyleSheet.create({
   topRow: { paddingHorizontal: 16, gap: 12, paddingBottom: 4 },
   topCard: { width: 155 },
   topCardGradient: {
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 20,
+    padding: 16,
     borderWidth: 1,
     minHeight: 140,
     justifyContent: "space-between",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 4,
   },
   topRankContainer: { marginBottom: 8 },
   topRank: { fontSize: 14 },
@@ -880,10 +886,15 @@ const styles = StyleSheet.create({
   listContent: {},
   fondoCard: {
     marginHorizontal: 16,
-    marginBottom: 10,
-    borderRadius: 14,
+    marginBottom: 12,
+    borderRadius: 20,
     padding: 16,
     borderWidth: 1,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
   fondoCardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 },
   fondoCardInfo: { flex: 1, marginRight: 12 },

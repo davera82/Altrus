@@ -110,7 +110,7 @@ export function ChatFAB() {
         style={[
           styles.fab,
           {
-            backgroundColor: Colors.emerald,
+            backgroundColor: Colors.cobalt,
             bottom: bottomOffset,
             right: 16,
           },

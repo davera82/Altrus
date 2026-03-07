@@ -369,7 +369,7 @@ function RankingToggle({ tab, onTabChange, isDark }: { tab: RankingTab; onTabCha
           }}
           style={[
             styles.toggleBtn,
-            tab === "mutuos" && [styles.toggleBtnActive, { backgroundColor: Colors.emerald }],
+            tab === "mutuos" && [styles.toggleBtnActive, { backgroundColor: Colors.cobalt }],
           ]}
         >
           <Ionicons name="bar-chart" size={15} color={tab === "mutuos" ? "#FFFFFF" : colors.textTertiary} />
@@ -388,7 +388,7 @@ function RankingToggle({ tab, onTabChange, isDark }: { tab: RankingTab; onTabCha
           }}
           style={[
             styles.toggleBtn,
-            tab === "inversion" && [styles.toggleBtnActive, { backgroundColor: Colors.emerald }],
+            tab === "inversion" && [styles.toggleBtnActive, { backgroundColor: Colors.cobalt }],
           ]}
         >
           <Ionicons name="business" size={15} color={tab === "inversion" ? "#FFFFFF" : colors.textTertiary} />
@@ -562,7 +562,7 @@ export default function RankingScreen() {
               styles.chip,
               {
                 backgroundColor: selected === item ? colors.chipBgActive : colors.chipBg,
-                borderColor: selected === item ? Colors.emerald : colors.cardBorder,
+                borderColor: selected === item ? Colors.cobalt : colors.cardBorder,
               },
             ]}
           >
@@ -627,8 +627,8 @@ export default function RankingScreen() {
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: fiSortField === opt.key ? Colors.emerald : colors.chipBg,
-                    borderColor: fiSortField === opt.key ? Colors.emerald : colors.cardBorder,
+                    backgroundColor: fiSortField === opt.key ? Colors.cobalt : colors.chipBg,
+                    borderColor: fiSortField === opt.key ? Colors.cobalt : colors.cardBorder,
                   },
                 ]}
               >
@@ -656,7 +656,7 @@ export default function RankingScreen() {
 
       <View style={[styles.listHeader, { backgroundColor: colors.background }]}>
         <View style={styles.listHeaderRow}>
-          <Ionicons name="trophy" size={18} color={Colors.emerald} />
+          <Ionicons name="trophy" size={18} color={Colors.cobalt} />
           <Text style={[styles.listHeaderTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
             {fiSelectedTipo === "Todos" && fiSelectedAdmin === "Todos" && fiSelectedAcafi === "Todos" && fiSelectedMoneda === "Todos"
               ? "Todos los FI"
@@ -690,14 +690,14 @@ export default function RankingScreen() {
                 </Text>
                 <Pressable
                   onPress={onFiRefresh}
-                  style={[styles.chip, { backgroundColor: Colors.emerald, borderColor: Colors.emerald, marginTop: 12 }]}
+                  style={[styles.chip, { backgroundColor: Colors.cobalt, borderColor: Colors.cobalt, marginTop: 12 }]}
                 >
                   <Text style={[styles.chipText, { color: "#FFFFFF", fontFamily: "Inter_600SemiBold" }]}>Reintentar</Text>
                 </Pressable>
               </>
             ) : (
               <>
-                <ActivityIndicator size="large" color={Colors.emerald} />
+                <ActivityIndicator size="large" color={Colors.cobalt} />
                 <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
                   Cargando rentabilidades FI...
                 </Text>
@@ -723,7 +723,7 @@ export default function RankingScreen() {
           initialNumToRender={20}
           maxToRenderPerBatch={25}
           windowSize={10}
-          refreshControl={<RefreshControl refreshing={fiRefreshing} onRefresh={onFiRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
+          refreshControl={<RefreshControl refreshing={fiRefreshing} onRefresh={onFiRefresh} tintColor={Colors.cobalt} colors={[Colors.cobalt]} />}
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Feather name="bar-chart-2" size={48} color={colors.textTertiary} />
@@ -748,7 +748,7 @@ export default function RankingScreen() {
         </LinearGradient>
         <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.emerald} />
+          <ActivityIndicator size="large" color={Colors.cobalt} />
         </View>
       </View>
     );
@@ -811,8 +811,8 @@ export default function RankingScreen() {
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: sortField === opt.key ? Colors.emerald : colors.chipBg,
-                    borderColor: sortField === opt.key ? Colors.emerald : colors.cardBorder,
+                    backgroundColor: sortField === opt.key ? Colors.cobalt : colors.chipBg,
+                    borderColor: sortField === opt.key ? Colors.cobalt : colors.cardBorder,
                   },
                 ]}
               >
@@ -851,7 +851,7 @@ export default function RankingScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedMoneda === m ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedMoneda === m ? Colors.emerald : colors.cardBorder,
+                    borderColor: selectedMoneda === m ? Colors.cobalt : colors.cardBorder,
                   },
                 ]}
               >
@@ -891,7 +891,7 @@ export default function RankingScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedCategoria === cat ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedCategoria === cat ? Colors.emerald : colors.cardBorder,
+                    borderColor: selectedCategoria === cat ? Colors.cobalt : colors.cardBorder,
                   },
                 ]}
               >
@@ -930,7 +930,7 @@ export default function RankingScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedCatAafm === cat ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedCatAafm === cat ? Colors.emerald : colors.cardBorder,
+                    borderColor: selectedCatAafm === cat ? Colors.cobalt : colors.cardBorder,
                   },
                 ]}
               >
@@ -957,7 +957,7 @@ export default function RankingScreen() {
             </Text>
             {selectedAgfs.length > 0 && (
               <Pressable onPress={() => setSelectedAgfs([])} accessibilityLabel="Limpiar filtros de administradora" accessibilityRole="button">
-                <Text style={[styles.clearFilterText, { color: Colors.emerald, fontFamily: "Inter_500Medium" }]}>
+                <Text style={[styles.clearFilterText, { color: Colors.cobalt, fontFamily: "Inter_500Medium" }]}>
                   Limpiar ({selectedAgfs.length})
                 </Text>
               </Pressable>
@@ -976,8 +976,8 @@ export default function RankingScreen() {
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: isSelected ? Colors.emerald : colors.chipBg,
-                      borderColor: isSelected ? Colors.emerald : colors.cardBorder,
+                      backgroundColor: isSelected ? Colors.cobalt : colors.chipBg,
+                      borderColor: isSelected ? Colors.cobalt : colors.cardBorder,
                     },
                   ]}
                 >
@@ -1002,7 +1002,7 @@ export default function RankingScreen() {
 
       <View style={[styles.listHeader, { backgroundColor: colors.background }]}>
         <View style={styles.listHeaderRow}>
-          <Ionicons name="trophy" size={18} color={Colors.emerald} />
+          <Ionicons name="trophy" size={18} color={Colors.cobalt} />
           <Text style={[styles.listHeaderTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
             {selectedCategoria === "Todas" ? "Todos los Fondos" : selectedCategoria}
           </Text>
@@ -1031,7 +1031,7 @@ export default function RankingScreen() {
         initialNumToRender={20}
         maxToRenderPerBatch={25}
         windowSize={10}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.emerald} colors={[Colors.emerald]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.cobalt} colors={[Colors.cobalt]} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Feather name="bar-chart-2" size={48} color={colors.textTertiary} />
@@ -1052,7 +1052,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
   headerStat: { alignItems: "center" },
-  headerStatValue: { fontSize: 22, color: Colors.emeraldLight },
+  headerStatValue: { fontSize: 22, color: Colors.cobaltLight },
   headerStatLabel: { fontSize: 11, color: "#94A3B8", marginTop: 2 },
   filtersSection: { paddingTop: 12, paddingBottom: 4, gap: 10 },
   filterGroup: { gap: 6 },
