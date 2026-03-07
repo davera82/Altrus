@@ -30,6 +30,7 @@ The application comprises a frontend developed with Expo + React Native and a ba
 - **AI Chat Assistant:** "Altrus," powered by OpenAI (gpt-5.2), is integrated via `server/chat-handler.ts` for fund data summaries and streams SSE responses.
 - **Data Reconciliation:** Implements fuzzy matching for CMF `serie` names and includes FX fallback mechanisms when forward rates or API cuota prices are unavailable.
 - **Authentication & Subscription:** JWT-based authentication secures access. A 3-tier subscription model (Gratis / Plus / Pro) is implemented via RevenueCat, gating features like portfolios, comparator, FI funds, and AI chat. Server-side enforcement applies portfolio count limits.
+- **App Store Compliance:** Subscription screen includes full Apple-compliant auto-renewal disclosure text and tappable links to public Privacy Policy (`/privacy`) and Terms of Use (`/terms`) web pages. Backend serves these at `GET /privacy` and `GET /terms`. Landing page links to both.
 
 **Data Model:**
 - `CMFFondo` and `FondoAgrupado` objects represent individual and grouped fund series, respectively, identified by `foRun`.

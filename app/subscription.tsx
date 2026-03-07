@@ -9,13 +9,14 @@ import {
   Platform,
   ActivityIndicator,
   Modal,
+  Linking,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useSubscription } from "@/lib/revenuecat";
 import { useAuth } from "@/contexts/AuthContext";
-import { apiRequest } from "@/lib/query-client";
+import { apiRequest, getApiUrl } from "@/lib/query-client";
 
 const Colors = {
   navy: "#0A1628",
@@ -260,8 +261,18 @@ export default function SubscriptionScreen() {
         </Pressable>
 
         <Text style={[styles.legalText, { color: isDark ? "#475569" : "#94A3B8" }]}>
-          La suscripción se renueva automáticamente. Puede cancelar en cualquier momento desde la configuración de su tienda de aplicaciones.
+          El pago se carga a su cuenta de iTunes (Apple) o Google Play al confirmar la compra. La suscripción es mensual y se renueva automáticamente a menos que la desactive al menos 24 horas antes del fin del período actual. El cobro por renovación se realiza dentro de las 24 horas previas al término del período vigente. Puede gestionar o cancelar sus suscripciones en la configuración de su cuenta en la tienda de aplicaciones correspondiente.
         </Text>
+
+        <View style={styles.legalLinks}>
+          <Pressable onPress={() => Linking.openURL(new URL("/privacy", getApiUrl()).toString())} accessibilityRole="link" accessibilityLabel="Política de Privacidad">
+            <Text style={[styles.legalLink, { color: Colors.emerald }]}>Política de Privacidad</Text>
+          </Pressable>
+          <Text style={[styles.legalSep, { color: isDark ? "#334155" : "#CBD5E1" }]}>|</Text>
+          <Pressable onPress={() => Linking.openURL(new URL("/terms", getApiUrl()).toString())} accessibilityRole="link" accessibilityLabel="Términos de Uso">
+            <Text style={[styles.legalLink, { color: Colors.emerald }]}>Términos de Uso</Text>
+          </Pressable>
+        </View>
       </ScrollView>
 
       <Modal visible={!!confirmPkg} transparent animationType="fade">
@@ -323,6 +334,9 @@ const styles = StyleSheet.create({
   restoreBtn: { alignItems: "center", paddingVertical: 16 },
   restoreText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   legalText: { fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 16, paddingHorizontal: 16 },
+  legalLinks: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8, paddingVertical: 8 },
+  legalLink: { fontSize: 12, fontFamily: "Inter_500Medium", textDecorationLine: "underline" as const },
+  legalSep: { fontSize: 12 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: 32 },
   modalCard: { borderRadius: 16, padding: 24, width: "100%", maxWidth: 320 },
   modalTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold", textAlign: "center", marginBottom: 8 },
