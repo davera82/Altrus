@@ -6,6 +6,7 @@ import type { CMFFondo } from "../lib/fondos-data";
 const FI_API_BASE = "https://FI-API.replit.app";
 const CACHE_JSON = path.join("/tmp", "ffmm_api_cache.json");
 const CACHE_TTL = 60 * 60 * 1000;
+const STALE_CACHE_TTL = 24 * 60 * 60 * 1000;
 
 let cachedData: CMFFondo[] | null = null;
 let lastFetchTime = 0;
@@ -143,25 +144,35 @@ function roundTo2(val: number | null): number | null {
 async function fetchAllFFMMData(): Promise<CMFFondo[]> {
   console.log("[FFMM] Fetching data from FI-API...");
 
-  const [fundsResponse, rentResponse, statsResponse] = await Promise.all([
+  const [fundsResult, rentResult, statsResult] = await Promise.allSettled([
     fetchJSON<{ funds: Record<string, FIFund> }>(`${FI_API_BASE}/ffmm`),
     fetchJSON<FIRentabilidadesResponse>(`${FI_API_BASE}/ffmm/rentabilidades`),
     fetchJSON<FIStatsResponse>(`${FI_API_BASE}/ffmm/stats`),
   ]);
 
+  const fundsResponse = fundsResult.status === "fulfilled" ? fundsResult.value : null;
+  const rentResponse = rentResult.status === "fulfilled" ? rentResult.value : null;
+  const statsResponse = statsResult.status === "fulfilled" ? statsResult.value : null;
+
+  if (fundsResult.status === "rejected") console.warn("[FFMM] /ffmm failed:", (fundsResult.reason as Error).message);
+  if (rentResult.status === "rejected") console.warn("[FFMM] /ffmm/rentabilidades failed:", (rentResult.reason as Error).message);
+  if (statsResult.status === "rejected") console.warn("[FFMM] /ffmm/stats failed:", (statsResult.reason as Error).message);
+
   if (!fundsResponse?.funds || typeof fundsResponse.funds !== "object") {
-    throw new Error("[FFMM] Invalid response from /ffmm: missing 'funds' object");
+    throw new Error("[FFMM] Cannot load fund data: /ffmm endpoint failed");
   }
   if (!rentResponse?.funds || typeof rentResponse.funds !== "object") {
-    throw new Error("[FFMM] Invalid response from /ffmm/rentabilidades: missing 'funds' object");
+    throw new Error("[FFMM] Cannot load fund data: /ffmm/rentabilidades endpoint failed");
   }
-  if (!statsResponse?.funds || typeof statsResponse.funds !== "object") {
-    throw new Error("[FFMM] Invalid response from /ffmm/stats: missing 'funds' object");
+
+  const hasStats = statsResponse?.funds && typeof statsResponse.funds === "object";
+  if (!hasStats) {
+    console.warn("[FFMM] Stats endpoint unavailable — proceeding without TAC/volatility/SRRI data");
   }
 
   const fundsList = Object.values(fundsResponse.funds);
   const rentCount = Object.keys(rentResponse.funds).length;
-  const statsCount = Object.keys(statsResponse.funds).length;
+  const statsCount = hasStats ? Object.keys(statsResponse!.funds).length : 0;
   console.log(`[FFMM] Received ${fundsList.length} funds, ${rentCount} with returns, ${statsCount} with stats`);
 
   if (fundsList.length === 0 && (rentCount > 0 || statsCount > 0)) {
@@ -177,7 +188,7 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
     if (isNaN(foRun)) continue;
 
     const rentFund = rentResponse.funds[rut];
-    const statsFund = statsResponse.funds[rut];
+    const statsFund = hasStats ? statsResponse!.funds[rut] : undefined;
     const tipoFondoAPI = fund.tipo_fondo || "";
     const categoriaDescAPI = fund.categoria_descripcion || fund.categoria || "";
     const patrimonio = fund.patrimonio != null ? parseFloat(String(fund.patrimonio)) : null;
@@ -295,7 +306,8 @@ export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
   if (!forceRefresh && fs.existsSync(CACHE_JSON)) {
     try {
       const stat = fs.statSync(CACHE_JSON);
-      if (Date.now() - stat.mtimeMs < CACHE_TTL) {
+      const cacheAge = Date.now() - stat.mtimeMs;
+      if (cacheAge < CACHE_TTL) {
         const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
         const parsed = JSON.parse(jsonData);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -325,11 +337,19 @@ export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
 
     if (fs.existsSync(CACHE_JSON)) {
       try {
-        const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
-        cachedData = JSON.parse(jsonData);
-        lastFetchTime = Date.now();
-        console.log(`[FFMM] Falling back to file cache (${cachedData!.length} entries)`);
-        return cachedData!;
+        const stat = fs.statSync(CACHE_JSON);
+        const cacheAge = Date.now() - stat.mtimeMs;
+        if (cacheAge < STALE_CACHE_TTL) {
+          const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
+          const parsed = JSON.parse(jsonData);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            cachedData = parsed;
+            lastFetchTime = Date.now();
+            const ageMin = Math.round(cacheAge / 60000);
+            console.log(`[FFMM] Falling back to stale file cache (${cachedData!.length} entries, ${ageMin}min old)`);
+            return cachedData!;
+          }
+        }
       } catch {}
     }
 
