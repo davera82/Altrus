@@ -764,7 +764,26 @@ export default function DashboardScreen() {
     if (tier === "basico") {
       return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
-          {renderFIHeaderWithSearch}
+          <View>
+            {isDark ? (
+              <LinearGradient colors={[Colors.navy, Colors.deepBlue]} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
+                <View style={styles.headerContent}>
+                  <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+                    <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+                  </View>
+                </View>
+              </LinearGradient>
+            ) : (
+              <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
+                <View style={styles.headerContent}>
+                  <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+                    <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+                  </View>
+                </View>
+              </View>
+            )}
+            <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
+          </View>
           <UpgradePrompt
             feature="Fondos de Inversión"
             description="Suscríbase a Pro para acceder a datos completos de fondos de inversión"
