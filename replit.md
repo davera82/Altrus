@@ -15,7 +15,7 @@ The application comprises a frontend developed with Expo + React Native and a ba
 
 **Frontend:**
 - Built with Expo Router for file-based navigation.
-- Features a modern premium theme using Cobalt blue (#1A73E8 accent, #0A2351 dark), warm off-white (#FAFAF9) background, coral (#E57373) for positive returns, and the Inter font family. Tab bar uses icon-only design with blue halo on selected tab. Fund cards have 20px border radius with subtle shadows.
+- Features a professional finance theme using petroleum blue (#1B3A4B accent, #2D6A8A light, #0F2530 dark), cool gray (#F5F5F4) background, green (#22C55E/#4ADE80) for positive returns, red (#DC2626/#F87171) for negative returns, and the Inter font family. Light mode dashboard has white header; dark mode retains navy gradient. Tab bar uses icon-only design with petroleum blue halo on selected tab. Fund cards have 20px border radius with subtle shadows.
 - Key user interfaces include:
     - **Dashboard, Ranking, Comparador, Educación:** For fund analysis, comparison, and financial literacy.
     - **Legal y Privacidad:** A dedicated screen for legal documents and data management, including a "Delete All Data" function for Apple Guideline 5.1 compliance.

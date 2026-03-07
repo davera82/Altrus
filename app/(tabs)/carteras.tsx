@@ -112,7 +112,7 @@ export default function CarterasScreen() {
     >
       <View style={styles.cardHeader}>
         <View style={styles.cardIcon}>
-          <Ionicons name="briefcase" size={22} color={Colors.cobalt} />
+          <Ionicons name="briefcase" size={22} color={Colors.petrol} />
         </View>
         <View style={styles.cardTitleWrap}>
           <Text style={[styles.cardName, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
@@ -208,7 +208,7 @@ export default function CarterasScreen() {
           />
         </View>
       ) : isLoading ? (
-        <ActivityIndicator size="large" color={Colors.cobalt} style={{ marginTop: 40 }} />
+        <ActivityIndicator size="large" color={Colors.petrol} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
           data={portfolios ?? []}
@@ -217,7 +217,7 @@ export default function CarterasScreen() {
           contentContainerStyle={[styles.list, { paddingBottom: isWeb ? 34 + 84 : insets.bottom + 84 }]}
           ListEmptyComponent={EmptyState}
           scrollEnabled={!!(portfolios && portfolios.length > 0)}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.cobalt} colors={[Colors.cobalt]} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.petrol} colors={[Colors.petrol]} />}
         />
       )}
 
@@ -251,7 +251,7 @@ export default function CarterasScreen() {
             <Text style={[styles.fieldLabel, { color: colors.textSecondary, marginTop: 12 }]}>Moneda de Valoración</Text>
             <View style={styles.currencyRow}>
               <TouchableOpacity
-                style={[styles.currencyOption, { backgroundColor: newCurrency === "CLP" ? Colors.cobalt : colors.searchBg, borderColor: newCurrency === "CLP" ? Colors.cobalt : colors.searchBorder }]}
+                style={[styles.currencyOption, { backgroundColor: newCurrency === "CLP" ? Colors.petrol : colors.searchBg, borderColor: newCurrency === "CLP" ? Colors.petrol : colors.searchBorder }]}
                 onPress={() => setNewCurrency("CLP")}
                 accessibilityLabel="Moneda CLP Pesos"
                 accessibilityRole="button"
@@ -260,7 +260,7 @@ export default function CarterasScreen() {
                 <Text style={[styles.currencyOptionText, { color: newCurrency === "CLP" ? "#FFF" : colors.text }]}>CLP (Pesos)</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.currencyOption, { backgroundColor: newCurrency === "USD" ? Colors.cobalt : colors.searchBg, borderColor: newCurrency === "USD" ? Colors.cobalt : colors.searchBorder }]}
+                style={[styles.currencyOption, { backgroundColor: newCurrency === "USD" ? Colors.petrol : colors.searchBg, borderColor: newCurrency === "USD" ? Colors.petrol : colors.searchBorder }]}
                 onPress={() => setNewCurrency("USD")}
                 accessibilityLabel="Moneda USD Dólares"
                 accessibilityRole="button"
@@ -279,7 +279,7 @@ export default function CarterasScreen() {
                 <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Cancelar</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalBtn, { backgroundColor: Colors.cobalt, opacity: newName.trim() ? 1 : 0.5 }]}
+                style={[styles.modalBtn, { backgroundColor: Colors.petrol, opacity: newName.trim() ? 1 : 0.5 }]}
                 onPress={() => newName.trim() && createMutation.mutate({ name: newName.trim(), description: newDesc.trim(), inceptionDate: newDate || null, currency: newCurrency })}
                 disabled={!newName.trim() || createMutation.isPending}
                 accessibilityLabel="Crear cartera"
@@ -305,9 +305,9 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   headerAddBtn: {
     width: 38, height: 38, borderRadius: 19,
-    backgroundColor: Colors.cobalt,
+    backgroundColor: Colors.petrol,
     alignItems: "center", justifyContent: "center",
-    boxShadow: "0px 2px 8px rgba(26, 115, 232, 0.35)",
+    boxShadow: "0px 2px 8px rgba(27, 58, 75, 0.35)",
   },
   headerTitle: { fontSize: 28, fontFamily: "Inter_700Bold", color: "#FFFFFF" },
   headerSub: { fontSize: 14, fontFamily: "Inter_400Regular", color: "#94A3B8", marginTop: 2 },
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: "row", alignItems: "center", padding: 16, gap: 12 },
   cardIcon: {
     width: 40, height: 40, borderRadius: 12,
-    backgroundColor: "rgba(26, 115, 232, 0.12)",
+    backgroundColor: "rgba(27, 58, 75, 0.12)",
     alignItems: "center", justifyContent: "center",
   },
   cardTitleWrap: { flex: 1 },

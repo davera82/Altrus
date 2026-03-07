@@ -54,7 +54,7 @@ const tabIconStyles = StyleSheet.create({
     alignItems: "center",
   },
   wrapActive: {
-    backgroundColor: "rgba(26,115,232,0.12)",
+    backgroundColor: "rgba(27,58,75,0.12)",
   },
 });
 
@@ -74,7 +74,7 @@ function ClassicTabLayout() {
         tabBarShowLabel: false,
         tabBarStyle: {
           position: "absolute" as const,
-          backgroundColor: isDark ? Colors.deepBlue : "#FAFAF9",
+          backgroundColor: isDark ? Colors.deepBlue : "#F5F5F4",
           borderTopWidth: 1,
           borderTopColor: isDark ? "#1E3050" : "#E8E5E0",
           elevation: 0,
@@ -85,14 +85,14 @@ function ClassicTabLayout() {
             <View
               style={[
                 StyleSheet.absoluteFill,
-                { backgroundColor: isDark ? Colors.deepBlue : "#FAFAF9" },
+                { backgroundColor: isDark ? Colors.deepBlue : "#F5F5F4" },
               ]}
             />
           ) : isWeb ? (
             <View
               style={[
                 StyleSheet.absoluteFill,
-                { backgroundColor: isDark ? Colors.deepBlue : "#FAFAF9" },
+                { backgroundColor: isDark ? Colors.deepBlue : "#F5F5F4" },
               ]}
             />
           ) : null,

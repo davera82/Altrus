@@ -77,12 +77,12 @@ const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({
 
   return (
     <View>
-      <View style={[styles.searchBar, { backgroundColor: isDark ? Colors.navyLight : "rgba(255,255,255,0.12)" }]}>
-        <Feather name="search" size={18} color="#94A3B8" />
+      <View style={[styles.searchBar, { backgroundColor: isDark ? Colors.navyLight : "#F0F0EF" }]}>
+        <Feather name="search" size={18} color={isDark ? "#94A3B8" : "#9CA3AF"} />
         <TextInput
-          style={[styles.searchInput, { color: "#F1F5F9", fontFamily: "Inter_400Regular" }]}
+          style={[styles.searchInput, { color: isDark ? "#F1F5F9" : "#1A1A2E", fontFamily: "Inter_400Regular" }]}
           placeholder="Buscar fondo o AGF..."
-          placeholderTextColor="#64748B"
+          placeholderTextColor={isDark ? "#64748B" : "#9CA3AF"}
           value={input}
           onChangeText={handleChange}
           autoCorrect={false}
@@ -306,13 +306,13 @@ function TopPerformerCard({
       <LinearGradient
         colors={
           isDark
-            ? ["#0D1A3A", "#0A1628"]
-            : ["#EBF2FC", "#F0F5FF"]
+            ? ["#0F1E2A", "#0A1628"]
+            : ["#EDF3F5", "#F0F5F5"]
         }
-        style={[styles.topCardGradient, { borderColor: isDark ? "#1A2D5A" : "#B3D4FC" }]}
+        style={[styles.topCardGradient, { borderColor: isDark ? "#1B3040" : "#C8D5D8" }]}
       >
         <View style={styles.topRankContainer}>
-          <Text style={[styles.topRank, { color: Colors.cobalt, fontFamily: "Inter_700Bold" }]}>
+          <Text style={[styles.topRank, { color: Colors.petrol, fontFamily: "Inter_700Bold" }]}>
             #{rank}
           </Text>
         </View>
@@ -351,7 +351,7 @@ function DashboardToggle({ tab, onTabChange, isDark }: { tab: DashboardTab; onTa
           }}
           style={[
             styles.toggleBtn,
-            tab === "mutuos" && [styles.toggleBtnActive, { backgroundColor: Colors.cobalt }],
+            tab === "mutuos" && [styles.toggleBtnActive, { backgroundColor: Colors.petrol }],
           ]}
         >
           <Ionicons name="bar-chart" size={15} color={tab === "mutuos" ? "#FFFFFF" : colors.textTertiary} />
@@ -370,7 +370,7 @@ function DashboardToggle({ tab, onTabChange, isDark }: { tab: DashboardTab; onTa
           }}
           style={[
             styles.toggleBtn,
-            tab === "inversion" && [styles.toggleBtnActive, { backgroundColor: Colors.cobalt }],
+            tab === "inversion" && [styles.toggleBtnActive, { backgroundColor: Colors.petrol }],
           ]}
         >
           <Ionicons name="business" size={15} color={tab === "inversion" ? "#FFFFFF" : colors.textTertiary} />
@@ -472,46 +472,65 @@ export default function DashboardScreen() {
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
-  const renderHeader = () => (
-    <View>
-      <LinearGradient
-        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
-        style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
-      >
-        <View style={styles.headerContent}>
-          <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+  const headerTextColor = isDark ? "#FFFFFF" : "#1A1A2E";
+  const headerSubColor = isDark ? "#94A3B8" : "#6B7280";
+  const headerAccentColor = isDark ? Colors.petrolLight : Colors.petrol;
+  const profileBtnBg = isDark ? "rgba(255,255,255,0.12)" : "rgba(27,58,75,0.08)";
+
+  const renderHeaderContent = () => (
+    <>
+      <View style={styles.headerContent}>
+        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+          <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+        </View>
+        <Pressable
+          onPress={() => router.push("/profile")}
+          style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: profileBtnBg, justifyContent: "center", alignItems: "center", marginRight: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel="Mi cuenta"
+        >
+          <Ionicons name="person-circle-outline" size={22} color={headerTextColor} />
+        </Pressable>
+        <View style={styles.headerStats}>
+          <View style={styles.headerStat}>
+            <Text style={[styles.headerStatValue, { color: headerAccentColor, fontFamily: "Inter_700Bold" }]}>
+              {totalFondosUnicos}
+            </Text>
+            <Text style={[styles.headerStatLabel, { color: headerSubColor, fontFamily: "Inter_400Regular" }]}>Fondos</Text>
           </View>
-          <Pressable
-            onPress={() => router.push("/profile")}
-            style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.12)", justifyContent: "center", alignItems: "center", marginRight: 12 }}
-            accessibilityRole="button"
-            accessibilityLabel="Mi cuenta"
-          >
-            <Ionicons name="person-circle-outline" size={22} color="#FFFFFF" />
-          </Pressable>
-          <View style={styles.headerStats}>
-            <View style={styles.headerStat}>
-              <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
-                {totalFondosUnicos}
-              </Text>
-              <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>Fondos</Text>
-            </View>
-            <View style={styles.headerStat}>
-              <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
-                {totalAGFs}
-              </Text>
-              <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>AGFs</Text>
-            </View>
+          <View style={styles.headerStat}>
+            <Text style={[styles.headerStatValue, { color: headerAccentColor, fontFamily: "Inter_700Bold" }]}>
+              {totalAGFs}
+            </Text>
+            <Text style={[styles.headerStatLabel, { color: headerSubColor, fontFamily: "Inter_400Regular" }]}>AGFs</Text>
           </View>
         </View>
+      </View>
 
-        <SearchBarWithSuggestions
-          fondos={fondosAgrupados}
-          isDark={isDark}
-          onSearchChange={handleSearchChange}
-        />
-      </LinearGradient>
+      <SearchBarWithSuggestions
+        fondos={fondosAgrupados}
+        isDark={isDark}
+        onSearchChange={handleSearchChange}
+      />
+    </>
+  );
+
+  const renderHeader = () => (
+    <View>
+      {isDark ? (
+        <LinearGradient
+          colors={[Colors.navy, Colors.deepBlue]}
+          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+        >
+          {renderHeaderContent()}
+        </LinearGradient>
+      ) : (
+        <View
+          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}
+        >
+          {renderHeaderContent()}
+        </View>
+      )}
 
       <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
 
@@ -535,7 +554,7 @@ export default function DashboardScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedAgf === agf ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedAgf === agf ? Colors.cobalt : colors.cardBorder,
+                    borderColor: selectedAgf === agf ? Colors.petrol : colors.cardBorder,
                   },
                 ]}
               >
@@ -575,7 +594,7 @@ export default function DashboardScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedCategoria === cat ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedCategoria === cat ? Colors.cobalt : colors.cardBorder,
+                    borderColor: selectedCategoria === cat ? Colors.petrol : colors.cardBorder,
                   },
                 ]}
               >
@@ -614,7 +633,7 @@ export default function DashboardScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedCatAafm === cat ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedCatAafm === cat ? Colors.cobalt : colors.cardBorder,
+                    borderColor: selectedCatAafm === cat ? Colors.petrol : colors.cardBorder,
                   },
                 ]}
               >
@@ -653,7 +672,7 @@ export default function DashboardScreen() {
                   styles.chip,
                   {
                     backgroundColor: selectedMoneda === m ? colors.chipBgActive : colors.chipBg,
-                    borderColor: selectedMoneda === m ? Colors.cobalt : colors.cardBorder,
+                    borderColor: selectedMoneda === m ? Colors.petrol : colors.cardBorder,
                   },
                 ]}
               >
@@ -677,7 +696,7 @@ export default function DashboardScreen() {
       {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && selectedCatAafm === "Todas" && topPerformers.length > 0 && (
         <View style={[styles.topSection, { backgroundColor: colors.background }]}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="trophy" size={20} color={Colors.cobalt} />
+            <Ionicons name="trophy" size={20} color={Colors.petrol} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
               Top Rentabilidad 1 Ano
             </Text>
@@ -700,36 +719,46 @@ export default function DashboardScreen() {
     </View>
   );
 
-  const renderFIHeaderWithSearch = useCallback((searchBar: React.ReactElement) => (
-    <View>
-      <LinearGradient
-        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
-        style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
-      >
+  const renderFIHeaderWithSearch = useCallback((searchBar: React.ReactElement) => {
+    const fiHeaderInner = (
+      <>
         <View style={styles.headerContent}>
           <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
             <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
           </View>
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>
-              <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
+              <Text style={[styles.headerStatValue, { color: isDark ? Colors.petrolLight : Colors.petrol, fontFamily: "Inter_700Bold" }]}>
                 {totalFI}
               </Text>
-              <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>FI</Text>
+              <Text style={[styles.headerStatLabel, { color: isDark ? "#94A3B8" : "#6B7280", fontFamily: "Inter_400Regular" }]}>FI</Text>
             </View>
             <View style={styles.headerStat}>
-              <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
+              <Text style={[styles.headerStatValue, { color: isDark ? Colors.petrolLight : Colors.petrol, fontFamily: "Inter_700Bold" }]}>
                 {totalFIAGFs}
               </Text>
-              <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>AGFs</Text>
+              <Text style={[styles.headerStatLabel, { color: isDark ? "#94A3B8" : "#6B7280", fontFamily: "Inter_400Regular" }]}>AGFs</Text>
             </View>
           </View>
         </View>
         {searchBar}
-      </LinearGradient>
-      <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
-    </View>
-  ), [isDark, insets.top, webTopPadding, totalFI, totalFIAGFs, dashboardTab]);
+      </>
+    );
+    return (
+      <View>
+        {isDark ? (
+          <LinearGradient colors={[Colors.navy, Colors.deepBlue]} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
+            {fiHeaderInner}
+          </LinearGradient>
+        ) : (
+          <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
+            {fiHeaderInner}
+          </View>
+        )}
+        <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
+      </View>
+    );
+  }, [isDark, insets.top, webTopPadding, totalFI, totalFIAGFs, dashboardTab]);
 
   if (dashboardTab === "inversion") {
     if (tier === "free") {
@@ -753,20 +782,33 @@ export default function DashboardScreen() {
   if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <LinearGradient
-          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
-          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
-            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-              Cargando datos AAFM...
-            </Text>
+        {isDark ? (
+          <LinearGradient
+            colors={[Colors.navy, Colors.deepBlue]}
+            style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+                Cargando datos AAFM...
+              </Text>
+            </View>
+          </LinearGradient>
+        ) : (
+          <View
+            style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+              <Text style={[styles.headerSubtitle, { color: "#6B7280", fontFamily: "Inter_400Regular" }]}>
+                Cargando datos AAFM...
+              </Text>
+            </View>
           </View>
-        </LinearGradient>
+        )}
         <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Colors.cobalt} />
+          <ActivityIndicator size="large" color={Colors.petrol} />
           <Text style={[styles.loadingText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
             Descargando datos de fondos mutuos
           </Text>
@@ -805,7 +847,7 @@ export default function DashboardScreen() {
         maxToRenderPerBatch={20}
         windowSize={10}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.cobalt} colors={[Colors.cobalt]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.petrol} colors={[Colors.petrol]} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Feather name="search" size={48} color={colors.textTertiary} />
@@ -831,7 +873,7 @@ const styles = StyleSheet.create({
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
   headerStats: { flexDirection: "row", gap: 16 },
   headerStat: { alignItems: "center" },
-  headerStatValue: { fontSize: 20, color: Colors.cobaltLight },
+  headerStatValue: { fontSize: 20, color: Colors.petrolLight },
 
   headerStatLabel: { fontSize: 11, color: "#94A3B8", marginTop: 2 },
   searchBar: {

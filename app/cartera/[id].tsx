@@ -79,7 +79,7 @@ function SrriGauge({ value, isDark }: { value: number | null; isDark: boolean })
   const clrs = isDark ? Colors.dark : Colors.light;
   const segments = [1, 2, 3, 4, 5, 6, 7];
   const segmentColors = [
-    "#1A73E8", "#4A9AF5", "#A3E635",
+    "#1B3A4B", "#2D6A8A", "#A3E635",
     "#FBBF24", "#FB923C", "#F87171", "#DC2626",
   ];
   return (
@@ -618,7 +618,7 @@ export default function PortfolioDetailScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
-        <ActivityIndicator size="large" color={Colors.cobalt} style={{ marginTop: 100 }} />
+        <ActivityIndicator size="large" color={Colors.petrol} style={{ marginTop: 100 }} />
       </View>
     );
   }
@@ -637,14 +637,14 @@ export default function PortfolioDetailScreen() {
           </Text>
           <TouchableOpacity
             onPress={() => refetch()}
-            style={{ marginTop: 20, backgroundColor: Colors.cobalt, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 }}
+            style={{ marginTop: 20, backgroundColor: Colors.petrol, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8 }}
             accessibilityLabel="Reintentar carga de cartera"
             accessibilityRole="button"
           >
             <Text style={{ color: "#FFF", fontFamily: "Inter_600SemiBold", fontSize: 14 }}>Reintentar</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12 }} accessibilityLabel="Volver" accessibilityRole="button">
-            <Text style={{ color: Colors.cobalt, fontFamily: "Inter_500Medium", fontSize: 14 }}>Volver</Text>
+            <Text style={{ color: Colors.petrol, fontFamily: "Inter_500Medium", fontSize: 14 }}>Volver</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -694,7 +694,7 @@ export default function PortfolioDetailScreen() {
   const SectionCard = ({ icon, title, children, right }: { icon: string; title: string; children: React.ReactNode; right?: React.ReactNode }) => (
     <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
       <View style={styles.sectionHeader}>
-        <Feather name={icon as any} size={18} color={Colors.cobalt} />
+        <Feather name={icon as any} size={18} color={Colors.petrol} />
         <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
         {right}
       </View>
@@ -719,7 +719,7 @@ export default function PortfolioDetailScreen() {
     </View>
   );
 
-  const ALLOC_COLORS = ["#3B82F6", "#1A73E8", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4", "#84CC16"];
+  const ALLOC_COLORS = ["#3B82F6", "#1B3A4B", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4", "#84CC16"];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -745,7 +745,7 @@ export default function PortfolioDetailScreen() {
 
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: isWeb ? 34 : insets.bottom + 20 }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.cobalt} colors={[Colors.cobalt]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.petrol} colors={[Colors.petrol]} />}
       >
         <SectionCard icon="file-text" title="Resumen de la Cartera">
           <InfoRow label="Nombre" value={portfolio.name} />
@@ -776,12 +776,12 @@ export default function PortfolioDetailScreen() {
             })}
           </View>
           {twrData?.available && twrData.currentCuota != null && (
-            <View style={[styles.twrRow, { backgroundColor: isDark ? "rgba(26,115,232,0.06)" : "#EBF2FC", borderColor: isDark ? "rgba(26,115,232,0.2)" : "#B3D4FC" }]}>
+            <View style={[styles.twrRow, { backgroundColor: isDark ? "rgba(27,58,75,0.06)" : "#EDF3F5", borderColor: isDark ? "rgba(27,58,75,0.2)" : "#B0C4C8" }]}>
               <View style={styles.fxYtdLeft}>
-                <Feather name="activity" size={16} color={Colors.cobalt} />
+                <Feather name="activity" size={16} color={Colors.petrol} />
                 <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Valor Cuota</Text>
               </View>
-              <Text style={[styles.fxYtdValue, { color: Colors.cobalt }]}>
+              <Text style={[styles.fxYtdValue, { color: Colors.petrol }]}>
                 {twrData.currentCuota.toFixed(2)}
               </Text>
             </View>
@@ -799,7 +799,7 @@ export default function PortfolioDetailScreen() {
               data={twrData.chartValues}
               isDark={isDark}
               height={220}
-              lineColor={Colors.cobalt}
+              lineColor={Colors.petrol}
               baselineValue={100}
             />
             <Text style={[styles.twrNote, { color: colors.textTertiary, marginTop: 6 }]}>
@@ -893,7 +893,7 @@ export default function PortfolioDetailScreen() {
                 </View>
               )}
               {customReturns.consolidated && (
-                <View style={[styles.customConsolidated, { backgroundColor: isDark ? "rgba(26,115,232,0.08)" : "#EBF2FC", borderColor: isDark ? "rgba(26,115,232,0.2)" : "#B3D4FC" }]}>
+                <View style={[styles.customConsolidated, { backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "#EDF3F5", borderColor: isDark ? "rgba(27,58,75,0.2)" : "#B0C4C8" }]}>
                   <View style={styles.customConsRow}>
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Fondos con datos</Text>
                     <Text style={[styles.customConsValue, { color: colors.text }]}>
@@ -923,14 +923,14 @@ export default function PortfolioDetailScreen() {
                     {allBars.map((bar, idx) => {
                       const pct = (Math.abs(bar.value) / range) * 45;
                       const isPos = bar.value >= 0;
-                      const barColor = isPos ? Colors.cobalt : "#EF4444";
+                      const barColor = isPos ? Colors.petrol : "#EF4444";
                       return (
                         <View key={bar.foRun ?? `fx-${idx}`} style={{ marginBottom: bar.isFx ? 0 : 6 }}>
                           {bar.isFx && <View style={{ height: 1, backgroundColor: colors.separator, marginVertical: 6 }} />}
                           <View style={styles.divBarRow}>
                             {bar.foRun != null ? (
                               <TouchableOpacity onPress={() => router.push(`/fondo/${bar.foRun}`)} style={styles.divBarLabel}>
-                                <Text style={[styles.divBarName, { color: Colors.cobalt }]} numberOfLines={2}>{bar.label}</Text>
+                                <Text style={[styles.divBarName, { color: Colors.petrol }]} numberOfLines={2}>{bar.label}</Text>
                               </TouchableOpacity>
                             ) : (
                               <View style={styles.divBarLabel}>
@@ -1091,7 +1091,7 @@ export default function PortfolioDetailScreen() {
               data={metrics.riskDistribution}
               size={130}
               isDark={isDark}
-              colors={["#1A73E8", "#4A9AF5", "#3B82F6", "#60A5FA", "#F59E0B", "#EF4444", "#94A3B8"]}
+              colors={["#1B3A4B", "#2D6A8A", "#3B82F6", "#60A5FA", "#F59E0B", "#EF4444", "#94A3B8"]}
             />
           </SectionCard>
         )}
@@ -1111,7 +1111,7 @@ export default function PortfolioDetailScreen() {
           <SectionCard icon="target" title="Principales Instrumentos">
             {metrics.consolidatedTopHoldings.map((th, i) => (
               <View key={th.nombre} style={[styles.topHoldingRow, { borderBottomColor: colors.separator }]}>
-                <View style={[styles.rankBadge, { backgroundColor: i < 3 ? Colors.cobalt : (isDark ? "#243452" : "#E2E8F0") }]}>
+                <View style={[styles.rankBadge, { backgroundColor: i < 3 ? Colors.petrol : (isDark ? "#243452" : "#E2E8F0") }]}>
                   <Text style={[styles.rankText, { color: i < 3 ? "#FFF" : colors.textSecondary }]}>{i + 1}</Text>
                 </View>
                 <Text style={[styles.topHoldingName, { color: colors.text }]} numberOfLines={1}>{th.nombre}</Text>
@@ -1140,7 +1140,7 @@ export default function PortfolioDetailScreen() {
                 return (
                   <View key={h.id} style={[styles.tableRow, { borderBottomColor: colors.separator }]}>
                     <TouchableOpacity onPress={() => router.push(`/fondo/${h.foRun}`)} style={styles.tableFundCol}>
-                      <Text style={[styles.tableCell, { color: Colors.cobalt }]} numberOfLines={1}>{h.nombre}</Text>
+                      <Text style={[styles.tableCell, { color: Colors.petrol }]} numberOfLines={1}>{h.nombre}</Text>
                     </TouchableOpacity>
                     <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textSecondary }]}>{h.serie}</Text>
                     <Text style={[styles.tableCell, styles.tableCol, { color: colors.textSecondary }]}>{h.moneda}</Text>
@@ -1161,11 +1161,11 @@ export default function PortfolioDetailScreen() {
                   </View>
                 );
               })}
-              <View style={[styles.tableRow, { backgroundColor: isDark ? "rgba(26,115,232,0.08)" : "#EBF2FC", borderBottomColor: colors.separator }]}>
-                <Text style={[styles.tableCell, styles.tableFundCol, { color: Colors.cobalt, fontFamily: "Inter_700Bold" }]}>Cartera</Text>
+              <View style={[styles.tableRow, { backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "#EDF3F5", borderBottomColor: colors.separator }]}>
+                <Text style={[styles.tableCell, styles.tableFundCol, { color: Colors.petrol, fontFamily: "Inter_700Bold" }]}>Cartera</Text>
                 <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textTertiary }]}>—</Text>
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.textTertiary }]}>—</Text>
-                <Text style={[styles.tableCell, styles.tableColSm, { color: Colors.cobalt, fontFamily: "Inter_700Bold" }]}>100%</Text>
+                <Text style={[styles.tableCell, styles.tableColSm, { color: Colors.petrol, fontFamily: "Inter_700Bold" }]}>100%</Text>
                 {metrics.applicableReturnPeriods.map((p) => {
                   const twrKeyMap: Record<string, string> = { rentMtd: "mtd", rent3m: "m3", rent6m: "m6", rentYtd: "ytd", rentNominal1a: "y1", rentNominal3a: "y3", rentNominal5a: "y5" };
                   const twrKey = twrKeyMap[p.key];
@@ -1203,7 +1203,7 @@ export default function PortfolioDetailScreen() {
                 <View style={styles.holdingHeader}>
                   <View style={styles.holdingInfo}>
                     <TouchableOpacity onPress={() => router.push(`/fondo/${h.foRun}`)}>
-                      <Text style={[styles.holdingName, { color: Colors.cobalt }]} numberOfLines={1}>{h.nombre}</Text>
+                      <Text style={[styles.holdingName, { color: Colors.petrol }]} numberOfLines={1}>{h.nombre}</Text>
                     </TouchableOpacity>
                     <Text style={[styles.holdingMeta, { color: colors.textSecondary }]} numberOfLines={2}>
                       {h.agf} · Serie {h.serie} · {h.moneda} · {new Date(h.purchaseDate + "T12:00:00").toLocaleDateString("es-CL")}
@@ -1275,7 +1275,7 @@ export default function PortfolioDetailScreen() {
             <View style={{ marginTop: 12 }}>
               {transactions.map((tx: any) => (
                 <View key={tx.id} style={[styles.txRow, { borderBottomColor: colors.separator }]}>
-                  <View style={[styles.txTypeBadge, { backgroundColor: tx.type === "buy" ? "rgba(26,115,232,0.12)" : "rgba(239,68,68,0.12)" }]}>
+                  <View style={[styles.txTypeBadge, { backgroundColor: tx.type === "buy" ? "rgba(27,58,75,0.12)" : "rgba(239,68,68,0.12)" }]}>
                     <Text style={[styles.txTypeText, { color: tx.type === "buy" ? colors.positive : colors.negative }]}>
                       {tx.type === "buy" ? "Compra" : "Venta"}
                     </Text>
@@ -1323,12 +1323,12 @@ export default function PortfolioDetailScreen() {
             </View>
 
             <TouchableOpacity
-              style={[styles.adminMenuItem, { backgroundColor: isDark ? "rgba(26,115,232,0.08)" : "#EBF2FC", borderColor: isDark ? "rgba(26,115,232,0.2)" : "#B3D4FC" }]}
+              style={[styles.adminMenuItem, { backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "#EDF3F5", borderColor: isDark ? "rgba(27,58,75,0.2)" : "#B0C4C8" }]}
               onPress={handleOpenAddFromAdmin}
               activeOpacity={0.7}
             >
-              <View style={[styles.adminMenuIcon, { backgroundColor: Colors.cobalt + "20" }]}>
-                <Ionicons name="add-circle" size={28} color={Colors.cobalt} />
+              <View style={[styles.adminMenuIcon, { backgroundColor: Colors.petrol + "20" }]}>
+                <Ionicons name="add-circle" size={28} color={Colors.petrol} />
               </View>
               <View style={styles.adminMenuItemText}>
                 <Text style={[styles.adminMenuItemTitle, { color: colors.text }]}>Realizar Aporte</Text>
@@ -1435,7 +1435,7 @@ export default function PortfolioDetailScreen() {
                   {selectedFund?.series.map((s) => (
                     <TouchableOpacity
                       key={s.serie}
-                      style={[styles.serieChip, { backgroundColor: selectedSerie === s.serie ? Colors.cobalt : colors.chipBg }]}
+                      style={[styles.serieChip, { backgroundColor: selectedSerie === s.serie ? Colors.petrol : colors.chipBg }]}
                       onPress={() => handleSerieChange(s.serie)}
                     >
                       <Text style={[styles.serieChipText, { color: selectedSerie === s.serie ? "#FFF" : colors.chipText }]}>
@@ -1457,7 +1457,7 @@ export default function PortfolioDetailScreen() {
 
                 {vcLoading && (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                    <ActivityIndicator size="small" color={Colors.cobalt} />
+                    <ActivityIndicator size="small" color={Colors.petrol} />
                     <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Obteniendo valor cuota...</Text>
                   </View>
                 )}
@@ -1465,9 +1465,9 @@ export default function PortfolioDetailScreen() {
                   <Text style={{ color: colors.negative, fontSize: 12, marginBottom: 8 }}>{vcError}</Text>
                 ) : null}
                 {fetchedVC && (
-                  <View style={{ backgroundColor: isDark ? "rgba(26,115,232,0.08)" : "#EBF2FC", borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: isDark ? "rgba(26,115,232,0.2)" : "#B3D4FC" }}>
+                  <View style={{ backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "#EDF3F5", borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: isDark ? "rgba(27,58,75,0.2)" : "#B0C4C8" }}>
                     <Text style={{ color: colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Valor Cuota al {new Date(fetchedVC.date + "T12:00:00").toLocaleDateString("es-CL")}</Text>
-                    <Text style={{ color: Colors.cobalt, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                    <Text style={{ color: Colors.petrol, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
                       {(selectedFund?.series.find(s => s.serie === selectedSerie)?.moneda || selectedFund?.moneda || "CLP") === "USD"
                         ? `US$ ${fetchedVC.price.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
                         : `$ ${fetchedVC.price.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`}
@@ -1508,7 +1508,7 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Atrás</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.modalBtn, { backgroundColor: Colors.cobalt, opacity: selectedSerie && purchaseDate && cuotas && fetchedVC && computedMonto ? 1 : 0.5 }]}
+                    style={[styles.modalBtn, { backgroundColor: Colors.petrol, opacity: selectedSerie && purchaseDate && cuotas && fetchedVC && computedMonto ? 1 : 0.5 }]}
                     onPress={handleAddFund}
                     disabled={!selectedSerie || !purchaseDate || !cuotas || !fetchedVC || !computedMonto || addHoldingMutation.isPending}
                   >
@@ -1568,13 +1568,13 @@ export default function PortfolioDetailScreen() {
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Moneda</Text>
               <View style={styles.seriesChips}>
                 <TouchableOpacity
-                  style={[styles.serieChip, { backgroundColor: editCurrency === "CLP" ? Colors.cobalt : colors.chipBg }]}
+                  style={[styles.serieChip, { backgroundColor: editCurrency === "CLP" ? Colors.petrol : colors.chipBg }]}
                   onPress={() => setEditCurrency("CLP")}
                 >
                   <Text style={[styles.serieChipText, { color: editCurrency === "CLP" ? "#FFF" : colors.chipText }]}>CLP</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.serieChip, { backgroundColor: editCurrency === "USD" ? Colors.cobalt : colors.chipBg }]}
+                  style={[styles.serieChip, { backgroundColor: editCurrency === "USD" ? Colors.petrol : colors.chipBg }]}
                   onPress={() => setEditCurrency("USD")}
                 >
                   <Text style={[styles.serieChipText, { color: editCurrency === "USD" ? "#FFF" : colors.chipText }]}>USD</Text>
@@ -1589,7 +1589,7 @@ export default function PortfolioDetailScreen() {
                   <Text style={[styles.modalBtnText, { color: colors.textSecondary }]}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.modalBtn, { backgroundColor: Colors.cobalt, opacity: editName.trim() ? 1 : 0.5 }]}
+                  style={[styles.modalBtn, { backgroundColor: Colors.petrol, opacity: editName.trim() ? 1 : 0.5 }]}
                   onPress={handleSaveEdit}
                   disabled={!editName.trim() || editPortfolioMutation.isPending}
                 >
@@ -1633,15 +1633,15 @@ export default function PortfolioDetailScreen() {
                         style={[
                           styles.redeemFundItem,
                           {
-                            borderColor: isSelected ? Colors.cobalt : colors.separator,
-                            backgroundColor: isSelected ? (isDark ? "rgba(26,115,232,0.08)" : "#EBF2FC") : "transparent",
+                            borderColor: isSelected ? Colors.petrol : colors.separator,
+                            backgroundColor: isSelected ? (isDark ? "rgba(27,58,75,0.08)" : "#EDF3F5") : "transparent",
                           },
                         ]}
                         onPress={() => handleSelectRedeemHolding(h)}
                         activeOpacity={0.7}
                       >
                         <View style={{ flex: 1 }}>
-                          <Text style={[styles.fundItemName, { color: isSelected ? Colors.cobalt : colors.text }]} numberOfLines={1}>{h.nombre}</Text>
+                          <Text style={[styles.fundItemName, { color: isSelected ? Colors.petrol : colors.text }]} numberOfLines={1}>{h.nombre}</Text>
                           <Text style={[styles.fundItemMeta, { color: colors.textSecondary }]}>
                             Serie {h.serie} · {h.moneda}
                           </Text>
@@ -1650,14 +1650,14 @@ export default function PortfolioDetailScreen() {
                           <Text style={[styles.redeemFundBal, { color: colors.text }]}>{fmtCurrency(hBal)}</Text>
                           <Text style={[styles.fundItemMeta, { color: colors.textTertiary }]}>{h.moneda}</Text>
                         </View>
-                        {isSelected && <Ionicons name="checkmark-circle" size={20} color={Colors.cobalt} style={{ marginLeft: 8 }} />}
+                        {isSelected && <Ionicons name="checkmark-circle" size={20} color={Colors.petrol} style={{ marginLeft: 8 }} />}
                       </TouchableOpacity>
                     );
                   })}
 
                   {redeemHolding && (
                     <>
-                      <View style={[styles.redeemAvailable, { backgroundColor: isDark ? "rgba(26,115,232,0.08)" : "#EBF2FC", borderColor: isDark ? "rgba(26,115,232,0.2)" : "#B3D4FC" }]}>
+                      <View style={[styles.redeemAvailable, { backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "#EDF3F5", borderColor: isDark ? "rgba(27,58,75,0.2)" : "#B0C4C8" }]}>
                         <Text style={[styles.redeemAvailLabel, { color: colors.textSecondary }]}>
                           {redeemAvailableUnits != null ? "Cuotas Disponibles" : "Saldo Disponible"}
                         </Text>
@@ -1681,14 +1681,14 @@ export default function PortfolioDetailScreen() {
 
                       {redeemVCLoading && (
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                          <ActivityIndicator size="small" color={Colors.cobalt} />
+                          <ActivityIndicator size="small" color={Colors.petrol} />
                           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>Obteniendo valor cuota...</Text>
                         </View>
                       )}
                       {redeemVC && (
-                        <View style={{ backgroundColor: isDark ? "rgba(26,115,232,0.08)" : "#EBF2FC", borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: isDark ? "rgba(26,115,232,0.2)" : "#B3D4FC" }}>
+                        <View style={{ backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "#EDF3F5", borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: isDark ? "rgba(27,58,75,0.2)" : "#B0C4C8" }}>
                           <Text style={{ color: colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Valor Cuota al {new Date(redeemVC.date + "T12:00:00").toLocaleDateString("es-CL")}</Text>
-                          <Text style={{ color: Colors.cobalt, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                          <Text style={{ color: Colors.petrol, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
                             {redeemHolding.moneda === "USD"
                               ? `US$ ${redeemVC.price.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
                               : `$ ${redeemVC.price.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`}
@@ -1782,7 +1782,7 @@ export default function PortfolioDetailScreen() {
       {!!processingMsg && (
         <View style={styles.processingOverlay}>
           <View style={styles.processingBox}>
-            <ActivityIndicator size="large" color={Colors.cobalt} />
+            <ActivityIndicator size="large" color={Colors.petrol} />
             <Text style={styles.processingText}>{processingMsg}</Text>
           </View>
         </View>
@@ -1863,7 +1863,7 @@ const styles = StyleSheet.create({
   infoValue: { fontSize: 13, fontFamily: "Inter_600SemiBold", flexShrink: 0 },
   exportBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-    backgroundColor: Colors.cobalt, borderRadius: 14, paddingVertical: 16, marginTop: 4,
+    backgroundColor: Colors.petrol, borderRadius: 14, paddingVertical: 16, marginTop: 4,
   },
   exportBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" },
   adminMenuContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, borderWidth: 1, borderBottomWidth: 0, gap: 10 },
@@ -1902,7 +1902,7 @@ const styles = StyleSheet.create({
   customDateField: { flex: 1 },
   customDateLabel: { fontSize: 11, fontFamily: "Inter_500Medium", marginBottom: 4 },
   customDateInput: { borderWidth: 1, borderRadius: 10, padding: 10, fontSize: 13, fontFamily: "Inter_400Regular" },
-  customCalcBtn: { backgroundColor: Colors.cobalt, borderRadius: 10, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  customCalcBtn: { backgroundColor: Colors.petrol, borderRadius: 10, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   customConsolidated: { borderRadius: 12, borderWidth: 1, padding: 14 },
   customConsRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 5 },
   customConsLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },

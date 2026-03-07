@@ -369,8 +369,8 @@ export function getRentColor(
     return isDark ? "#64748B" : "#94A3B8";
   return value >= 0
     ? isDark
-      ? "#EF9A9A"
-      : "#E57373"
+      ? "#4ADE80"
+      : "#22C55E"
     : isDark
       ? "#F87171"
       : "#DC2626";
@@ -397,7 +397,7 @@ export function getPerformanceLabel(rating: number | null): string {
 
 export function getPerformanceColor(rating: number | null, isDark: boolean): string {
   if (rating === null) return isDark ? "#64748B" : "#94A3B8";
-  if (rating >= 4) return isDark ? "#4A9AF5" : "#1A73E8";
+  if (rating >= 4) return isDark ? "#4ADE80" : "#22C55E";
   if (rating >= 3) return isDark ? "#A3E635" : "#65A30D";
   if (rating >= 2) return isDark ? "#FBBF24" : "#D97706";
   return isDark ? "#F87171" : "#DC2626";

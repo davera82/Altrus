@@ -51,8 +51,8 @@ function CompareRow({
         {
           backgroundColor: isHighlight
             ? isDark
-              ? "rgba(26, 115, 232, 0.06)"
-              : "rgba(26, 115, 232, 0.04)"
+              ? "rgba(27, 58, 75, 0.06)"
+              : "rgba(27, 58, 75, 0.04)"
             : "transparent",
           borderBottomColor: colors.separator,
         },
@@ -106,7 +106,7 @@ function FilterChip({ label, isActive, onPress, isDark }: { label: string; isAct
         styles.filterChip,
         {
           backgroundColor: isActive ? colors.chipBgActive : colors.chipBg,
-          borderColor: isActive ? Colors.cobalt : colors.cardBorder,
+          borderColor: isActive ? Colors.petrol : colors.cardBorder,
         },
       ]}
     >
@@ -312,7 +312,7 @@ export default function ComparadorScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : insets.bottom + 84 }]}
         showsVerticalScrollIndicator={false}
         stickyHeaderIndices={selected.length >= 2 ? [1] : []}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.cobalt} colors={[Colors.cobalt]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.petrol} colors={[Colors.petrol]} />}
       >
         <View style={styles.selectionArea}>
           {[0, 1, 2].map((idx) => {
@@ -334,7 +334,7 @@ export default function ComparadorScreen() {
                   styles.slotCard,
                   {
                     backgroundColor: fondo ? colors.card : isDark ? Colors.navyLight : "#F1F5F9",
-                    borderColor: fondo ? Colors.cobalt : colors.cardBorder,
+                    borderColor: fondo ? Colors.petrol : colors.cardBorder,
                     borderStyle: fondo ? "solid" as const : "dashed" as const,
                   },
                 ]}
@@ -380,7 +380,7 @@ export default function ComparadorScreen() {
               {selected.map((f) => (
                 <View key={f.foRun} style={styles.compareValue}>
                   <Text
-                    style={[styles.tableHeaderText, { color: Colors.cobalt, fontFamily: "Inter_600SemiBold" }]}
+                    style={[styles.tableHeaderText, { color: Colors.petrol, fontFamily: "Inter_600SemiBold" }]}
                     numberOfLines={2}
                   >
                     {f.nombre}
@@ -398,9 +398,9 @@ export default function ComparadorScreen() {
         {selected.length >= 2 && (
           <ScrollView horizontal={selected.length >= 3} showsHorizontalScrollIndicator={selected.length >= 3} style={selected.length >= 3 ? { marginHorizontal: 16 } : undefined} contentContainerStyle={selected.length >= 3 ? { minWidth: 420 } : undefined}>
           <View style={[styles.tableContainer, { backgroundColor: colors.card, borderColor: colors.cardBorder }, selected.length >= 3 && { marginHorizontal: 0 }]}>
-            <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(26,115,232,0.08)" : "rgba(26,115,232,0.05)" }]}>
-              <Ionicons name="information-circle-outline" size={14} color={Colors.cobalt} />
-              <Text style={[styles.sectionDividerText, { color: Colors.cobalt, fontFamily: "Inter_700Bold" }]}>Caracteristicas del Fondo</Text>
+            <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "rgba(27,58,75,0.05)" }]}>
+              <Ionicons name="information-circle-outline" size={14} color={Colors.petrol} />
+              <Text style={[styles.sectionDividerText, { color: Colors.petrol, fontFamily: "Inter_700Bold" }]}>Caracteristicas del Fondo</Text>
             </View>
             <CompareRow label="AGF" values={selected.map((f) => f.agf)} isDark={isDark} />
             <CompareRow label="Moneda" values={selected.map((f) => f.moneda)} isDark={isDark} />
@@ -445,9 +445,9 @@ export default function ComparadorScreen() {
               }}
             />
 
-            <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(26,115,232,0.08)" : "rgba(26,115,232,0.05)" }]}>
-              <Ionicons name="shield-checkmark-outline" size={14} color={Colors.cobalt} />
-              <Text style={[styles.sectionDividerText, { color: Colors.cobalt, fontFamily: "Inter_700Bold" }]}>Metricas de Riesgo</Text>
+            <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "rgba(27,58,75,0.05)" }]}>
+              <Ionicons name="shield-checkmark-outline" size={14} color={Colors.petrol} />
+              <Text style={[styles.sectionDividerText, { color: Colors.petrol, fontFamily: "Inter_700Bold" }]}>Metricas de Riesgo</Text>
             </View>
             <CompareRow
               label="SRRI"
@@ -489,9 +489,9 @@ export default function ComparadorScreen() {
               }}
             />
 
-            <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(26,115,232,0.08)" : "rgba(26,115,232,0.05)" }]}>
-              <Ionicons name="trending-up-outline" size={14} color={Colors.cobalt} />
-              <Text style={[styles.sectionDividerText, { color: Colors.cobalt, fontFamily: "Inter_700Bold" }]}>Rentabilidad</Text>
+            <View style={[styles.sectionDivider, { backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "rgba(27,58,75,0.05)" }]}>
+              <Ionicons name="trending-up-outline" size={14} color={Colors.petrol} />
+              <Text style={[styles.sectionDividerText, { color: Colors.petrol, fontFamily: "Inter_700Bold" }]}>Rentabilidad</Text>
             </View>
             <CompareRow label="MTD" values={selected.map((f) => f.bestRentMtd)} isDark={isDark} formatter={rentFormatter} />
             <CompareRow label="3 Meses" values={selected.map((f) => f.bestRent3m)} isDark={isDark} formatter={rentFormatter} />
@@ -507,7 +507,7 @@ export default function ComparadorScreen() {
         {selected.length >= 2 && (
           <View style={[styles.carteraCompareContainer, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             <View style={styles.carteraSectionHeader}>
-              <Ionicons name="pie-chart" size={16} color={Colors.cobalt} />
+              <Ionicons name="pie-chart" size={16} color={Colors.petrol} />
               <Text style={[styles.carteraSectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
                 Composicion de Cartera
               </Text>
@@ -515,7 +515,7 @@ export default function ComparadorScreen() {
 
             {carteraLoading ? (
               <View style={styles.carteraLoadingRow}>
-                <ActivityIndicator size="small" color={Colors.cobalt} />
+                <ActivityIndicator size="small" color={Colors.petrol} />
                 <Text style={[styles.carteraLoadingText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
                   Consultando CMF...
                 </Text>
@@ -537,7 +537,7 @@ export default function ComparadorScreen() {
                   isDark={isDark}
                   formatter={(v) => ({
                     text: String(v ?? "N/D"),
-                    color: v && v !== "N/D" ? (isDark ? "#4A9AF5" : "#0A2351") : colors.textTertiary,
+                    color: v && v !== "N/D" ? (isDark ? "#2D6A8A" : "#0F2530") : colors.textTertiary,
                   })}
                 />
                 <CompareRow
@@ -590,7 +590,7 @@ export default function ComparadorScreen() {
                       formatter={(v) => {
                         if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
                         const years = (Number(v) / 365).toFixed(1);
-                        return { text: `${years} anos`, color: Colors.cobalt };
+                        return { text: `${years} anos`, color: Colors.petrol };
                       }}
                     />
                   </View>
@@ -790,7 +790,7 @@ export default function ComparadorScreen() {
 
               {hasActiveFilters && (
                 <Pressable onPress={() => { setFilterAgf("Todos"); setFilterCategoria("Todas"); setFilterMoneda("Todas"); }} style={styles.clearFiltersBtn} accessibilityLabel="Limpiar filtros" accessibilityRole="button">
-                  <Feather name="x" size={14} color={Colors.cobalt} />
+                  <Feather name="x" size={14} color={Colors.petrol} />
                   <Text style={[styles.clearFiltersText, { fontFamily: "Inter_500Medium" }]}>Limpiar filtros</Text>
                 </Pressable>
               )}
@@ -956,7 +956,7 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     marginTop: 4,
   },
-  clearFiltersText: { fontSize: 12, color: Colors.cobalt },
+  clearFiltersText: { fontSize: 12, color: Colors.petrol },
   resultCountRow: {
     paddingHorizontal: 20,
     paddingVertical: 6,

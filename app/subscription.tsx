@@ -21,8 +21,8 @@ import { apiRequest, getApiUrl } from "@/lib/query-client";
 const Colors = {
   navy: "#0A1628",
   deepBlue: "#0D1F3C",
-  cobalt: "#1A73E8",
-  cobaltDark: "#0A2351",
+  petrol: "#1B3A4B",
+  petrolDark: "#0F2530",
   gold: "#F59E0B",
   card: "#111B2E",
   cardBorder: "#1E2D45",
@@ -53,7 +53,7 @@ const TIERS = [
   {
     id: "plus",
     name: "Plus",
-    color: Colors.cobalt,
+    color: Colors.petrol,
     packageKey: "altrus_plus",
     popular: true,
     features: [
@@ -183,7 +183,7 @@ export default function SubscriptionScreen() {
                   <Text style={[styles.tierBadgeText, { color: tier.color }]}>{tier.name}</Text>
                 </View>
                 {tier.popular ? (
-                  <View style={[styles.popularBadge, { backgroundColor: Colors.cobalt }]}>
+                  <View style={[styles.popularBadge, { backgroundColor: Colors.petrol }]}>
                     <Text style={styles.popularText}>Popular</Text>
                   </View>
                 ) : null}
@@ -254,9 +254,9 @@ export default function SubscriptionScreen() {
           accessibilityLabel="Restaurar compras"
         >
           {isRestoring ? (
-            <ActivityIndicator color={Colors.cobalt} size="small" />
+            <ActivityIndicator color={Colors.petrol} size="small" />
           ) : (
-            <Text style={[styles.restoreText, { color: Colors.cobalt }]}>Restaurar Compras</Text>
+            <Text style={[styles.restoreText, { color: Colors.petrol }]}>Restaurar Compras</Text>
           )}
         </Pressable>
 
@@ -266,11 +266,11 @@ export default function SubscriptionScreen() {
 
         <View style={styles.legalLinks}>
           <Pressable onPress={() => Linking.openURL(new URL("/privacy", getApiUrl()).toString())} accessibilityRole="link" accessibilityLabel="Política de Privacidad">
-            <Text style={[styles.legalLink, { color: Colors.cobalt }]}>Política de Privacidad</Text>
+            <Text style={[styles.legalLink, { color: Colors.petrol }]}>Política de Privacidad</Text>
           </Pressable>
           <Text style={[styles.legalSep, { color: isDark ? "#334155" : "#CBD5E1" }]}>|</Text>
           <Pressable onPress={() => Linking.openURL(new URL("/terms", getApiUrl()).toString())} accessibilityRole="link" accessibilityLabel="Términos de Uso">
-            <Text style={[styles.legalLink, { color: Colors.cobalt }]}>Términos de Uso</Text>
+            <Text style={[styles.legalLink, { color: Colors.petrol }]}>Términos de Uso</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -295,7 +295,7 @@ export default function SubscriptionScreen() {
               </Pressable>
               <Pressable
                 onPress={confirmPurchase}
-                style={[styles.modalBtn, { backgroundColor: Colors.cobalt }]}
+                style={[styles.modalBtn, { backgroundColor: Colors.petrol }]}
                 accessibilityRole="button"
                 accessibilityLabel="Confirmar suscripción"
               >

@@ -19,7 +19,7 @@ import { apiRequest } from "@/lib/query-client";
 const Colors = {
   navy: "#0A1628",
   deepBlue: "#0D1F3C",
-  cobalt: "#1A73E8",
+  petrol: "#1B3A4B",
   gold: "#F59E0B",
   card: "#111B2E",
   cardBorder: "#1E2D45",
@@ -30,7 +30,7 @@ const Colors = {
 
 const TIER_CONFIG: Record<string, { label: string; color: string; icon: string }> = {
   free: { label: "Gratis", color: "#64748B", icon: "person-outline" },
-  plus: { label: "Plus", color: Colors.cobalt, icon: "star" },
+  plus: { label: "Plus", color: Colors.petrol, icon: "star" },
   pro: { label: "Pro", color: Colors.gold, icon: "diamond" },
 };
 
@@ -90,8 +90,8 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="Gestionar suscripción"
           >
-            <View style={[styles.menuIcon, { backgroundColor: Colors.cobalt + "15" }]}>
-              <Ionicons name="card" size={20} color={Colors.cobalt} />
+            <View style={[styles.menuIcon, { backgroundColor: Colors.petrol + "15" }]}>
+              <Ionicons name="card" size={20} color={Colors.petrol} />
             </View>
             <Text style={[styles.menuText, { color: isDark ? Colors.text : "#1E293B" }]}>Gestionar Suscripción</Text>
             <Ionicons name="chevron-forward" size={18} color={isDark ? Colors.textSecondary : "#94A3B8"} />

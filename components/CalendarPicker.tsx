@@ -156,7 +156,7 @@ export default function CalendarPicker({ value, onChange, placeholder, minDate, 
                       <Text style={[
                         styles.dayText,
                         { color: isSelected(day) ? "#FFF" : isDisabled(day) ? colors.textTertiary : colors.text },
-                        isToday(day) && !isSelected(day) && { color: Colors.cobalt },
+                        isToday(day) && !isSelected(day) && { color: Colors.petrol },
                       ]}>
                         {day}
                       </Text>
@@ -228,15 +228,15 @@ const styles = StyleSheet.create({
     borderRadius: 19,
   },
   dayText: { fontSize: 14, fontFamily: "Inter_400Regular" },
-  daySelected: { backgroundColor: Colors.cobalt },
-  dayToday: { borderWidth: 1, borderColor: Colors.cobalt },
+  daySelected: { backgroundColor: Colors.petrol },
+  dayToday: { borderWidth: 1, borderColor: Colors.petrol },
   todayBtn: {
     alignSelf: "center",
     marginTop: 12,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: "rgba(26, 115, 232, 0.12)",
+    backgroundColor: "rgba(27, 58, 75, 0.12)",
   },
-  todayBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.cobalt },
+  todayBtnText: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: Colors.petrol },
 });

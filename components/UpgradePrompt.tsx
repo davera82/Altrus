@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
 const Colors = {
-  cobalt: "#1A73E8",
+  petrol: "#1B3A4B",
   navy: "#0A1628",
   card: "#111B2E",
   cardBorder: "#1E2D45",
@@ -28,15 +28,15 @@ export function UpgradePrompt({ feature, description, requiredTier = "plus", com
     return (
       <Pressable
         onPress={() => router.push("/subscription")}
-        style={[styles.compactWrap, { backgroundColor: isDark ? "rgba(26,115,232,0.08)" : "rgba(26,115,232,0.06)", borderColor: isDark ? "rgba(26,115,232,0.2)" : "rgba(26,115,232,0.15)" }]}
+        style={[styles.compactWrap, { backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "rgba(27,58,75,0.06)", borderColor: isDark ? "rgba(27,58,75,0.2)" : "rgba(27,58,75,0.15)" }]}
         accessibilityRole="button"
         accessibilityLabel={`Actualizar a ${requiredTier === "pro" ? "Pro" : "Plus"} para ${feature}`}
       >
-        <Ionicons name="lock-closed" size={16} color={Colors.cobalt} />
+        <Ionicons name="lock-closed" size={16} color={Colors.petrol} />
         <Text style={[styles.compactText, { color: isDark ? Colors.textSecondary : "#64748B" }]}>
           {requiredTier === "pro" ? "Pro" : "Plus"}
         </Text>
-        <Ionicons name="chevron-forward" size={14} color={Colors.cobalt} />
+        <Ionicons name="chevron-forward" size={14} color={Colors.petrol} />
       </Pressable>
     );
   }
@@ -44,7 +44,7 @@ export function UpgradePrompt({ feature, description, requiredTier = "plus", com
   return (
     <View style={[styles.container, { backgroundColor: isDark ? Colors.card : "#FFFFFF", borderColor: isDark ? Colors.cardBorder : "#E2E8F0" }]}>
       <View style={styles.iconWrap}>
-        <Ionicons name="lock-closed" size={40} color={Colors.cobalt} />
+        <Ionicons name="lock-closed" size={40} color={Colors.petrol} />
       </View>
       <Text style={[styles.title, { color: isDark ? Colors.text : "#1E293B" }]}>
         {feature}
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "rgba(26,115,232,0.1)",
+    backgroundColor: "rgba(27,58,75,0.1)",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 20,
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   btn: {
-    backgroundColor: Colors.cobalt,
+    backgroundColor: Colors.petrol,
     paddingHorizontal: 32,
     paddingVertical: 14,
     borderRadius: 12,

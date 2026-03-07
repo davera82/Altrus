@@ -99,8 +99,8 @@ function SerieCard({
       style={[
         styles.serieChip,
         {
-          backgroundColor: isSelected ? Colors.cobalt + "20" : colors.card,
-          borderColor: isSelected ? Colors.cobalt : colors.cardBorder,
+          backgroundColor: isSelected ? Colors.petrol + "20" : colors.card,
+          borderColor: isSelected ? Colors.petrol : colors.cardBorder,
         },
       ]}
     >
@@ -108,7 +108,7 @@ function SerieCard({
         style={[
           styles.serieChipLabel,
           {
-            color: isSelected ? Colors.cobalt : colors.text,
+            color: isSelected ? Colors.petrol : colors.text,
             fontFamily: isSelected ? "Inter_700Bold" : "Inter_600SemiBold",
           },
         ]}
@@ -132,7 +132,7 @@ function SrriGauge({
   const colors = isDark ? Colors.dark : Colors.light;
   const segments = [1, 2, 3, 4, 5, 6, 7];
   const segmentColors = [
-    "#1A73E8", "#4A9AF5", "#A3E635",
+    "#1B3A4B", "#2D6A8A", "#A3E635",
     "#FBBF24", "#FB923C", "#F87171", "#DC2626",
   ];
 
@@ -213,7 +213,7 @@ function RentRow({
         styles.rentTableRow,
         {
           backgroundColor: isHighlight
-            ? isDark ? "rgba(26, 115, 232, 0.06)" : "rgba(26, 115, 232, 0.04)"
+            ? isDark ? "rgba(27, 58, 75, 0.06)" : "rgba(27, 58, 75, 0.04)"
             : "transparent",
           borderBottomColor: colors.separator,
         },
@@ -366,7 +366,7 @@ export default function FondoDetailScreen() {
           </Text>
           <Pressable
             onPress={() => router.back()}
-            style={[styles.backButton, { backgroundColor: Colors.cobalt }]}
+            style={[styles.backButton, { backgroundColor: Colors.petrol }]}
             accessibilityLabel="Volver"
             accessibilityRole="button"
           >
@@ -442,7 +442,7 @@ export default function FondoDetailScreen() {
       >
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
-            <Feather name="layers" size={18} color={Colors.cobalt} />
+            <Feather name="layers" size={18} color={Colors.petrol} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
               Series Disponibles
             </Text>
@@ -465,7 +465,7 @@ export default function FondoDetailScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
-            <Feather name="file-text" size={18} color={Colors.cobalt} />
+            <Feather name="file-text" size={18} color={Colors.petrol} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
               Características - Serie {selectedSerie.serie}
             </Text>
@@ -504,7 +504,7 @@ export default function FondoDetailScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="shield-checkmark" size={18} color={Colors.cobalt} />
+            <Ionicons name="shield-checkmark" size={18} color={Colors.petrol} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
               Perfil de Riesgo - Serie {selectedSerie.serie}
             </Text>
@@ -562,7 +562,7 @@ export default function FondoDetailScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="wallet" size={18} color={Colors.cobalt} />
+            <Ionicons name="wallet" size={18} color={Colors.petrol} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
               Patrimonio Administrado
             </Text>
@@ -602,14 +602,14 @@ export default function FondoDetailScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="pie-chart" size={18} color={Colors.cobalt} />
+            <Ionicons name="pie-chart" size={18} color={Colors.petrol} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
               {carteraData ? "Composicion de Cartera" : "Composicion Estimada"}
             </Text>
           </View>
           {carteraLoading ? (
             <View style={styles.carteraLoading}>
-              <ActivityIndicator size="small" color={Colors.cobalt} />
+              <ActivityIndicator size="small" color={Colors.petrol} />
               <Text style={[styles.compDisclaimer, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
                 Consultando CMF...
               </Text>
@@ -621,7 +621,7 @@ export default function FondoDetailScreen() {
                   <View style={[styles.compSegment, { flex: carteraData.pctRentaVariable, backgroundColor: isDark ? "#60A5FA" : "#3B82F6" }]} />
                 )}
                 {carteraData.pctRentaFija > 0 && (
-                  <View style={[styles.compSegment, { flex: carteraData.pctRentaFija, backgroundColor: isDark ? "#4A9AF5" : "#0A2351" }]} />
+                  <View style={[styles.compSegment, { flex: carteraData.pctRentaFija, backgroundColor: isDark ? "#2D6A8A" : "#0F2530" }]} />
                 )}
                 {carteraData.pctOtros > 0 && (
                   <View style={[styles.compSegment, { flex: carteraData.pctOtros, backgroundColor: isDark ? "#94A3B8" : "#64748B" }]} />
@@ -638,7 +638,7 @@ export default function FondoDetailScreen() {
                 )}
                 {carteraData.pctRentaFija > 0 && (
                   <View style={styles.compLegendItem}>
-                    <View style={[styles.compDot, { backgroundColor: isDark ? "#4A9AF5" : "#0A2351" }]} />
+                    <View style={[styles.compDot, { backgroundColor: isDark ? "#2D6A8A" : "#0F2530" }]} />
                     <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
                       Renta Fija {carteraData.pctRentaFija}%
                     </Text>
@@ -665,23 +665,23 @@ export default function FondoDetailScreen() {
               )}
               {carteraData.paisBreakdown && carteraData.paisBreakdown.length > 0 && (
                 <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
-                  <PieChart data={carteraData.paisBreakdown} title="País Emisor" isDark={isDark} colors={["#3B82F6", "#1A73E8", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6", "#F97316", "#6366F1", "#84CC16", "#06B6D4", "#A855F7"]} />
+                  <PieChart data={carteraData.paisBreakdown} title="País Emisor" isDark={isDark} colors={["#3B82F6", "#1B3A4B", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6", "#F97316", "#6366F1", "#84CC16", "#06B6D4", "#A855F7"]} />
                 </View>
               )}
               {carteraData.riesgoBreakdown && carteraData.riesgoBreakdown.length > 0 && (
                 <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
-                  <PieChart data={carteraData.riesgoBreakdown} title="Clasificacion de Riesgo" isDark={isDark} colors={["#1A73E8", "#22D3EE", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#94A3B8"]} />
+                  <PieChart data={carteraData.riesgoBreakdown} title="Clasificacion de Riesgo" isDark={isDark} colors={["#1B3A4B", "#22D3EE", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#94A3B8"]} />
                 </View>
               )}
               {carteraData.plazoPromedioDias != null && (
                 <View style={[styles.carteraDetail, { borderTopColor: colors.separator }]}>
                   <View style={styles.plazoPromedioRow}>
-                    <Ionicons name="calendar-outline" size={16} color={Colors.cobalt} />
+                    <Ionicons name="calendar-outline" size={16} color={Colors.petrol} />
                     <Text style={[styles.holdingsTitle, { color: colors.text, fontFamily: "Inter_600SemiBold", marginBottom: 0 }]}>
                       Plazo Promedio Ponderado
                     </Text>
                   </View>
-                  <Text style={[styles.plazoValue, { color: Colors.cobalt, fontFamily: "Inter_700Bold" }]}>
+                  <Text style={[styles.plazoValue, { color: Colors.petrol, fontFamily: "Inter_700Bold" }]}>
                     {carteraData.plazoPromedioDias} dias
                     {carteraData.plazoPromedioDias >= 365 && (
                       <Text style={[styles.plazoYears, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
@@ -715,7 +715,7 @@ export default function FondoDetailScreen() {
                         </Text>
                       </View>
                       <View style={styles.holdingPctContainer}>
-                        <Text style={[styles.holdingPct, { color: Colors.cobalt, fontFamily: "Inter_700Bold" }]}>
+                        <Text style={[styles.holdingPct, { color: Colors.petrol, fontFamily: "Inter_700Bold" }]}>
                           {h.pct}%
                         </Text>
                       </View>
@@ -734,7 +734,7 @@ export default function FondoDetailScreen() {
                   <View style={[styles.compSegment, { flex: fondo.composicion.renta_variable, backgroundColor: isDark ? "#60A5FA" : "#3B82F6" }]} />
                 )}
                 {fondo.composicion.renta_fija > 0 && (
-                  <View style={[styles.compSegment, { flex: fondo.composicion.renta_fija, backgroundColor: isDark ? "#4A9AF5" : "#0A2351" }]} />
+                  <View style={[styles.compSegment, { flex: fondo.composicion.renta_fija, backgroundColor: isDark ? "#2D6A8A" : "#0F2530" }]} />
                 )}
                 {fondo.composicion.money_market > 0 && (
                   <View style={[styles.compSegment, { flex: fondo.composicion.money_market, backgroundColor: isDark ? "#FBBF24" : "#D97706" }]} />
@@ -754,7 +754,7 @@ export default function FondoDetailScreen() {
                 )}
                 {fondo.composicion.renta_fija > 0 && (
                   <View style={styles.compLegendItem}>
-                    <View style={[styles.compDot, { backgroundColor: isDark ? "#4A9AF5" : "#0A2351" }]} />
+                    <View style={[styles.compDot, { backgroundColor: isDark ? "#2D6A8A" : "#0F2530" }]} />
                     <Text style={[styles.compLegendText, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
                       Renta Fija {fondo.composicion.renta_fija}%
                     </Text>
@@ -786,7 +786,7 @@ export default function FondoDetailScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="pulse" size={18} color={Colors.cobalt} />
+            <Ionicons name="pulse" size={18} color={Colors.petrol} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
               Indicadores de Consistencia
             </Text>
@@ -811,7 +811,7 @@ export default function FondoDetailScreen() {
               <Text style={[styles.consistValue, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
                 {fondo.consistencia.returnsPositive}/{fondo.consistencia.totalPeriods}
               </Text>
-              <Text style={[styles.consistSub, { color: fondo.consistencia.totalPeriods > 0 && fondo.consistencia.returnsPositive / fondo.consistencia.totalPeriods >= 0.7 ? (isDark ? "#4A9AF5" : "#0A2351") : colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
+              <Text style={[styles.consistSub, { color: fondo.consistencia.totalPeriods > 0 && fondo.consistencia.returnsPositive / fondo.consistencia.totalPeriods >= 0.7 ? (isDark ? "#2D6A8A" : "#0F2530") : colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
                 {fondo.consistencia.totalPeriods > 0 ? `${Math.round(fondo.consistencia.returnsPositive / fondo.consistencia.totalPeriods * 100)}%` : "N/D"}
               </Text>
             </View>
@@ -832,7 +832,7 @@ export default function FondoDetailScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="stats-chart" size={18} color={Colors.cobalt} />
+            <Ionicons name="stats-chart" size={18} color={Colors.petrol} />
             <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
               Rentabilidad por Serie
             </Text>
@@ -840,7 +840,7 @@ export default function FondoDetailScreen() {
 
           {fondo.series.length > 3 && (
             <View style={styles.scrollHint}>
-              <Feather name="chevrons-right" size={14} color={Colors.cobalt} />
+              <Feather name="chevrons-right" size={14} color={Colors.petrol} />
               <Text style={[styles.scrollHintText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
                 Desliza para ver mas series
               </Text>
@@ -874,7 +874,7 @@ export default function FondoDetailScreen() {
                     styles.rentTableFixedCell,
                     {
                       backgroundColor: row.highlight
-                        ? isDark ? "rgba(26, 115, 232, 0.06)" : "rgba(26, 115, 232, 0.04)"
+                        ? isDark ? "rgba(27, 58, 75, 0.06)" : "rgba(27, 58, 75, 0.04)"
                         : "transparent",
                       borderBottomColor: colors.separator,
                     },
@@ -892,7 +892,7 @@ export default function FondoDetailScreen() {
                 <View style={[styles.rentScrollRow, { borderBottomColor: colors.separator }]}>
                   {fondo.series.map((s) => (
                     <View key={s.id} style={styles.rentScrollCell}>
-                      <Text style={[styles.rentScrollHeader, { color: Colors.cobalt, fontFamily: "Inter_600SemiBold" }]}>
+                      <Text style={[styles.rentScrollHeader, { color: Colors.petrol, fontFamily: "Inter_600SemiBold" }]}>
                         {s.serie}
                       </Text>
                       <Text style={[styles.rentScrollClase, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
@@ -927,7 +927,7 @@ export default function FondoDetailScreen() {
                       styles.rentScrollRow,
                       {
                         backgroundColor: row.highlight
-                          ? isDark ? "rgba(26, 115, 232, 0.06)" : "rgba(26, 115, 232, 0.04)"
+                          ? isDark ? "rgba(27, 58, 75, 0.06)" : "rgba(27, 58, 75, 0.04)"
                           : "transparent",
                         borderBottomColor: colors.separator,
                       },
@@ -996,10 +996,10 @@ export default function FondoDetailScreen() {
             styles.folletoButton,
             {
               backgroundColor: compareList.some((c) => c.foRun === fondo.foRun)
-                ? isDark ? "rgba(26, 115, 232, 0.15)" : "rgba(26, 115, 232, 0.1)"
+                ? isDark ? "rgba(27, 58, 75, 0.15)" : "rgba(27, 58, 75, 0.1)"
                 : isDark ? Colors.navyLight : "#F1F5F9",
               borderColor: compareList.some((c) => c.foRun === fondo.foRun)
-                ? Colors.cobalt
+                ? Colors.petrol
                 : isDark ? "rgba(96, 165, 250, 0.3)" : "rgba(59, 130, 246, 0.2)",
               opacity: pressed ? 0.85 : (compareList.length >= 3 && !compareList.some((c) => c.foRun === fondo.foRun)) ? 0.5 : 1,
             },
@@ -1008,7 +1008,7 @@ export default function FondoDetailScreen() {
           <Ionicons
             name="git-compare"
             size={20}
-            color={compareList.some((c) => c.foRun === fondo.foRun) ? Colors.cobalt : isDark ? "#60A5FA" : "#3B82F6"}
+            color={compareList.some((c) => c.foRun === fondo.foRun) ? Colors.petrol : isDark ? "#60A5FA" : "#3B82F6"}
           />
           <View style={{ flex: 1 }}>
             <Text style={[styles.folletoTitle, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}>
@@ -1025,7 +1025,7 @@ export default function FondoDetailScreen() {
           <Feather
             name="chevron-right"
             size={16}
-            color={compareList.some((c) => c.foRun === fondo.foRun) ? Colors.cobalt : isDark ? "#60A5FA" : "#3B82F6"}
+            color={compareList.some((c) => c.foRun === fondo.foRun) ? Colors.petrol : isDark ? "#60A5FA" : "#3B82F6"}
           />
         </Pressable>
 
@@ -1041,7 +1041,7 @@ export default function FondoDetailScreen() {
             ]}
           >
             <LinearGradient
-              colors={[Colors.cobalt, Colors.cobaltDark]}
+              colors={[Colors.petrol, Colors.petrolDark]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.invertirGradient}
@@ -1056,7 +1056,7 @@ export default function FondoDetailScreen() {
         )}
 
         <View style={[styles.cmfBadge, { backgroundColor: isDark ? Colors.navyLight : "#F1F5F9" }]}>
-          <Ionicons name="shield-checkmark" size={16} color={Colors.cobalt} />
+          <Ionicons name="shield-checkmark" size={16} color={Colors.petrol} />
           <Text style={[styles.cmfText, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
             Datos AAFM Chile
           </Text>
@@ -1084,12 +1084,12 @@ const styles = StyleSheet.create({
   headerTopRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
   agfTag: {
     alignSelf: "flex-start",
-    backgroundColor: "rgba(26, 115, 232, 0.2)",
+    backgroundColor: "rgba(27, 58, 75, 0.2)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  agfTagText: { fontSize: 12, color: "#4A9AF5" },
+  agfTagText: { fontSize: 12, color: "#2D6A8A" },
   seriesCountTag: {
     flexDirection: "row",
     alignItems: "center",
