@@ -361,29 +361,52 @@ export default function MercadosScreen() {
           />
         }
       >
-        <LinearGradient
-          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0F2645"]}
-          style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16 }]}
-        >
-          <View style={styles.headerTop}>
-            <View>
-              <Text style={styles.headerTitle}>Mercados</Text>
-              <Text style={styles.headerSubtitle}>Datos en tiempo real</Text>
-            </View>
-            <View style={styles.headerRight}>
-              <View style={styles.liveBadge}>
-                <Animated.View style={[styles.liveDot, { opacity: pulseAnim }]} />
-                <Text style={styles.liveText}>LIVE</Text>
+        {isDark ? (
+          <LinearGradient
+            colors={[Colors.navy, Colors.deepBlue]}
+            style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16 }]}
+          >
+            <View style={styles.headerTop}>
+              <View>
+                <Text style={[styles.headerTitle, { color: "#FFFFFF" }]}>Mercados</Text>
+                <Text style={[styles.headerSubtitle, { color: "#94A3B8" }]}>Datos en tiempo real</Text>
               </View>
-              {lastUpdateTime ? (
-                <View style={styles.updateBadge}>
-                  <Ionicons name="sync" size={12} color="#94A3B8" />
-                  <Text style={styles.updateText}>{lastUpdateTime}</Text>
+              <View style={styles.headerRight}>
+                <View style={styles.liveBadge}>
+                  <Animated.View style={[styles.liveDot, { opacity: pulseAnim }]} />
+                  <Text style={styles.liveText}>LIVE</Text>
                 </View>
-              ) : null}
+                {lastUpdateTime ? (
+                  <View style={styles.updateBadge}>
+                    <Ionicons name="sync" size={12} color="#94A3B8" />
+                    <Text style={styles.updateText}>{lastUpdateTime}</Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          </LinearGradient>
+        ) : (
+          <View style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
+            <View style={styles.headerTop}>
+              <View>
+                <Text style={[styles.headerTitle, { color: "#1E293B" }]}>Mercados</Text>
+                <Text style={[styles.headerSubtitle, { color: "#6B7280" }]}>Datos en tiempo real</Text>
+              </View>
+              <View style={styles.headerRight}>
+                <View style={[styles.liveBadge, { backgroundColor: "rgba(34,197,94,0.1)" }]}>
+                  <Animated.View style={[styles.liveDot, { opacity: pulseAnim }]} />
+                  <Text style={[styles.liveText, { color: "#16A34A" }]}>LIVE</Text>
+                </View>
+                {lastUpdateTime ? (
+                  <View style={styles.updateBadge}>
+                    <Ionicons name="sync" size={12} color="#6B7280" />
+                    <Text style={[styles.updateText, { color: "#6B7280" }]}>{lastUpdateTime}</Text>
+                  </View>
+                ) : null}
+              </View>
             </View>
           </View>
-        </LinearGradient>
+        )}
 
         {marketLoading && !marketData ? (
           <View style={styles.loadingWrap}>

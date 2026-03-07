@@ -239,22 +239,38 @@ export default function EducacionScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient
-        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
-        style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
-      >
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Aprende</Text>
-            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-              Educación Financiera
-            </Text>
+      {isDark ? (
+        <LinearGradient
+          colors={[Colors.navy, Colors.deepBlue]}
+          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+        >
+          <View style={styles.headerRow}>
+            <View>
+              <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Aprende</Text>
+              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#94A3B8" }]}>
+                Educación Financiera
+              </Text>
+            </View>
+            <View style={styles.headerIcon}>
+              <Ionicons name="school" size={26} color={Colors.petrolLight} />
+            </View>
           </View>
-          <View style={styles.headerIcon}>
-            <Ionicons name="school" size={26} color={Colors.petrolLight} />
+        </LinearGradient>
+      ) : (
+        <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
+          <View style={styles.headerRow}>
+            <View>
+              <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#1E293B" }]}>Aprende</Text>
+              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#6B7280" }]}>
+                Educación Financiera
+              </Text>
+            </View>
+            <View style={[styles.headerIcon, { backgroundColor: "rgba(27, 58, 75, 0.08)" }]}>
+              <Ionicons name="school" size={26} color={Colors.petrol} />
+            </View>
           </View>
         </View>
-      </LinearGradient>
+      )}
 
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: Platform.OS === "web" ? 34 + 84 : insets.bottom + 100 }]}

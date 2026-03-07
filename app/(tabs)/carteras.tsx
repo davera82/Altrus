@@ -17,6 +17,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import Colors from "@/constants/colors";
 import { apiRequest } from "@/lib/query-client";
 import CalendarPicker from "@/components/CalendarPicker";
@@ -161,44 +162,88 @@ export default function CarterasScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.headerBg, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.headerTitle}>Mis Carteras</Text>
-            <Text style={styles.headerSub}>
-              {portfolios?.length ?? 0} cartera{(portfolios?.length ?? 0) !== 1 ? "s" : ""}
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={[styles.headerAddBtn, tier === "basico" ? { opacity: 0.5 } : undefined]}
-            onPress={() => {
-              if (tier === "basico") return;
-              if (tier === "pro" && (portfolios?.length ?? 0) >= 2) {
-                if (Platform.OS === "web") {
-                  alert("Límite alcanzado: El plan Pro permite hasta 2 carteras. Actualice a Asesor para carteras ilimitadas.");
-                } else {
-                  Alert.alert(
-                    "Límite de Carteras",
-                    "El plan Pro permite hasta 2 carteras. Actualice a Asesor para crear carteras ilimitadas.",
-                    [
-                      { text: "Cancelar", style: "cancel" },
-                      { text: "Ver Planes", onPress: () => router.push("/subscription") },
-                    ]
-                  );
+      {isDark ? (
+        <LinearGradient
+          colors={[Colors.navy, Colors.deepBlue]}
+          style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16 }]}
+        >
+          <View style={styles.headerRow}>
+            <View>
+              <Text style={[styles.headerTitle, { color: "#FFFFFF" }]}>Mis Carteras</Text>
+              <Text style={[styles.headerSub, { color: "#94A3B8" }]}>
+                {portfolios?.length ?? 0} cartera{(portfolios?.length ?? 0) !== 1 ? "s" : ""}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.headerAddBtn, tier === "basico" ? { opacity: 0.5 } : undefined]}
+              onPress={() => {
+                if (tier === "basico") return;
+                if (tier === "pro" && (portfolios?.length ?? 0) >= 2) {
+                  if (Platform.OS === "web") {
+                    alert("Límite alcanzado: El plan Pro permite hasta 2 carteras. Actualice a Asesor para carteras ilimitadas.");
+                  } else {
+                    Alert.alert(
+                      "Límite de Carteras",
+                      "El plan Pro permite hasta 2 carteras. Actualice a Asesor para crear carteras ilimitadas.",
+                      [
+                        { text: "Cancelar", style: "cancel" },
+                        { text: "Ver Planes", onPress: () => router.push("/subscription") },
+                      ]
+                    );
+                  }
+                  return;
                 }
-                return;
-              }
-              setShowCreate(true);
-            }}
-            activeOpacity={0.7}
-            testID="create-portfolio-btn"
-            accessibilityLabel="Crear nueva cartera"
-            accessibilityRole="button"
-          >
-            <Ionicons name="add" size={22} color="#FFFFFF" />
-          </TouchableOpacity>
+                setShowCreate(true);
+              }}
+              activeOpacity={0.7}
+              testID="create-portfolio-btn"
+              accessibilityLabel="Crear nueva cartera"
+              accessibilityRole="button"
+            >
+              <Ionicons name="add" size={22} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        </LinearGradient>
+      ) : (
+        <View style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
+          <View style={styles.headerRow}>
+            <View>
+              <Text style={[styles.headerTitle, { color: "#1E293B" }]}>Mis Carteras</Text>
+              <Text style={[styles.headerSub, { color: "#6B7280" }]}>
+                {portfolios?.length ?? 0} cartera{(portfolios?.length ?? 0) !== 1 ? "s" : ""}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.headerAddBtn, tier === "basico" ? { opacity: 0.5 } : undefined]}
+              onPress={() => {
+                if (tier === "basico") return;
+                if (tier === "pro" && (portfolios?.length ?? 0) >= 2) {
+                  if (Platform.OS === "web") {
+                    alert("Límite alcanzado: El plan Pro permite hasta 2 carteras. Actualice a Asesor para carteras ilimitadas.");
+                  } else {
+                    Alert.alert(
+                      "Límite de Carteras",
+                      "El plan Pro permite hasta 2 carteras. Actualice a Asesor para crear carteras ilimitadas.",
+                      [
+                        { text: "Cancelar", style: "cancel" },
+                        { text: "Ver Planes", onPress: () => router.push("/subscription") },
+                      ]
+                    );
+                  }
+                  return;
+                }
+                setShowCreate(true);
+              }}
+              activeOpacity={0.7}
+              testID="create-portfolio-btn"
+              accessibilityLabel="Crear nueva cartera"
+              accessibilityRole="button"
+            >
+              <Ionicons name="add" size={22} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
+      )}
 
       {tier === "basico" ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>

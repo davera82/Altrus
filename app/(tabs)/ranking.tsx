@@ -85,6 +85,13 @@ interface FIRankingResponse {
 
 const CATEGORIES = ["Todas", "Libre Inversión", "Capitalización", "Deuda < 90 días", "Deuda > 365 días", "Deuda < 365 días", "Estructurados", "Mixto", "Inv. Calificados"];
 
+function HeaderWrap({ isDark, style, children }: { isDark: boolean; style: any; children: React.ReactNode }) {
+  if (isDark) {
+    return <LinearGradient colors={[Colors.navy, Colors.deepBlue]} style={style}>{children}</LinearGradient>;
+  }
+  return <View style={[style, { backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>{children}</View>;
+}
+
 const MONEDAS = ["Todas", "CLP", "USD"];
 
 function getSortValue(f: FondoAgrupado, field: SortField): number | null {
@@ -589,27 +596,24 @@ export default function RankingScreen() {
 
   const renderFIRankingHeader = () => (
     <View>
-      <LinearGradient
-        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
-        style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
-      >
+      <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
         <View style={styles.headerContent}>
           <View>
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
-            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#1E293B" }]}>Ranking</Text>
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: isDark ? "#94A3B8" : "#6B7280" }]}>
               Fondos de inversión por rentabilidad
             </Text>
           </View>
           <View style={styles.headerStat}>
-            <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
+            <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold", color: isDark ? Colors.petrolLight : Colors.petrol }]}>
               {fiRankedFunds.length}
             </Text>
-            <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>
+            <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular", color: isDark ? "#94A3B8" : "#6B7280" }]}>
               de {fiFunds.length}
             </Text>
           </View>
         </View>
-      </LinearGradient>
+      </HeaderWrap>
       <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
 
       <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>
@@ -677,15 +681,12 @@ export default function RankingScreen() {
   if (tier === "basico") {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <LinearGradient
-          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
-          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
-        >
-          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
-          <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+        <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
+          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#1E293B" }]}>Ranking</Text>
+          <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: isDark ? "#94A3B8" : "#6B7280" }]}>
             Ranking de fondos por rentabilidad
           </Text>
-        </LinearGradient>
+        </HeaderWrap>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <UpgradePrompt
             feature="Ranking de Fondos"
@@ -700,12 +701,9 @@ export default function RankingScreen() {
     if ((fiLoading || fiError) && fiFunds.length === 0) {
       return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
-          <LinearGradient
-            colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
-            style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
-          >
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
-          </LinearGradient>
+          <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#1E293B" }]}>Ranking</Text>
+          </HeaderWrap>
           <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
           <View style={styles.loadingContainer}>
             {fiError ? (
@@ -766,12 +764,9 @@ export default function RankingScreen() {
   if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <LinearGradient
-          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
-          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
-        >
-          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
-        </LinearGradient>
+        <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
+          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#1E293B" }]}>Ranking</Text>
+        </HeaderWrap>
         <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={Colors.petrol} />
@@ -795,27 +790,24 @@ export default function RankingScreen() {
 
   const renderHeader = () => (
     <View>
-      <LinearGradient
-        colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
-        style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
-      >
+      <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
         <View style={styles.headerContent}>
           <View>
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
-            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#1E293B" }]}>Ranking</Text>
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: isDark ? "#94A3B8" : "#6B7280" }]}>
               Fondos ordenados por rendimiento
             </Text>
           </View>
           <View style={styles.headerStat}>
-            <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold" }]}>
+            <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold", color: isDark ? Colors.petrolLight : Colors.petrol }]}>
               {rankedFondos.length}
             </Text>
-            <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular" }]}>
+            <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular", color: isDark ? "#94A3B8" : "#6B7280" }]}>
               de {totalInCategory}
             </Text>
           </View>
         </View>
-      </LinearGradient>
+      </HeaderWrap>
       <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
 
       <View style={[styles.filtersSection, { backgroundColor: colors.background }]}>

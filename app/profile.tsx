@@ -64,7 +64,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? Colors.navy : "#F8FAFC" }]}>
-      <View style={[styles.header, { paddingTop: insets.top + webTop + 12 }]}>
+      <View style={[styles.header, { paddingTop: insets.top + webTop + 16, backgroundColor: isDark ? Colors.navy : "#FFFFFF", borderBottomWidth: isDark ? 0 : 1, borderBottomColor: "#E5E5E5" }]}>
         <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Volver">
           <Ionicons name="chevron-back" size={24} color={isDark ? Colors.text : "#1E293B"} />
         </Pressable>
