@@ -18,7 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetch } from "expo/fetch";
 import Colors from "@/constants/colors";
-import { getApiUrl } from "@/lib/query-client";
+import { getApiUrl, apiRequest } from "@/lib/query-client";
 import { useAuth } from "@/contexts/AuthContext";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 
@@ -143,15 +143,26 @@ function ChatModal({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
   const { user } = useAuth();
-  const tier = user?.subscriptionTier ?? "free";
+  const tier = user?.subscriptionTier ?? "basico";
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
+  const [chatUsage, setChatUsage] = useState<{ used: number; limit: number } | null>(null);
+  const [rateLimited, setRateLimited] = useState(false);
   const flatListRef = useRef<FlatList>(null);
   const displayedParasRef = useRef(0);
   const streamDoneRef = useRef(false);
+
+  useEffect(() => {
+    if (tier === "pro") {
+      apiRequest("GET", "/api/chat/usage")
+        .then(res => res.json())
+        .then(data => setChatUsage({ used: data.used ?? 0, limit: data.limit ?? 5 }))
+        .catch(() => {});
+    }
+  }, [tier]);
 
   const scrollToEnd = useCallback(() => {
     setTimeout(() => {
@@ -186,6 +197,10 @@ function ChatModal({ onClose }: { onClose: () => void }) {
         body: JSON.stringify({ messages: apiMessages }),
       });
 
+      if (response.status === 429) {
+        setRateLimited(true);
+        throw new Error("Has alcanzado el límite de consultas diarias. Actualiza a Asesor para consultas ilimitadas.");
+      }
       if (!response.ok) {
         throw new Error(`Error ${response.status}`);
       }
@@ -313,21 +328,30 @@ function ChatModal({ onClose }: { onClose: () => void }) {
           );
         }
       }
+      if (tier === "pro") {
+        apiRequest("GET", "/api/chat/usage")
+          .then(res => res.json())
+          .then(data => setChatUsage({ used: data.used ?? 0, limit: data.limit ?? 5 }))
+          .catch(() => {});
+      }
     } catch (error: any) {
       setIsTyping(false);
+      const errorMsg = error?.message?.includes("límite")
+        ? error.message
+        : "Lo siento, hubo un error al procesar tu consulta. Intenta de nuevo.";
       setMessages(prev => {
         const hasAssistant = prev.some(m => m.id === assistantMsgId);
         if (hasAssistant) {
           return prev.map(m =>
             m.id === assistantMsgId
-              ? { ...m, content: "Lo siento, hubo un error al procesar tu consulta. Intenta de nuevo.", isStreaming: false }
+              ? { ...m, content: errorMsg, isStreaming: false }
               : m
           );
         }
         return [...prev, {
           id: assistantMsgId,
           role: "assistant",
-          content: "Lo siento, hubo un error al procesar tu consulta. Intenta de nuevo.",
+          content: errorMsg,
           isStreaming: false,
         }];
       });
@@ -449,11 +473,11 @@ function ChatModal({ onClose }: { onClose: () => void }) {
         )}
       </View>
 
-      {tier === "free" ? (
+      {tier === "basico" ? (
         <View style={styles.upgradeContainer}>
           <UpgradePrompt
             feature="Asistente IA"
-            description="Suscríbase a Plus para acceder al asistente financiero inteligente"
+            description="Suscríbase a Pro para acceder al asistente financiero inteligente"
           />
         </View>
       ) : (
@@ -475,6 +499,13 @@ function ChatModal({ onClose }: { onClose: () => void }) {
           )}
 
           <View style={[styles.inputContainer, { backgroundColor: colors.background, borderTopColor: colors.separator, paddingBottom: Math.max(insets.bottom, isWeb ? 34 : 8) }]}>
+            {tier === "pro" && chatUsage && (
+              <View style={styles.usageRow}>
+                <Text style={[styles.usageText, { color: chatUsage.used >= chatUsage.limit ? colors.negative : colors.textTertiary }]}>
+                  {chatUsage.used}/{chatUsage.limit} consultas hoy
+                </Text>
+              </View>
+            )}
             <View style={[styles.inputRow, { backgroundColor: isDark ? Colors.navyLight : "#F1F5F9", borderColor: colors.cardBorder }]}>
               <TextInput
                 style={[styles.input, { color: colors.text }]}
@@ -667,5 +698,13 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+  },
+  usageRow: {
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  usageText: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
   },
 });

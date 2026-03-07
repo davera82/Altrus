@@ -28,6 +28,7 @@ import LineChart from "@/components/LineChart";
 import CalendarPicker from "@/components/CalendarPicker";
 import { generatePortfolioReportHTML } from "@/lib/portfolio-report";
 import DisclaimerBanner from "@/components/DisclaimerBanner";
+import { useAuth } from "@/contexts/AuthContext";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
@@ -204,6 +205,8 @@ export default function PortfolioDetailScreen() {
   const queryClient = useQueryClient();
   const isWeb = Platform.OS === "web";
   const { fondosAgrupados } = useFondos();
+  const { user } = useAuth();
+  const tier = user?.subscriptionTier ?? "basico";
 
   const [showAddFund, setShowAddFund] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -1306,10 +1309,17 @@ export default function PortfolioDetailScreen() {
 
         <DisclaimerBanner compact />
 
-        <TouchableOpacity style={styles.exportBtn} onPress={handleExportPDF} activeOpacity={0.8}>
-          <Ionicons name="download-outline" size={20} color="#FFF" />
-          <Text style={styles.exportBtnText}>Generar Informe PDF</Text>
-        </TouchableOpacity>
+        {tier === "asesor" ? (
+          <TouchableOpacity style={styles.exportBtn} onPress={handleExportPDF} activeOpacity={0.8}>
+            <Ionicons name="download-outline" size={20} color="#FFF" />
+            <Text style={styles.exportBtnText}>Generar Informe PDF</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={[styles.exportBtn, { backgroundColor: isDark ? "#1E3050" : "#E2E8F0", opacity: 0.7 }]}>
+            <Ionicons name="lock-closed-outline" size={20} color={isDark ? "#94A3B8" : "#64748B"} />
+            <Text style={[styles.exportBtnText, { color: isDark ? "#94A3B8" : "#64748B" }]}>Disponible con plan Asesor</Text>
+          </View>
+        )}
       </ScrollView>
 
       <Modal visible={showAdminMenu} transparent animationType="fade" onRequestClose={() => setShowAdminMenu(false)}>

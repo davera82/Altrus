@@ -29,7 +29,11 @@ The application comprises a frontend developed with Expo + React Native and a ba
 - **Portfolio Engine:** `server/portfolio-engine.ts` calculates Time-Weighted Returns (TWR) using a quota-based valuation model. It includes `computePositionValues` for market value calculation, volatility analysis, and daily attribution for contribution analysis. A **T+1 FX Rule** is applied for CLP portfolios with USD funds, using the next business day's Dólar Observado for valuation on report dates.
 - **AI Chat Assistant:** "Altrus," powered by OpenAI (gpt-5.2), is integrated via `server/chat-handler.ts` for fund data summaries and streams SSE responses.
 - **Data Reconciliation:** Implements fuzzy matching for CMF `serie` names and includes FX fallback mechanisms when forward rates or API cuota prices are unavailable.
-- **Authentication & Subscription:** JWT-based authentication secures access. A 3-tier subscription model (Gratis / Plus / Pro) is implemented via RevenueCat, gating features like portfolios, comparator, FI funds, and AI chat. Server-side enforcement applies portfolio count limits.
+- **Authentication & Subscription:** JWT-based authentication secures access. A 3-tier subscription model (Básico / Pro / Asesor) is implemented via RevenueCat, gating features:
+    - **Básico** (default): FM dashboard list, mercados, educación. No ranking, FI, carteras, chat, or PDF reports.
+    - **Pro**: All Básico + FI dashboard, ranking, comparador, 2 carteras, chat IA (5 consultas/día).
+    - **Asesor**: All Pro + 50 carteras, chat IA ilimitado, reportes PDF.
+  Server-side enforcement via `requireTier("pro", "asesor")` middleware and `TIER_PORTFOLIO_LIMITS`. Chat daily limit tracked in-memory with `GET /api/chat/usage` endpoint.
 - **App Store Compliance:** Subscription screen includes full Apple-compliant auto-renewal disclosure text and tappable links to public Privacy Policy (`/privacy`) and Terms of Use (`/terms`) web pages. Backend serves these at `GET /privacy` and `GET /terms`. Landing page links to both.
 
 **Data Model:**

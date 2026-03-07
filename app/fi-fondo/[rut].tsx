@@ -223,7 +223,7 @@ export default function FIFundDetailScreen() {
   const insets = useSafeAreaInsets();
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
   const { user } = useAuth();
-  const tier = user?.subscriptionTier ?? "free";
+  const tier = user?.subscriptionTier ?? "basico";
 
   const rutNum = rut?.split("-")[0] || rut || "";
 
@@ -250,7 +250,7 @@ export default function FIFundDetailScreen() {
     router.back();
   };
 
-  if (tier === "free") {
+  if (tier === "basico") {
     return (
       <View style={[st.container, { backgroundColor: colors.background }]}>
         <LinearGradient
@@ -265,7 +265,7 @@ export default function FIFundDetailScreen() {
         </LinearGradient>
         <UpgradePrompt
           feature="Fondos de Inversión"
-          description="Suscríbase a Plus para acceder a los detalles de fondos de inversión"
+          description="Suscríbase a Pro para acceder a los detalles de fondos de inversión"
         />
       </View>
     );

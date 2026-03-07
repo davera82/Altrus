@@ -131,7 +131,7 @@ export default function ComparadorScreen() {
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const subscriptionTier = user?.subscriptionTier ?? "free";
+  const subscriptionTier = user?.subscriptionTier ?? "basico";
   const [modalVisible, setModalVisible] = useState(false);
   const [modalSearch, setModalSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -274,7 +274,7 @@ export default function ComparadorScreen() {
     };
   };
 
-  if (subscriptionTier === "free") {
+  if (subscriptionTier === "basico") {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <LinearGradient
@@ -289,7 +289,7 @@ export default function ComparadorScreen() {
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <UpgradePrompt
             feature="Comparador de Fondos"
-            description="Suscríbase a Plus para comparar fondos mutuos lado a lado"
+            description="Suscríbase a Pro para comparar fondos mutuos lado a lado"
           />
         </View>
       </View>

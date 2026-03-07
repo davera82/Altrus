@@ -377,11 +377,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/auth/subscription", authRequired, async (req: AuthRequest, res) => {
     try {
       const { tier, revenuecatId } = req.body;
-      if (!tier || !["free", "plus", "pro"].includes(tier)) {
+      if (!tier || !["basico", "pro", "asesor"].includes(tier)) {
         return res.status(400).json({ error: "Tier inválido" });
       }
 
-      if (tier !== "free" && revenuecatId) {
+      if (tier !== "basico" && revenuecatId) {
         try {
           const rcProjectId = process.env.REVENUECAT_PROJECT_ID;
           const rcApiKey = process.env.REVENUECAT_API_V2_KEY;
@@ -393,9 +393,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (rcRes.ok) {
               const rcData = await rcRes.json() as { items?: Array<{ entitlement_id: string }> };
               const activeEntitlements = rcData.items?.map((e: any) => e.entitlement_id) || [];
+              const hasAsesor = activeEntitlements.includes("asesor");
               const hasPro = activeEntitlements.includes("pro");
-              const hasPlus = activeEntitlements.includes("plus");
-              const verifiedTier = hasPro ? "pro" : hasPlus ? "plus" : "free";
+              const verifiedTier = hasAsesor ? "asesor" : hasPro ? "pro" : "basico";
               if (verifiedTier !== tier) {
                 return res.status(403).json({ error: "Suscripción no verificada con la tienda" });
               }
@@ -426,7 +426,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ── Portfolio endpoints (auth-protected) ──
 
-  const TIER_PORTFOLIO_LIMITS: Record<string, number> = { free: 0, plus: 2, pro: 50 };
+  const TIER_PORTFOLIO_LIMITS: Record<string, number> = { basico: 0, pro: 2, asesor: 50 };
 
   app.get("/api/portfolios", authRequired, async (req: AuthRequest, res) => {
     try {
@@ -457,7 +457,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!name) return res.status(400).json({ error: "Nombre requerido" });
 
       const user = await storage.getUser(req.userId!);
-      const tier = user?.subscriptionTier || "free";
+      const tier = user?.subscriptionTier || "basico";
       const limit = TIER_PORTFOLIO_LIMITS[tier] ?? 0;
       const count = await storage.countPortfolios(req.userId!);
       if (count >= limit) {
@@ -465,10 +465,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           error: "Límite de carteras alcanzado",
           limit,
           tier,
-          message: tier === "free"
-            ? "Actualice a Plus para crear carteras"
-            : tier === "plus"
-            ? "Actualice a Pro para crear más carteras (máximo 50)"
+          message: tier === "basico"
+            ? "Actualice a Pro para crear carteras"
+            : tier === "pro"
+            ? "Actualice a Asesor para crear más carteras (máximo 50)"
             : "Límite máximo alcanzado",
         });
       }
@@ -1669,7 +1669,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/chat", authRequired, requireTier("plus", "pro"), handleChatStream);
+  const chatDailyUsage = new Map<string, { count: number; date: string }>();
+  const CHAT_DAILY_LIMIT_PRO = 5;
+
+  app.post("/api/chat", authRequired, requireTier("pro", "asesor"), async (req: AuthRequest, res, next) => {
+    if (req.userTier === "pro") {
+      const today = new Date().toISOString().slice(0, 10);
+      const usage = chatDailyUsage.get(req.userId!);
+      if (usage && usage.date === today) {
+        if (usage.count >= CHAT_DAILY_LIMIT_PRO) {
+          return res.status(429).json({
+            error: "Límite diario alcanzado",
+            message: `Ha alcanzado el límite de ${CHAT_DAILY_LIMIT_PRO} consultas diarias. Actualice a Asesor para consultas ilimitadas.`,
+            limit: CHAT_DAILY_LIMIT_PRO,
+            used: usage.count,
+          });
+        }
+        usage.count++;
+      } else {
+        chatDailyUsage.set(req.userId!, { count: 1, date: today });
+      }
+    }
+    handleChatStream(req, res, next);
+  });
+
+  app.get("/api/chat/usage", authRequired, async (req: AuthRequest, res) => {
+    const { storage } = await import("./storage");
+    const user = await storage.getUser(req.userId!);
+    const tier = user?.subscriptionTier || "basico";
+    const today = new Date().toISOString().slice(0, 10);
+    const usage = chatDailyUsage.get(req.userId!);
+    const used = (usage && usage.date === today) ? usage.count : 0;
+    res.json({ used, limit: tier === "asesor" ? null : CHAT_DAILY_LIMIT_PRO });
+  });
 
   const fiCache = new Map<string, { data: any; ts: number }>();
   const FI_CACHE_TTL = 60 * 60 * 1000;
@@ -1687,7 +1719,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   }
 
-  app.get("/api/fi-portfolio/:rut", authRequired, requireTier("plus", "pro"), async (req: AuthRequest, res) => {
+  app.get("/api/fi-portfolio/:rut", authRequired, requireTier("pro", "asesor"), async (req: AuthRequest, res) => {
     const rut = req.params.rut;
     try {
       fiCacheCleanup();
@@ -1756,7 +1788,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/fi-returns/:rut", authRequired, requireTier("plus", "pro"), async (req: AuthRequest, res) => {
+  app.get("/api/fi-returns/:rut", authRequired, requireTier("pro", "asesor"), async (req: AuthRequest, res) => {
     const rut = req.params.rut;
     try {
       let ret = getFIReturnsByRut(rut);
@@ -1781,7 +1813,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ status: "started", message: "Actualización iniciada" });
   });
 
-  app.get("/api/fi-dividendos/:rut", authRequired, requireTier("plus", "pro"), async (req: AuthRequest, res) => {
+  app.get("/api/fi-dividendos/:rut", authRequired, requireTier("pro", "asesor"), async (req: AuthRequest, res) => {
     const rut = req.params.rut;
     const numericRut = rut.indexOf("-") > 0 ? rut.substring(0, rut.indexOf("-")) : rut;
     try {

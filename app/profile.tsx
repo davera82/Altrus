@@ -29,9 +29,9 @@ const Colors = {
 };
 
 const TIER_CONFIG: Record<string, { label: string; color: string; icon: string }> = {
-  free: { label: "Gratis", color: "#64748B", icon: "person-outline" },
-  plus: { label: "Plus", color: Colors.petrol, icon: "star" },
-  pro: { label: "Pro", color: Colors.gold, icon: "diamond" },
+  basico: { label: "Básico", color: "#64748B", icon: "person-outline" },
+  pro: { label: "Pro", color: Colors.petrol, icon: "star" },
+  asesor: { label: "Asesor", color: Colors.gold, icon: "diamond" },
 };
 
 export default function ProfileScreen() {
@@ -46,8 +46,8 @@ export default function ProfileScreen() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const tier = user?.subscriptionTier || "free";
-  const tierConf = TIER_CONFIG[tier] || TIER_CONFIG.free;
+  const tier = user?.subscriptionTier || "basico";
+  const tierConf = TIER_CONFIG[tier] || TIER_CONFIG.basico;
 
   const handleDeleteAccount = async () => {
     setDeleting(true);

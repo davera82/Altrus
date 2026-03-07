@@ -389,7 +389,7 @@ export default function DashboardScreen() {
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const tier = user?.subscriptionTier ?? "free";
+  const tier = user?.subscriptionTier ?? "basico";
   const [dashboardTab, setDashboardTab] = useState<DashboardTab>("mutuos");
   const [search, setSearch] = useState("");
 
@@ -761,13 +761,13 @@ export default function DashboardScreen() {
   }, [isDark, insets.top, webTopPadding, totalFI, totalFIAGFs, dashboardTab]);
 
   if (dashboardTab === "inversion") {
-    if (tier === "free") {
+    if (tier === "basico") {
       return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
           {renderFIHeaderWithSearch}
           <UpgradePrompt
             feature="Fondos de Inversión"
-            description="Suscríbase a Plus para acceder a datos completos de fondos de inversión"
+            description="Suscríbase a Pro para acceder a datos completos de fondos de inversión"
           />
         </View>
       );

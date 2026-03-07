@@ -30,6 +30,8 @@ import {
   type FondoAgrupado,
 } from "@/lib/fondos-data";
 import { useFondos } from "@/lib/fondos-context";
+import { useAuth } from "@/contexts/AuthContext";
+import { UpgradePrompt } from "@/components/UpgradePrompt";
 
 type RankingTab = "mutuos" | "inversion";
 
@@ -407,6 +409,8 @@ export default function RankingScreen() {
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
+  const { user } = useAuth();
+  const tier = user?.subscriptionTier ?? "basico";
 
   const [rankingTab, setRankingTab] = useState<RankingTab>("mutuos");
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
@@ -669,6 +673,28 @@ export default function RankingScreen() {
       </View>
     </View>
   );
+
+  if (tier === "basico") {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <LinearGradient
+          colors={isDark ? [Colors.navy, Colors.deepBlue] : [Colors.deepBlue, "#0D1F3C"]}
+          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
+        >
+          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold" }]}>Ranking</Text>
+          <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+            Ranking de fondos por rentabilidad
+          </Text>
+        </LinearGradient>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <UpgradePrompt
+            feature="Ranking de Fondos"
+            description="Suscríbase a Pro para acceder al ranking completo de fondos"
+          />
+        </View>
+      </View>
+    );
+  }
 
   if (rankingTab === "inversion") {
     if ((fiLoading || fiError) && fiFunds.length === 0) {

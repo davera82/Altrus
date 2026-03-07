@@ -47,7 +47,7 @@ export default function CarterasScreen() {
   const queryClient = useQueryClient();
   const isWeb = Platform.OS === "web";
   const { user } = useAuth();
-  const tier = user?.subscriptionTier ?? "free";
+  const tier = user?.subscriptionTier ?? "basico";
 
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
@@ -170,16 +170,16 @@ export default function CarterasScreen() {
             </Text>
           </View>
           <TouchableOpacity
-            style={[styles.headerAddBtn, tier === "free" ? { opacity: 0.5 } : undefined]}
+            style={[styles.headerAddBtn, tier === "basico" ? { opacity: 0.5 } : undefined]}
             onPress={() => {
-              if (tier === "free") return;
-              if (tier === "plus" && (portfolios?.length ?? 0) >= 2) {
+              if (tier === "basico") return;
+              if (tier === "pro" && (portfolios?.length ?? 0) >= 2) {
                 if (Platform.OS === "web") {
-                  alert("Límite alcanzado: El plan Plus permite hasta 2 carteras. Actualice a Pro para carteras ilimitadas.");
+                  alert("Límite alcanzado: El plan Pro permite hasta 2 carteras. Actualice a Asesor para carteras ilimitadas.");
                 } else {
                   Alert.alert(
                     "Límite de Carteras",
-                    "El plan Plus permite hasta 2 carteras. Actualice a Pro para crear carteras ilimitadas.",
+                    "El plan Pro permite hasta 2 carteras. Actualice a Asesor para crear carteras ilimitadas.",
                     [
                       { text: "Cancelar", style: "cancel" },
                       { text: "Ver Planes", onPress: () => router.push("/subscription") },
@@ -200,11 +200,11 @@ export default function CarterasScreen() {
         </View>
       </View>
 
-      {tier === "free" ? (
+      {tier === "basico" ? (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <UpgradePrompt
             feature="Carteras de Inversión"
-            description="Suscríbase a Plus para crear y gestionar sus carteras de inversión"
+            description="Suscríbase a Pro para crear y gestionar sus carteras de inversión"
           />
         </View>
       ) : isLoading ? (

@@ -9,7 +9,7 @@ export const users = pgTable("users", {
     .default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
-  subscriptionTier: text("subscription_tier").default("free").notNull(),
+  subscriptionTier: text("subscription_tier").default("basico").notNull(),
   revenuecatId: text("revenuecat_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

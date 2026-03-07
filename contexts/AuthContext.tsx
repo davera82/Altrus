@@ -10,7 +10,7 @@ const TOKEN_KEY = "altrus_auth_token";
 interface AuthUser {
   id: string;
   email: string;
-  subscriptionTier: "free" | "plus" | "pro";
+  subscriptionTier: "basico" | "pro" | "asesor";
 }
 
 interface AuthContextValue {
@@ -22,7 +22,7 @@ interface AuthContextValue {
   register: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  updateTier: (tier: "free" | "plus" | "pro") => void;
+  updateTier: (tier: "basico" | "pro" | "asesor") => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -155,7 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [token, apiFetch]);
 
-  const updateTier = useCallback((tier: "free" | "plus" | "pro") => {
+  const updateTier = useCallback((tier: "basico" | "pro" | "asesor") => {
     setUser((prev) => prev ? { ...prev, subscriptionTier: tier } : null);
   }, []);
 

@@ -8,8 +8,8 @@ const REVENUECAT_TEST_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;
 const REVENUECAT_IOS_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY;
 const REVENUECAT_ANDROID_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
 
-export const PLUS_ENTITLEMENT = "plus";
 export const PRO_ENTITLEMENT = "pro";
+export const ASESOR_ENTITLEMENT = "asesor";
 
 function getRevenueCatApiKey() {
   if (!REVENUECAT_TEST_API_KEY || !REVENUECAT_IOS_API_KEY || !REVENUECAT_ANDROID_API_KEY) {
@@ -86,16 +86,16 @@ function useSubscriptionContext() {
     onSuccess: () => customerInfoQuery.refetch(),
   });
 
+  const hasAsesor = customerInfoQuery.data?.entitlements.active?.[ASESOR_ENTITLEMENT] !== undefined;
   const hasPro = customerInfoQuery.data?.entitlements.active?.[PRO_ENTITLEMENT] !== undefined;
-  const hasPlus = customerInfoQuery.data?.entitlements.active?.[PLUS_ENTITLEMENT] !== undefined;
 
-  const tier: "free" | "plus" | "pro" = hasPro ? "pro" : hasPlus ? "plus" : "free";
+  const tier: "basico" | "pro" | "asesor" = hasAsesor ? "asesor" : hasPro ? "pro" : "basico";
 
   return {
     customerInfo: customerInfoQuery.data,
     offerings: offeringsQuery.data,
     tier,
-    isProOrPlus: hasPro || hasPlus,
+    isProOrPlus: hasAsesor || hasPro,
     isLoading: customerInfoQuery.isLoading || offeringsQuery.isLoading,
     purchase: purchaseMutation.mutateAsync,
     restore: restoreMutation.mutateAsync,

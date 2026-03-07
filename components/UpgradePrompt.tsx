@@ -15,11 +15,11 @@ const Colors = {
 interface UpgradePromptProps {
   feature: string;
   description: string;
-  requiredTier?: "plus" | "pro";
+  requiredTier?: "pro" | "asesor";
   compact?: boolean;
 }
 
-export function UpgradePrompt({ feature, description, requiredTier = "plus", compact = false }: UpgradePromptProps) {
+export function UpgradePrompt({ feature, description, requiredTier = "pro", compact = false }: UpgradePromptProps) {
   const router = useRouter();
   const colorScheme = useColorScheme();
   const isDark = colorScheme !== "light";
@@ -30,11 +30,11 @@ export function UpgradePrompt({ feature, description, requiredTier = "plus", com
         onPress={() => router.push("/subscription")}
         style={[styles.compactWrap, { backgroundColor: isDark ? "rgba(27,58,75,0.08)" : "rgba(27,58,75,0.06)", borderColor: isDark ? "rgba(27,58,75,0.2)" : "rgba(27,58,75,0.15)" }]}
         accessibilityRole="button"
-        accessibilityLabel={`Actualizar a ${requiredTier === "pro" ? "Pro" : "Plus"} para ${feature}`}
+        accessibilityLabel={`Actualizar a ${requiredTier === "asesor" ? "Asesor" : "Pro"} para ${feature}`}
       >
         <Ionicons name="lock-closed" size={16} color={Colors.petrol} />
         <Text style={[styles.compactText, { color: isDark ? Colors.textSecondary : "#64748B" }]}>
-          {requiredTier === "pro" ? "Pro" : "Plus"}
+          {requiredTier === "asesor" ? "Asesor" : "Pro"}
         </Text>
         <Ionicons name="chevron-forward" size={14} color={Colors.petrol} />
       </Pressable>

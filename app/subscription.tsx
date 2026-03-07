@@ -33,49 +33,50 @@ const Colors = {
 
 const TIERS = [
   {
-    id: "free",
-    name: "Gratis",
+    id: "basico",
+    name: "Básico",
     color: "#64748B",
     features: [
-      "Fondos mutuos: lista y ranking",
-      "Detalle completo de fondos mutuos",
+      "Lista de fondos mutuos",
       "Datos de mercado",
       "Educación financiera",
     ],
     excluded: [
-      "Sin carteras de inversión",
-      "Sin comparador",
       "Sin fondos de inversión",
+      "Sin ranking de fondos",
+      "Sin carteras de inversión",
       "Sin chat IA",
       "Sin reportes PDF",
     ],
   },
   {
-    id: "plus",
-    name: "Plus",
-    color: Colors.petrol,
-    packageKey: "altrus_plus",
-    popular: true,
-    features: [
-      "Todo lo del plan Gratis",
-      "Fondos de inversión completo",
-      "Comparador de fondos",
-      "Chat con asistente IA",
-      "Reportes PDF",
-      "Hasta 2 carteras",
-    ],
-    excluded: [],
-  },
-  {
     id: "pro",
     name: "Pro",
-    color: Colors.gold,
+    color: Colors.petrol,
     packageKey: "altrus_pro",
+    popular: true,
     features: [
-      "Todo lo del plan Plus",
+      "Todo lo del plan Básico",
+      "Fondos de inversión completo",
+      "Ranking de fondos mutuos y FI",
+      "Comparador de fondos",
+      "Chat IA (5 consultas/día)",
+      "Hasta 2 carteras",
+    ],
+    excluded: [
+      "Sin reportes PDF",
+    ],
+  },
+  {
+    id: "asesor",
+    name: "Asesor",
+    color: Colors.gold,
+    packageKey: "altrus_asesor",
+    features: [
+      "Todo lo del plan Pro",
       "Hasta 50 carteras",
       "Chat IA ilimitado",
-      "Acceso prioritario",
+      "Reportes de cartera en PDF",
     ],
     excluded: [],
   },
@@ -94,7 +95,7 @@ export default function SubscriptionScreen() {
   const [confirmPkg, setConfirmPkg] = useState<any>(null);
   const [confirmTierName, setConfirmTierName] = useState("");
 
-  const currentTier = user?.subscriptionTier || "free";
+  const currentTier = user?.subscriptionTier || "basico";
 
   const getPackage = (packageKey: string) => {
     const currentOffering = offerings?.current;
@@ -121,7 +122,7 @@ export default function SubscriptionScreen() {
     if (!confirmPkg) return;
     try {
       await purchase(confirmPkg);
-      const newTier = confirmPkg.identifier.includes("pro") ? "pro" : "plus";
+      const newTier = confirmPkg.identifier.includes("asesor") ? "asesor" : "pro";
       try {
         await apiRequest("PUT", "/api/auth/subscription", { tier: newTier });
       } catch {}
@@ -139,9 +140,9 @@ export default function SubscriptionScreen() {
   const handleRestore = async () => {
     try {
       const info = await restore();
+      const hasAsesor = info?.entitlements.active?.asesor !== undefined;
       const hasPro = info?.entitlements.active?.pro !== undefined;
-      const hasPlus = info?.entitlements.active?.plus !== undefined;
-      const newTier = hasPro ? "pro" : hasPlus ? "plus" : "free";
+      const newTier = hasAsesor ? "asesor" : hasPro ? "pro" : "basico";
       try {
         await apiRequest("PUT", "/api/auth/subscription", { tier: newTier });
       } catch {}
@@ -237,7 +238,7 @@ export default function SubscriptionScreen() {
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
                     <Text style={styles.purchaseBtnText}>
-                      {currentTier !== "free" ? "Cambiar a " : "Suscribirse a "}{tier.name}
+                      {currentTier !== "basico" ? "Cambiar a " : "Suscribirse a "}{tier.name}
                     </Text>
                   )}
                 </Pressable>

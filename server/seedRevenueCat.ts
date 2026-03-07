@@ -53,8 +53,8 @@ const PRODUCTS = [
 ];
 
 const ENTITLEMENTS_CONFIG = [
-  { identifier: "plus", displayName: "Altrus Plus Access" },
   { identifier: "pro", displayName: "Altrus Pro Access" },
+  { identifier: "asesor", displayName: "Altrus Asesor Access" },
 ];
 
 const APP_STORE_BUNDLE_ID = "com.altrus";
@@ -177,7 +177,7 @@ async function seedRevenueCat() {
   const allProducts: { plus: Product[]; pro: Product[] } = { plus: [], pro: [] };
 
   for (const prod of PRODUCTS) {
-    const tier = prod.identifier.includes("plus") ? "plus" : "pro";
+    const tier = prod.identifier.includes("asesor") ? "asesor" : "pro";
 
     const testProd = await ensureProduct(testStoreApp, `Test Store ${prod.displayName}`, prod.identifier, prod.displayName, prod.title, prod.duration, true);
     const appStoreProd = await ensureProduct(appStoreApp!, `App Store ${prod.displayName}`, prod.identifier, prod.displayName, prod.title, prod.duration, false);
