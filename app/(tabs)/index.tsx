@@ -485,11 +485,13 @@ export default function DashboardScreen() {
         </View>
         <Pressable
           onPress={() => router.push("/profile")}
-          style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: profileBtnBg, justifyContent: "center", alignItems: "center", marginRight: 12 }}
+          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: profileBtnBg, justifyContent: "center", alignItems: "center", marginRight: 12 }}
           accessibilityRole="button"
           accessibilityLabel="Mi cuenta"
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          testID="profile-button"
         >
-          <Ionicons name="person-circle-outline" size={22} color={headerTextColor} />
+          <Ionicons name="person-circle-outline" size={26} color={headerTextColor} />
         </Pressable>
         <View style={styles.headerStats}>
           <View style={styles.headerStat}>
