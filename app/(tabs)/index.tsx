@@ -462,6 +462,7 @@ export default function DashboardScreen() {
     }
     if (selectedSrri !== "Todos") {
       result = result.filter((f) => {
+        if (selectedSrri === "sin") return f.bestSrri === null;
         if (f.bestSrri === null) return false;
         if (selectedSrri === "1-2") return f.bestSrri >= 1 && f.bestSrri <= 2;
         if (selectedSrri === "3") return f.bestSrri === 3;
@@ -473,6 +474,7 @@ export default function DashboardScreen() {
     }
     if (selectedPerformance !== "Todos") {
       result = result.filter((f) => {
+        if (selectedPerformance === "sin") return f.bestPerformanceRating === null;
         if (f.bestPerformanceRating === null) return false;
         const r = Math.round(f.bestPerformanceRating);
         return r === Number(selectedPerformance);
@@ -717,8 +719,8 @@ export default function DashboardScreen() {
             Riesgo (SRRI)
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            {["Todos", "1-2", "3", "4", "5", "6-7"].map((s) => {
-              const label = s === "Todos" ? "Todos" : s === "1-2" ? "Bajo (1-2)" : s === "3" ? "Medio (3)" : s === "4" ? "Medio-Alto (4)" : s === "5" ? "Alto (5)" : "Muy Alto (6-7)";
+            {["Todos", "1-2", "3", "4", "5", "6-7", "sin"].map((s) => {
+              const label = s === "Todos" ? "Todos" : s === "1-2" ? "Bajo (1-2)" : s === "3" ? "Medio (3)" : s === "4" ? "Medio-Alto (4)" : s === "5" ? "Alto (5)" : s === "6-7" ? "Muy Alto (6-7)" : "Sin SRRI";
               return (
                 <Pressable
                   key={s}
@@ -759,8 +761,8 @@ export default function DashboardScreen() {
             Performance (Estrellas)
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            {["Todos", "5", "4", "3", "2", "1"].map((s) => {
-              const label = s === "Todos" ? "Todos" : `${"★".repeat(Number(s))}${"☆".repeat(5 - Number(s))}`;
+            {["Todos", "5", "4", "3", "2", "1", "sin"].map((s) => {
+              const label = s === "Todos" ? "Todos" : s === "sin" ? "Sin clasificación" : `${"★".repeat(Number(s))}${"☆".repeat(5 - Number(s))}`;
               return (
                 <Pressable
                   key={s}
