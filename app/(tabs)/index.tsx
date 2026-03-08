@@ -481,7 +481,7 @@ export default function DashboardScreen() {
     <>
       <View style={styles.headerContent}>
         <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-          <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+          <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
         </View>
         <Pressable
           onPress={() => router.push("/profile")}
@@ -726,7 +726,7 @@ export default function DashboardScreen() {
       <>
         <View style={styles.headerContent}>
           <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
           </View>
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>
@@ -771,7 +771,7 @@ export default function DashboardScreen() {
               <LinearGradient colors={[Colors.navy, Colors.deepBlue]} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
                 <View style={styles.headerContent}>
                   <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                    <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+                    <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
                   </View>
                 </View>
               </LinearGradient>
@@ -779,7 +779,7 @@ export default function DashboardScreen() {
               <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}>
                 <View style={styles.headerContent}>
                   <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                    <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+                    <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
                   </View>
                 </View>
               </View>
@@ -809,7 +809,7 @@ export default function DashboardScreen() {
             style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
           >
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+              <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
               <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
                 Cargando datos AAFM...
               </Text>
@@ -820,7 +820,7 @@ export default function DashboardScreen() {
             style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}
           >
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
+              <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
               <Text style={[styles.headerSubtitle, { color: "#94A3B8", fontFamily: "Inter_400Regular" }]}>
                 Cargando datos AAFM...
               </Text>
@@ -890,7 +890,7 @@ const styles = StyleSheet.create({
   header: { paddingBottom: 20, paddingHorizontal: 20 },
   headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
-  headerLogo: { height: 70, width: 70, borderRadius: 10, marginRight: 12 },
+  headerLogo: { height: 36, width: 110, marginRight: 12 },
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
   headerStats: { flexDirection: "row", gap: 16 },
   headerStat: { alignItems: "center" },
