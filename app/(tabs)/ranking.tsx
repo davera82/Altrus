@@ -89,7 +89,7 @@ function HeaderWrap({ isDark, style, children }: { isDark: boolean; style: any; 
   if (isDark) {
     return <LinearGradient colors={[Colors.navy, Colors.deepBlue]} style={style}>{children}</LinearGradient>;
   }
-  return <View style={[style, { backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>{children}</View>;
+  return <View style={[style, { backgroundColor: Colors.petrol }]}>{children}</View>;
 }
 
 const MONEDAS = ["Todas", "CLP", "USD"];
@@ -599,16 +599,16 @@ export default function RankingScreen() {
       <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
         <View style={styles.headerContent}>
           <View>
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#1E293B" }]}>Ranking</Text>
-            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: isDark ? "#94A3B8" : "#6B7280" }]}>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Ranking</Text>
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#94A3B8" }]}>
               Fondos de inversión por rentabilidad
             </Text>
           </View>
           <View style={styles.headerStat}>
-            <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold", color: isDark ? Colors.petrolLight : Colors.petrol }]}>
+            <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold", color: Colors.petrolLight }]}>
               {fiRankedFunds.length}
             </Text>
-            <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular", color: isDark ? "#94A3B8" : "#6B7280" }]}>
+            <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular", color: "#94A3B8" }]}>
               de {fiFunds.length}
             </Text>
           </View>
@@ -682,8 +682,8 @@ export default function RankingScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
-          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#1E293B" }]}>Ranking</Text>
-          <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: isDark ? "#94A3B8" : "#6B7280" }]}>
+          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Ranking</Text>
+          <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#94A3B8" }]}>
             Ranking de fondos por rentabilidad
           </Text>
         </HeaderWrap>
@@ -702,7 +702,7 @@ export default function RankingScreen() {
       return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
           <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#1E293B" }]}>Ranking</Text>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Ranking</Text>
           </HeaderWrap>
           <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
           <View style={styles.loadingContainer}>
@@ -765,7 +765,7 @@ export default function RankingScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
-          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#1E293B" }]}>Ranking</Text>
+          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Ranking</Text>
         </HeaderWrap>
         <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
         <View style={styles.loadingContainer}>
@@ -793,16 +793,16 @@ export default function RankingScreen() {
       <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
         <View style={styles.headerContent}>
           <View>
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: isDark ? "#FFFFFF" : "#1E293B" }]}>Ranking</Text>
-            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: isDark ? "#94A3B8" : "#6B7280" }]}>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Ranking</Text>
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#94A3B8" }]}>
               Fondos ordenados por rendimiento
             </Text>
           </View>
           <View style={styles.headerStat}>
-            <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold", color: isDark ? Colors.petrolLight : Colors.petrol }]}>
+            <Text style={[styles.headerStatValue, { fontFamily: "Inter_700Bold", color: Colors.petrolLight }]}>
               {rankedFondos.length}
             </Text>
-            <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular", color: isDark ? "#94A3B8" : "#6B7280" }]}>
+            <Text style={[styles.headerStatLabel, { fontFamily: "Inter_400Regular", color: "#94A3B8" }]}>
               de {totalInCategory}
             </Text>
           </View>

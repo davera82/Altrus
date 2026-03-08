@@ -257,16 +257,16 @@ export default function EducacionScreen() {
           </View>
         </LinearGradient>
       ) : (
-        <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
+        <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}>
           <View style={styles.headerRow}>
             <View>
-              <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#1E293B" }]}>Aprende</Text>
-              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#6B7280" }]}>
+              <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Aprende</Text>
+              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#94A3B8" }]}>
                 Educación Financiera
               </Text>
             </View>
-            <View style={[styles.headerIcon, { backgroundColor: "rgba(27, 58, 75, 0.08)" }]}>
-              <Ionicons name="school" size={26} color={Colors.petrol} />
+            <View style={styles.headerIcon}>
+              <Ionicons name="school" size={26} color={Colors.petrolLight} />
             </View>
           </View>
         </View>

@@ -184,11 +184,11 @@ export default function SubscriptionScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? Colors.navy : "#F8FAFC" }]}>
-      <View style={[styles.header, { paddingTop: insets.top + webTop + 16, backgroundColor: isDark ? Colors.navy : "#FFFFFF", borderBottomWidth: isDark ? 0 : 1, borderBottomColor: "#E5E5E5" }]}>
+      <View style={[styles.header, { paddingTop: insets.top + webTop + 16, backgroundColor: isDark ? Colors.navy : Colors.petrol }]}>
         <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Volver">
-          <Ionicons name="chevron-back" size={24} color={isDark ? Colors.text : "#1E293B"} />
+          <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
         </Pressable>
-        <Text style={[styles.headerTitle, { color: isDark ? Colors.text : "#1E293B" }]}>Planes</Text>
+        <Text style={[styles.headerTitle, { color: "#FFFFFF" }]}>Planes</Text>
         <View style={{ width: 40 }} />
       </View>
 

@@ -288,9 +288,9 @@ export default function ComparadorScreen() {
             </Text>
           </LinearGradient>
         ) : (
-          <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
-            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#1E293B" }]}>Comparador</Text>
-            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#6B7280" }]}>
+          <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}>
+            <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Comparador</Text>
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#94A3B8" }]}>
               Selecciona hasta 3 fondos
             </Text>
           </View>
@@ -318,9 +318,9 @@ export default function ComparadorScreen() {
           </Text>
         </LinearGradient>
       ) : (
-        <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
-          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#1E293B" }]}>Comparador</Text>
-          <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#6B7280" }]}>
+        <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}>
+          <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Comparador</Text>
+          <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#94A3B8" }]}>
             Selecciona hasta 3 fondos
           </Text>
         </View>

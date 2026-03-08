@@ -205,11 +205,11 @@ export default function CarterasScreen() {
           </View>
         </LinearGradient>
       ) : (
-        <View style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
+        <View style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16, backgroundColor: Colors.petrol }]}>
           <View style={styles.headerRow}>
             <View>
-              <Text style={[styles.headerTitle, { color: "#1E293B" }]}>Mis Carteras</Text>
-              <Text style={[styles.headerSub, { color: "#6B7280" }]}>
+              <Text style={[styles.headerTitle, { color: "#FFFFFF" }]}>Mis Carteras</Text>
+              <Text style={[styles.headerSub, { color: "#94A3B8" }]}>
                 {portfolios?.length ?? 0} cartera{(portfolios?.length ?? 0) !== 1 ? "s" : ""}
               </Text>
             </View>

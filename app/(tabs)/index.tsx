@@ -472,9 +472,9 @@ export default function DashboardScreen() {
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
-  const headerTextColor = isDark ? "#FFFFFF" : "#1A1A2E";
-  const headerSubColor = isDark ? "#94A3B8" : "#6B7280";
-  const headerAccentColor = isDark ? Colors.petrolLight : Colors.petrol;
+  const headerTextColor = "#FFFFFF";
+  const headerSubColor = "#94A3B8";
+  const headerAccentColor = Colors.petrolLight;
   const profileBtnBg = isDark ? "rgba(255,255,255,0.12)" : "rgba(27,58,75,0.08)";
 
   const renderHeaderContent = () => (
@@ -528,7 +528,7 @@ export default function DashboardScreen() {
         </LinearGradient>
       ) : (
         <View
-          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}
+          style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}
         >
           {renderHeaderContent()}
         </View>
@@ -730,16 +730,16 @@ export default function DashboardScreen() {
           </View>
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>
-              <Text style={[styles.headerStatValue, { color: isDark ? Colors.petrolLight : Colors.petrol, fontFamily: "Inter_700Bold" }]}>
+              <Text style={[styles.headerStatValue, { color: Colors.petrolLight, fontFamily: "Inter_700Bold" }]}>
                 {totalFI}
               </Text>
-              <Text style={[styles.headerStatLabel, { color: isDark ? "#94A3B8" : "#6B7280", fontFamily: "Inter_400Regular" }]}>FI</Text>
+              <Text style={[styles.headerStatLabel, { color: "#94A3B8", fontFamily: "Inter_400Regular" }]}>FI</Text>
             </View>
             <View style={styles.headerStat}>
-              <Text style={[styles.headerStatValue, { color: isDark ? Colors.petrolLight : Colors.petrol, fontFamily: "Inter_700Bold" }]}>
+              <Text style={[styles.headerStatValue, { color: Colors.petrolLight, fontFamily: "Inter_700Bold" }]}>
                 {totalFIAGFs}
               </Text>
-              <Text style={[styles.headerStatLabel, { color: isDark ? "#94A3B8" : "#6B7280", fontFamily: "Inter_400Regular" }]}>AGFs</Text>
+              <Text style={[styles.headerStatLabel, { color: "#94A3B8", fontFamily: "Inter_400Regular" }]}>AGFs</Text>
             </View>
           </View>
         </View>
@@ -753,7 +753,7 @@ export default function DashboardScreen() {
             {fiHeaderInner}
           </LinearGradient>
         ) : (
-          <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
+          <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}>
             {fiHeaderInner}
           </View>
         )}
@@ -776,7 +776,7 @@ export default function DashboardScreen() {
                 </View>
               </LinearGradient>
             ) : (
-              <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
+              <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}>
                 <View style={styles.headerContent}>
                   <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
                     <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
@@ -817,11 +817,11 @@ export default function DashboardScreen() {
           </LinearGradient>
         ) : (
           <View
-            style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}
+            style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}
           >
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="cover" />
-              <Text style={[styles.headerSubtitle, { color: "#6B7280", fontFamily: "Inter_400Regular" }]}>
+              <Text style={[styles.headerSubtitle, { color: "#94A3B8", fontFamily: "Inter_400Regular" }]}>
                 Cargando datos AAFM...
               </Text>
             </View>

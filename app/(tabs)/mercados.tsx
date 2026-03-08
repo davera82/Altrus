@@ -386,21 +386,21 @@ export default function MercadosScreen() {
             </View>
           </LinearGradient>
         ) : (
-          <View style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#E5E5E5" }]}>
+          <View style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16, backgroundColor: Colors.petrol }]}>
             <View style={styles.headerTop}>
               <View>
-                <Text style={[styles.headerTitle, { color: "#1E293B" }]}>Mercados</Text>
-                <Text style={[styles.headerSubtitle, { color: "#6B7280" }]}>Datos en tiempo real</Text>
+                <Text style={[styles.headerTitle, { color: "#FFFFFF" }]}>Mercados</Text>
+                <Text style={[styles.headerSubtitle, { color: "#94A3B8" }]}>Datos en tiempo real</Text>
               </View>
               <View style={styles.headerRight}>
-                <View style={[styles.liveBadge, { backgroundColor: "rgba(34,197,94,0.1)" }]}>
+                <View style={styles.liveBadge}>
                   <Animated.View style={[styles.liveDot, { opacity: pulseAnim }]} />
-                  <Text style={[styles.liveText, { color: "#16A34A" }]}>LIVE</Text>
+                  <Text style={styles.liveText}>LIVE</Text>
                 </View>
                 {lastUpdateTime ? (
                   <View style={styles.updateBadge}>
-                    <Ionicons name="sync" size={12} color="#6B7280" />
-                    <Text style={[styles.updateText, { color: "#6B7280" }]}>{lastUpdateTime}</Text>
+                    <Ionicons name="sync" size={12} color="#94A3B8" />
+                    <Text style={styles.updateText}>{lastUpdateTime}</Text>
                   </View>
                 ) : null}
               </View>
@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "rgba(27, 58, 75, 0.15)",
+    backgroundColor: "rgba(34,197,94,0.15)",
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 10,
@@ -504,12 +504,12 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: "#1B3A4B",
+    backgroundColor: "#22C55E",
   },
   liveText: {
     fontSize: 10,
     fontFamily: "Inter_700Bold",
-    color: "#1B3A4B",
+    color: "#22C55E",
     letterSpacing: 1,
   },
   updateBadge: {
