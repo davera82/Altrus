@@ -480,9 +480,7 @@ export default function DashboardScreen() {
   const renderHeaderContent = () => (
     <>
       <View style={styles.headerContent}>
-        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-          <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-        </View>
+        <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
         <Pressable
           onPress={() => router.push("/profile")}
           style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: profileBtnBg, justifyContent: "center", alignItems: "center", marginRight: 12 }}
@@ -725,9 +723,7 @@ export default function DashboardScreen() {
     const fiHeaderInner = (
       <>
         <View style={styles.headerContent}>
-          <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-          </View>
+          <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>
               <Text style={[styles.headerStatValue, { color: Colors.petrolLight, fontFamily: "Inter_700Bold" }]}>
@@ -770,17 +766,13 @@ export default function DashboardScreen() {
             {isDark ? (
               <LinearGradient colors={[Colors.navy, Colors.deepBlue]} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
                 <View style={styles.headerContent}>
-                  <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                    <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-                  </View>
+                  <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
                 </View>
               </LinearGradient>
             ) : (
               <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}>
                 <View style={styles.headerContent}>
-                  <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                    <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-                  </View>
+                  <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
                 </View>
               </View>
             )}
