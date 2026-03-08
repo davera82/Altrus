@@ -479,18 +479,8 @@ export default function DashboardScreen() {
 
   const renderHeaderContent = () => (
     <>
-      <View style={styles.headerContent}>
-        <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-        <Pressable
-          onPress={() => router.push("/profile")}
-          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: profileBtnBg, justifyContent: "center", alignItems: "center", marginRight: 12 }}
-          accessibilityRole="button"
-          accessibilityLabel="Mi cuenta"
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          testID="profile-button"
-        >
-          <Ionicons name="person-circle-outline" size={26} color={headerTextColor} />
-        </Pressable>
+      <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+      <View style={styles.headerStatsRow}>
         <View style={styles.headerStats}>
           <View style={styles.headerStat}>
             <Text style={[styles.headerStatValue, { color: headerAccentColor, fontFamily: "Inter_700Bold" }]}>
@@ -505,6 +495,16 @@ export default function DashboardScreen() {
             <Text style={[styles.headerStatLabel, { color: headerSubColor, fontFamily: "Inter_400Regular" }]}>AGFs</Text>
           </View>
         </View>
+        <Pressable
+          onPress={() => router.push("/profile")}
+          style={styles.profileBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Mi cuenta"
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          testID="profile-button"
+        >
+          <Ionicons name="person-circle-outline" size={26} color={headerTextColor} />
+        </Pressable>
       </View>
 
       <SearchBarWithSuggestions
@@ -722,8 +722,8 @@ export default function DashboardScreen() {
   const renderFIHeaderWithSearch = useCallback((searchBar: React.ReactElement) => {
     const fiHeaderInner = (
       <>
-        <View style={styles.headerContent}>
-          <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+        <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+        <View style={styles.headerStatsRow}>
           <View style={styles.headerStats}>
             <View style={styles.headerStat}>
               <Text style={[styles.headerStatValue, { color: Colors.petrolLight, fontFamily: "Inter_700Bold" }]}>
@@ -738,6 +738,16 @@ export default function DashboardScreen() {
               <Text style={[styles.headerStatLabel, { color: "#94A3B8", fontFamily: "Inter_400Regular" }]}>AGFs</Text>
             </View>
           </View>
+          <Pressable
+            onPress={() => router.push("/profile")}
+            style={styles.profileBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Mi cuenta"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            testID="profile-button"
+          >
+            <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
+          </Pressable>
         </View>
         {searchBar}
       </>
@@ -765,15 +775,11 @@ export default function DashboardScreen() {
           <View>
             {isDark ? (
               <LinearGradient colors={[Colors.navy, Colors.deepBlue]} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
-                <View style={styles.headerContent}>
-                  <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-                </View>
+                <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
               </LinearGradient>
             ) : (
               <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}>
-                <View style={styles.headerContent}>
-                  <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-                </View>
+                <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
               </View>
             )}
             <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
@@ -800,23 +806,19 @@ export default function DashboardScreen() {
             colors={[Colors.navy, Colors.deepBlue]}
             style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}
           >
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-              <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
-                Cargando datos AAFM...
-              </Text>
-            </View>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+            <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular" }]}>
+              Cargando datos AAFM...
+            </Text>
           </LinearGradient>
         ) : (
           <View
             style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}
           >
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-              <Text style={[styles.headerSubtitle, { color: "#94A3B8", fontFamily: "Inter_400Regular" }]}>
-                Cargando datos AAFM...
-              </Text>
-            </View>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+            <Text style={[styles.headerSubtitle, { color: "#94A3B8", fontFamily: "Inter_400Regular" }]}>
+              Cargando datos AAFM...
+            </Text>
           </View>
         )}
         <DashboardToggle tab={dashboardTab} onTabChange={setDashboardTab} isDark={isDark} />
@@ -880,9 +882,10 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingBottom: 20, paddingHorizontal: 20 },
-  headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
-  headerLogo: { height: 83, width: 253 },
+  headerLogo: { height: 83, width: 253, alignSelf: "flex-start" as const, marginBottom: 4 },
+  headerStatsRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
+  profileBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.12)", justifyContent: "center", alignItems: "center" },
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
   headerStats: { flexDirection: "row", gap: 16 },
   headerStat: { alignItems: "center" },

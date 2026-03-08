@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 12,
   },
-  headerLogo: { height: 83, width: 253 },
+  headerLogo: { height: 83, width: 253, alignSelf: "flex-start" as const },
   profileBtn: {
     width: 44,
     height: 44,
