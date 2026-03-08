@@ -16,6 +16,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.altrus",
+      "buildNumber": "1",
       "infoPlist": {
         "NSPrivacyTracking": false,
         "NSPrivacyTrackingDomains": [],
@@ -30,6 +31,7 @@
     },
     "android": {
       "package": "com.altrus",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#0A1628",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -48,11 +50,18 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "TU_EAS_PROJECT_ID"
+      }
+    },
+    "owner": "TU_EXPO_USERNAME"
   }
 }

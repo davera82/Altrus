@@ -53,3 +53,4 @@ The application comprises a frontend developed with Expo + React Native and a ba
 - **expo-print & expo-sharing:** Used for PDF report generation.
 - **react-native-svg:** For rendering SVG charts.
 - **RevenueCat:** Manages the 3-tier subscription system.
+- **EAS (Expo Application Services):** Configured via `eas.json` for native builds (development, preview, production profiles). See `PUBLISHING.md` for the complete App Store / Google Play publishing guide.
