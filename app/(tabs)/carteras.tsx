@@ -12,6 +12,8 @@ import {
   useColorScheme,
   Alert,
   RefreshControl,
+  Image,
+  Pressable,
 } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -167,6 +169,12 @@ export default function CarterasScreen() {
           colors={[Colors.navy, Colors.deepBlue]}
           style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16 }]}
         >
+          <View style={styles.headerBrandRow}>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+            <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+              <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
+            </Pressable>
+          </View>
           <View style={styles.headerRow}>
             <View>
               <Text style={[styles.headerTitle, { color: "#FFFFFF" }]}>Mis Carteras</Text>
@@ -206,6 +214,12 @@ export default function CarterasScreen() {
         </LinearGradient>
       ) : (
         <View style={[styles.header, { paddingTop: isWeb ? 67 + 16 : insets.top + 16, backgroundColor: Colors.petrol }]}>
+          <View style={styles.headerBrandRow}>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+            <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+              <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
+            </Pressable>
+          </View>
           <View style={styles.headerRow}>
             <View>
               <Text style={[styles.headerTitle, { color: "#FFFFFF" }]}>Mis Carteras</Text>
@@ -347,6 +361,9 @@ export default function CarterasScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 20, paddingBottom: 16 },
+  headerBrandRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
+  headerLogo: { height: 83, width: 253 },
+  profileBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.12)", justifyContent: "center", alignItems: "center" },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   headerAddBtn: {
     width: 38, height: 38, borderRadius: 19,

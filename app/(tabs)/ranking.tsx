@@ -10,6 +10,7 @@ import {
   useColorScheme,
   ActivityIndicator,
   RefreshControl,
+  Image,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
@@ -597,6 +598,12 @@ export default function RankingScreen() {
   const renderFIRankingHeader = () => (
     <View>
       <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
+        <View style={styles.headerBrandRow}>
+          <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+          <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+            <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
+          </Pressable>
+        </View>
         <View style={styles.headerContent}>
           <View>
             <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Ranking</Text>
@@ -682,6 +689,12 @@ export default function RankingScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
+          <View style={styles.headerBrandRow}>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+            <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+              <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
+            </Pressable>
+          </View>
           <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Ranking</Text>
           <Text style={[styles.headerSubtitle, { fontFamily: "Inter_400Regular", color: "#94A3B8" }]}>
             Ranking de fondos por rentabilidad
@@ -702,6 +715,12 @@ export default function RankingScreen() {
       return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
           <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
+            <View style={styles.headerBrandRow}>
+              <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+              <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+                <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
+              </Pressable>
+            </View>
             <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Ranking</Text>
           </HeaderWrap>
           <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
@@ -765,6 +784,12 @@ export default function RankingScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
+          <View style={styles.headerBrandRow}>
+            <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+            <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+              <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
+            </Pressable>
+          </View>
           <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Ranking</Text>
         </HeaderWrap>
         <RankingToggle tab={rankingTab} onTabChange={setRankingTab} isDark={isDark} />
@@ -791,6 +816,12 @@ export default function RankingScreen() {
   const renderHeader = () => (
     <View>
       <HeaderWrap isDark={isDark} style={[styles.header, { paddingTop: insets.top + webTopPadding + 16 }]}>
+        <View style={styles.headerBrandRow}>
+          <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
+          <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+            <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
+          </Pressable>
+        </View>
         <View style={styles.headerContent}>
           <View>
             <Text style={[styles.headerTitle, { fontFamily: "Inter_700Bold", color: "#FFFFFF" }]}>Ranking</Text>
@@ -1066,6 +1097,9 @@ export default function RankingScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 20, paddingBottom: 16 },
+  headerBrandRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
+  headerLogo: { height: 83, width: 253 },
+  profileBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.12)", justifyContent: "center", alignItems: "center" },
   headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
