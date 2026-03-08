@@ -286,7 +286,7 @@ export default function ComparadorScreen() {
           >
             <View style={styles.headerBrandRow}>
               <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-              <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+              <Pressable onPress={() => router.push("/profile")} style={styles.profileBtnAbsolute} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
                 <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
               </Pressable>
             </View>
@@ -299,7 +299,7 @@ export default function ComparadorScreen() {
           <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}>
             <View style={styles.headerBrandRow}>
               <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-              <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+              <Pressable onPress={() => router.push("/profile")} style={styles.profileBtnAbsolute} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
                 <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
               </Pressable>
             </View>
@@ -328,7 +328,7 @@ export default function ComparadorScreen() {
         >
           <View style={styles.headerBrandRow}>
             <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-            <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+            <Pressable onPress={() => router.push("/profile")} style={styles.profileBtnAbsolute} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
               <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
             </Pressable>
           </View>
@@ -341,7 +341,7 @@ export default function ComparadorScreen() {
         <View style={[styles.header, { paddingTop: insets.top + webTopPadding + 16, backgroundColor: Colors.petrol }]}>
           <View style={styles.headerBrandRow}>
             <Image source={require("@/assets/images/altrus-logo.png")} style={styles.headerLogo} resizeMode="contain" />
-            <Pressable onPress={() => router.push("/profile")} style={styles.profileBtn} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
+            <Pressable onPress={() => router.push("/profile")} style={styles.profileBtnAbsolute} accessibilityRole="button" accessibilityLabel="Mi cuenta" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} testID="profile-button">
               <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
             </Pressable>
           </View>
@@ -897,9 +897,9 @@ export default function ComparadorScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 20, paddingBottom: 20 },
-  headerBrandRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
+  headerBrandRow: { alignItems: "center", marginBottom: 12, position: "relative" as const },
   headerLogo: { height: 125, width: 380, alignSelf: "center" as const },
-  profileBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.12)", justifyContent: "center", alignItems: "center" },
+  profileBtnAbsolute: { position: "absolute" as const, right: 0, top: 40, width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.12)", justifyContent: "center", alignItems: "center" },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
   headerSubtitle: { fontSize: 14, color: "#94A3B8", marginTop: 4 },
   scrollContent: { paddingTop: 16 },
