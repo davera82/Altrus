@@ -142,7 +142,7 @@ function ChatModal({ onClose }: { onClose: () => void }) {
   const colors = isDark ? Colors.dark : Colors.light;
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const tier = user?.subscriptionTier ?? "basico";
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -191,9 +191,11 @@ function ChatModal({ onClose }: { onClose: () => void }) {
       }));
 
       const baseUrl = getApiUrl();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
       const response = await fetch(new URL("/api/chat", baseUrl).toString(), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ messages: apiMessages }),
       });
 
@@ -360,7 +362,7 @@ function ChatModal({ onClose }: { onClose: () => void }) {
       setIsTyping(false);
       scrollToEnd();
     }
-  }, [messages, isLoading, scrollToEnd]);
+  }, [messages, isLoading, scrollToEnd, token, tier]);
 
   useEffect(() => {
     if (messages.length > 0) scrollToEnd();
