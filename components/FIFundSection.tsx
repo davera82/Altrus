@@ -296,20 +296,20 @@ export default function FIFundsListView({
   );
 
   const searchBarElement = (
-    <View style={[s.searchBar, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.12)", marginTop: 14 }]}>
-      <Feather name="search" size={16} color="rgba(255,255,255,0.5)" />
+    <View style={[s.searchBar, { backgroundColor: isDark ? Colors.navyLight : "#F0F0EF", marginTop: 14 }]}>
+      <Feather name="search" size={16} color={isDark ? "#94A3B8" : "#9CA3AF"} />
       <TextInput
         placeholder="Buscar fondo de inversión..."
-        placeholderTextColor="rgba(255,255,255,0.4)"
+        placeholderTextColor={isDark ? "#64748B" : "#9CA3AF"}
         value={searchInput}
         onChangeText={handleSearchChange}
-        style={[s.searchInput, { color: "#FFFFFF", fontFamily: "Inter_400Regular" }]}
+        style={[s.searchInput, { color: isDark ? "#F1F5F9" : "#1A1A2E", fontFamily: "Inter_400Regular" }]}
         autoCorrect={false}
         autoCapitalize="none"
       />
       {searchInput.length > 0 && (
         <Pressable onPress={handleSearchClear} accessibilityLabel="Limpiar búsqueda" accessibilityRole="button">
-          <Feather name="x" size={16} color="rgba(255,255,255,0.5)" />
+          <Feather name="x" size={16} color={isDark ? "#94A3B8" : "#64748B"} />
         </Pressable>
       )}
     </View>
