@@ -426,6 +426,8 @@ export default function RankingScreen() {
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
   const [selectedAgfs, setSelectedAgfs] = useState<string[]>([]);
   const [sortField, setSortField] = useState<SortField>("rar");
+  const [selectedSrri, setSelectedSrri] = useState("Todos");
+  const [selectedPerformance, setSelectedPerformance] = useState("Todos");
 
   const { fondosAgrupados, isLoading, isError, refetch } = useFondos();
   const [refreshing, setRefreshing] = useState(false);
@@ -472,6 +474,24 @@ export default function RankingScreen() {
     if (selectedAgfs.length > 0) {
       filtered = filtered.filter((f) => selectedAgfs.includes(f.agf));
     }
+    if (selectedSrri !== "Todos") {
+      filtered = filtered.filter((f) => {
+        if (f.bestSrri === null) return false;
+        if (selectedSrri === "1-2") return f.bestSrri >= 1 && f.bestSrri <= 2;
+        if (selectedSrri === "3") return f.bestSrri === 3;
+        if (selectedSrri === "4") return f.bestSrri === 4;
+        if (selectedSrri === "5") return f.bestSrri === 5;
+        if (selectedSrri === "6-7") return f.bestSrri >= 6 && f.bestSrri <= 7;
+        return true;
+      });
+    }
+    if (selectedPerformance !== "Todos") {
+      filtered = filtered.filter((f) => {
+        if (f.bestPerformanceRating === null) return false;
+        const r = Math.round(f.bestPerformanceRating);
+        return r === Number(selectedPerformance);
+      });
+    }
     return filtered
       .filter((f) => getSortValue(f, sortField) !== null)
       .sort((a, b) => {
@@ -479,7 +499,7 @@ export default function RankingScreen() {
         const vb = getSortValue(b, sortField) ?? -Infinity;
         return vb - va;
       });
-  }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedMoneda, selectedAgfs, sortField]);
+  }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedMoneda, selectedAgfs, sortField, selectedSrri, selectedPerformance]);
 
   const totalInCategory = useMemo(() => {
     let base = fondosAgrupados;
@@ -487,8 +507,25 @@ export default function RankingScreen() {
     if (selectedCategoria !== "Todas") base = base.filter((f) => f.categoria === selectedCategoria);
     if (selectedCatAafm !== "Todas") base = base.filter((f) => f.categoriaDetalle === selectedCatAafm);
     if (selectedAgfs.length > 0) base = base.filter((f) => selectedAgfs.includes(f.agf));
+    if (selectedSrri !== "Todos") {
+      base = base.filter((f) => {
+        if (f.bestSrri === null) return false;
+        if (selectedSrri === "1-2") return f.bestSrri >= 1 && f.bestSrri <= 2;
+        if (selectedSrri === "3") return f.bestSrri === 3;
+        if (selectedSrri === "4") return f.bestSrri === 4;
+        if (selectedSrri === "5") return f.bestSrri === 5;
+        if (selectedSrri === "6-7") return f.bestSrri >= 6 && f.bestSrri <= 7;
+        return true;
+      });
+    }
+    if (selectedPerformance !== "Todos") {
+      base = base.filter((f) => {
+        if (f.bestPerformanceRating === null) return false;
+        return Math.round(f.bestPerformanceRating) === Number(selectedPerformance);
+      });
+    }
     return base.length;
-  }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedMoneda, selectedAgfs]);
+  }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedMoneda, selectedAgfs, selectedSrri, selectedPerformance]);
 
   const [fiSortField, setFiSortField] = useState<FISortField>("bestRent1a");
   const [fiSelectedTipo, setFiSelectedTipo] = useState("Todos");
@@ -996,6 +1033,90 @@ export default function RankingScreen() {
                 </Text>
               </Pressable>
             ))}
+          </ScrollView>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Riesgo (SRRI)
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {["Todos", "1-2", "3", "4", "5", "6-7"].map((s) => {
+              const label = s === "Todos" ? "Todos" : s === "1-2" ? "Bajo (1-2)" : s === "3" ? "Medio (3)" : s === "4" ? "Medio-Alto (4)" : s === "5" ? "Alto (5)" : "Muy Alto (6-7)";
+              return (
+                <Pressable
+                  key={s}
+                  onPress={() => {
+                    if (Platform.OS !== "web") Haptics.selectionAsync();
+                    setSelectedSrri(s);
+                  }}
+                  accessibilityLabel={`Riesgo ${label}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: selectedSrri === s }}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: selectedSrri === s ? colors.chipBgActive : colors.chipBg,
+                      borderColor: selectedSrri === s ? Colors.petrol : colors.cardBorder,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      {
+                        color: selectedSrri === s ? colors.chipTextActive : colors.chipText,
+                        fontFamily: selectedSrri === s ? "Inter_600SemiBold" : "Inter_500Medium",
+                      },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Performance (Estrellas)
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {["Todos", "5", "4", "3", "2", "1"].map((s) => {
+              const label = s === "Todos" ? "Todos" : `${"★".repeat(Number(s))}${"☆".repeat(5 - Number(s))}`;
+              return (
+                <Pressable
+                  key={s}
+                  onPress={() => {
+                    if (Platform.OS !== "web") Haptics.selectionAsync();
+                    setSelectedPerformance(s);
+                  }}
+                  accessibilityLabel={`Performance ${s === "Todos" ? "Todos" : s + " estrellas"}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: selectedPerformance === s }}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: selectedPerformance === s ? colors.chipBgActive : colors.chipBg,
+                      borderColor: selectedPerformance === s ? Colors.petrol : colors.cardBorder,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      {
+                        color: selectedPerformance === s ? colors.chipTextActive : colors.chipText,
+                        fontFamily: selectedPerformance === s ? "Inter_600SemiBold" : "Inter_500Medium",
+                      },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </ScrollView>
         </View>
 

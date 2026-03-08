@@ -401,6 +401,8 @@ export default function DashboardScreen() {
   const [selectedCategoria, setSelectedCategoria] = useState("Todas");
   const [selectedCatAafm, setSelectedCatAafm] = useState("Todas");
   const [selectedMoneda, setSelectedMoneda] = useState("Todas");
+  const [selectedSrri, setSelectedSrri] = useState("Todos");
+  const [selectedPerformance, setSelectedPerformance] = useState("Todos");
 
   const { fondosAgrupados, agfs, monedas, fechaCierre, fechaStats, totalFondosUnicos, totalAGFs, isLoading, isError, refetch } = useFondos();
 
@@ -458,6 +460,24 @@ export default function DashboardScreen() {
     if (selectedCatAafm !== "Todas") {
       result = result.filter((f) => f.categoriaDetalle === selectedCatAafm);
     }
+    if (selectedSrri !== "Todos") {
+      result = result.filter((f) => {
+        if (f.bestSrri === null) return false;
+        if (selectedSrri === "1-2") return f.bestSrri >= 1 && f.bestSrri <= 2;
+        if (selectedSrri === "3") return f.bestSrri === 3;
+        if (selectedSrri === "4") return f.bestSrri === 4;
+        if (selectedSrri === "5") return f.bestSrri === 5;
+        if (selectedSrri === "6-7") return f.bestSrri >= 6 && f.bestSrri <= 7;
+        return true;
+      });
+    }
+    if (selectedPerformance !== "Todos") {
+      result = result.filter((f) => {
+        if (f.bestPerformanceRating === null) return false;
+        const r = Math.round(f.bestPerformanceRating);
+        return r === Number(selectedPerformance);
+      });
+    }
     if (search) {
       const q = search.toLowerCase();
       result = result.filter(
@@ -468,7 +488,7 @@ export default function DashboardScreen() {
       );
     }
     return result.sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));
-  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedCatAafm, selectedMoneda, search]);
+  }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedCatAafm, selectedMoneda, selectedSrri, selectedPerformance, search]);
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
@@ -691,9 +711,93 @@ export default function DashboardScreen() {
             ))}
           </ScrollView>
         </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Riesgo (SRRI)
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {["Todos", "1-2", "3", "4", "5", "6-7"].map((s) => {
+              const label = s === "Todos" ? "Todos" : s === "1-2" ? "Bajo (1-2)" : s === "3" ? "Medio (3)" : s === "4" ? "Medio-Alto (4)" : s === "5" ? "Alto (5)" : "Muy Alto (6-7)";
+              return (
+                <Pressable
+                  key={s}
+                  onPress={() => {
+                    if (Platform.OS !== "web") Haptics.selectionAsync();
+                    setSelectedSrri(s);
+                  }}
+                  accessibilityLabel={`Riesgo ${label}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: selectedSrri === s }}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: selectedSrri === s ? colors.chipBgActive : colors.chipBg,
+                      borderColor: selectedSrri === s ? Colors.petrol : colors.cardBorder,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      {
+                        color: selectedSrri === s ? colors.chipTextActive : colors.chipText,
+                        fontFamily: selectedSrri === s ? "Inter_600SemiBold" : "Inter_500Medium",
+                      },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <Text style={[styles.filterLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
+            Performance (Estrellas)
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {["Todos", "5", "4", "3", "2", "1"].map((s) => {
+              const label = s === "Todos" ? "Todos" : `${"★".repeat(Number(s))}${"☆".repeat(5 - Number(s))}`;
+              return (
+                <Pressable
+                  key={s}
+                  onPress={() => {
+                    if (Platform.OS !== "web") Haptics.selectionAsync();
+                    setSelectedPerformance(s);
+                  }}
+                  accessibilityLabel={`Performance ${s === "Todos" ? "Todos" : s + " estrellas"}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: selectedPerformance === s }}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: selectedPerformance === s ? colors.chipBgActive : colors.chipBg,
+                      borderColor: selectedPerformance === s ? Colors.petrol : colors.cardBorder,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chipText,
+                      {
+                        color: selectedPerformance === s ? colors.chipTextActive : colors.chipText,
+                        fontFamily: selectedPerformance === s ? "Inter_600SemiBold" : "Inter_500Medium",
+                      },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       </View>
 
-      {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && selectedCatAafm === "Todas" && topPerformers.length > 0 && (
+      {search === "" && selectedAgf === "Todos" && selectedCategoria === "Todas" && selectedCatAafm === "Todas" && selectedSrri === "Todos" && selectedPerformance === "Todos" && topPerformers.length > 0 && (
         <View style={[styles.topSection, { backgroundColor: colors.background }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="trophy" size={20} color={Colors.petrol} />
@@ -711,7 +815,7 @@ export default function DashboardScreen() {
 
       <View style={[styles.listHeader, { backgroundColor: colors.background }]}>
         <Text style={[styles.sectionTitle, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-          {search || selectedAgf !== "Todos" || selectedCategoria !== "Todas" || selectedCatAafm !== "Todas"
+          {search || selectedAgf !== "Todos" || selectedCategoria !== "Todas" || selectedCatAafm !== "Todas" || selectedSrri !== "Todos" || selectedPerformance !== "Todos"
             ? `${filteredFondos.length} fondos encontrados`
             : `Todos los Fondos (${fondosAgrupados.length})`}
         </Text>
