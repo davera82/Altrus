@@ -191,7 +191,7 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: "center" },
   content: { paddingHorizontal: 32 },
-  logo: { width: 160, height: 50, alignSelf: "center", marginBottom: 24 },
+  logo: { width: 320, height: 100, alignSelf: "center", marginBottom: 24 },
   title: { fontSize: 28, fontFamily: "Inter_700Bold", textAlign: "center", marginBottom: 8 },
   subtitle: { fontSize: 15, fontFamily: "Inter_400Regular", textAlign: "center", marginBottom: 32 },
   errorBox: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(239,68,68,0.1)", padding: 12, borderRadius: 10, marginBottom: 16 },
