@@ -883,7 +883,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingBottom: 20, paddingHorizontal: 20 },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
-  headerLogo: { height: 83, width: 253, alignSelf: "flex-start" as const, marginBottom: 4 },
+  headerLogo: { height: 125, width: 380, alignSelf: "center" as const, marginBottom: 4 },
   headerStatsRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   profileBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.12)", justifyContent: "center", alignItems: "center" },
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
