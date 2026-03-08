@@ -890,7 +890,7 @@ const styles = StyleSheet.create({
   header: { paddingBottom: 20, paddingHorizontal: 20 },
   headerContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
   headerTitle: { fontSize: 26, color: "#FFFFFF", letterSpacing: -0.5 },
-  headerLogo: { height: 47, width: 143, marginRight: 12 },
+  headerLogo: { height: 83, width: 253, marginRight: 12 },
   headerSubtitle: { fontSize: 13, color: "#94A3B8", marginTop: 2 },
   headerStats: { flexDirection: "row", gap: 16 },
   headerStat: { alignItems: "center" },
