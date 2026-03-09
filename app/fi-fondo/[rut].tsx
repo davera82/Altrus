@@ -445,47 +445,20 @@ export default function FIFundDetailScreen() {
                 </View>
               </ScrollView>
               <View style={[st.retDateInfo, { borderTopColor: colors.separator }]}>
-                {returnsData.series.map((sr) => (
-                  <View key={sr.serie} style={st.retDateRow}>
+                {returnsData.series.length > 0 && returnsData.series[0].lastDate ? (
+                  <View style={st.retDateRow}>
                     <Ionicons name="calendar-outline" size={12} color={colors.textTertiary} />
                     <Text style={[st.returnsMeta, { color: colors.textTertiary }]}>
-                      {returnsData.series.length > 1 ? `${sr.serie}: ` : ""}Valor cuota al {sr.lastDate || "—"}
-                      {sr.valorCuota ? ` — $${sr.valorCuota.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}` : ""}
-                    </Text>
-                  </View>
-                ))}
-                {(() => {
-                  const firstSerie = returnsData.series[0];
-                  const pd = firstSerie?.periodDates;
-                  if (!pd || Object.keys(pd).length === 0) return null;
-                  const periodOrder = ["MTD", "YTD", "3M", "6M", "1A", "3A", "5A"];
-                  const entries = periodOrder
-                    .filter((k) => pd[k])
-                    .map((k) => `${k}: ${pd[k].fechaInicio} → ${pd[k].fechaFin}`);
-                  if (entries.length === 0) return null;
-                  return (
-                    <View style={st.retDateRow}>
-                      <Ionicons name="time-outline" size={12} color={colors.textTertiary} />
-                      <Text style={[st.returnsMeta, { color: colors.textTertiary }]}>
-                        {entries.join("  |  ")}
-                      </Text>
-                    </View>
-                  );
-                })()}
-                <View style={st.retDateRow}>
-                  <Ionicons name="shield-checkmark-outline" size={12} color={Colors.petrol} />
-                  <Text style={[st.returnsMeta, { color: Colors.petrol }]}>
-                    Retornos del Valor Cuota. No consideran dividendos
-                  </Text>
-                </View>
-                {returnsData.lastComputed ? (
-                  <View style={st.retDateRow}>
-                    <Ionicons name="time-outline" size={12} color={colors.textTertiary} />
-                    <Text style={[st.returnsMeta, { color: colors.textTertiary }]}>
-                      Calculado: {returnsData.lastComputed}
+                      Último valor cuota disponible: {returnsData.series[0].lastDate}
                     </Text>
                   </View>
                 ) : null}
+                <View style={st.retDateRow}>
+                  <Ionicons name="shield-checkmark-outline" size={12} color={Colors.petrol} />
+                  <Text style={[st.returnsMeta, { color: Colors.petrol }]}>
+                    Retornos del valor cuota. No consideran dividendos
+                  </Text>
+                </View>
               </View>
             </View>
           ) : (
@@ -530,23 +503,6 @@ export default function FIFundDetailScreen() {
                 </View>
               </View>
             ))}
-            <View style={[st.disclaimerBox, { backgroundColor: isDark ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.02)", borderColor: colors.separator }]}>
-              <Ionicons name="information-circle-outline" size={14} color={colors.textTertiary} style={{ marginTop: 2 }} />
-              <View style={{ flex: 1 }}>
-                <Text style={[st.disclaimerTitle, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
-                  Metodología de Estimación de Dividendos
-                </Text>
-                <Text style={[st.disclaimerText, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-                  La información referente a la distribución de dividendos, fechas de pago y factores de ajuste ha sido generada mediante un modelo cuantitativo de estimación propio. Estos datos no provienen de reportes oficiales emitidos por las Administradoras de Fondos ni por entidades reguladoras, y deben utilizarse estrictamente con fines referenciales o de análisis preliminar.
-                </Text>
-                <Text style={[st.disclaimerText, { color: colors.textTertiary, fontFamily: "Inter_400Regular", marginTop: 6 }]}>
-                  Se identifican los días de pago buscando caídas abruptas en el valor cuota que rompen estadísticamente con la inercia del mercado, utilizando un análisis de Z-Score combinado con filtros de magnitud absoluta. Para aislar el porcentaje exacto, el modelo neutraliza el efecto del mercado interpolando la rentabilidad en los días hábiles adyacentes.
-                </Text>
-                <Text style={[st.disclaimerText, { color: colors.textTertiary, fontFamily: "Inter_400Regular", marginTop: 6 }]}>
-                  Los resultados están sujetos a margen de error por redondeo de decimales publicados, posibles falsos positivos en escenarios de estrés extremo del mercado, y sesgo de interpolación. Para fines contables, tributarios o de auditoría, remítase a los certificados oficiales de la respectiva administradora del fondo.
-                </Text>
-              </View>
-            </View>
           </SectionCard>
         )}
 
