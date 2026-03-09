@@ -12,8 +12,7 @@ import {
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { getApiUrl } from "@/lib/query-client";
-import { fetch } from "expo/fetch";
+import { apiRequest } from "@/lib/query-client";
 
 const Colors = {
   navy: "#0A1628",
@@ -47,18 +46,17 @@ export default function ForgotPasswordScreen() {
     setError("");
     setLoading(true);
     try {
-      const baseUrl = getApiUrl();
-      const url = new URL("/api/auth/forgot-password", baseUrl);
-      const res = await fetch(url.toString(), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
-      });
+      const res = await apiRequest("POST", "/api/auth/forgot-password", { email: email.trim() });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error");
       setSent(true);
     } catch (e: any) {
-      setError(e.message || "Error al enviar solicitud");
+      const msg = e.message || "";
+      if (msg.includes("Load failed") || msg.includes("Network") || msg.includes("fetch")) {
+        setError("Error de conexión. Verifica tu conexión a internet e intenta nuevamente.");
+      } else {
+        setError(msg || "Error al enviar solicitud");
+      }
     } finally {
       setLoading(false);
     }
