@@ -46,13 +46,11 @@ export default function ForgotPasswordScreen() {
     setError("");
     setLoading(true);
     try {
-      const res = await apiRequest("POST", "/api/auth/forgot-password", { email: email.trim() });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Error");
+      await apiRequest("POST", "/api/auth/forgot-password", { email: email.trim() });
       setSent(true);
     } catch (e: any) {
       const msg = e.message || "";
-      if (msg.includes("Load failed") || msg.includes("Network") || msg.includes("fetch")) {
+      if (msg.includes("Load failed") || msg.includes("Network request failed")) {
         setError("Error de conexión. Verifica tu conexión a internet e intenta nuevamente.");
       } else {
         setError(msg || "Error al enviar solicitud");
