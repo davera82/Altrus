@@ -1,5 +1,6 @@
 import express from "express";
 import type { Request, Response, NextFunction } from "express";
+import compression from "compression";
 import { registerRoutes, prefetchAllCarteras } from "./routes";
 import { startScheduler } from "./ffmm-fetcher";
 import { initFIFetcher } from "./fi-fetcher";
@@ -392,6 +393,7 @@ function setupErrorHandler(app: express.Application) {
 
 (async () => {
   setupCors(app);
+  app.use(compression());
   setupBodyParsing(app);
   setupRequestLogging(app);
 

@@ -89,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(userData);
         setToken(stored);
         loginRevenueCat(userData.id);
-        queryClient.clear();
+        queryClient.invalidateQueries();
       } else {
         await removeToken();
         setAuthToken(null);
