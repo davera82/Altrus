@@ -395,22 +395,24 @@ export async function calculateTWR(
 
   if (dailyValues.length < 2) { audit.push("ERROR: Not enough daily values"); return null; }
 
-  const currentCuota = dailyValues[dailyValues.length - 1].cuota;
+  const lastDailyEntry = dailyValues[dailyValues.length - 1];
+  const currentCuota = lastDailyEntry.cuota;
+  const lastDataDate = lastDailyEntry.date;
   const sinceInception = Math.round(((currentCuota / 100) - 1) * 10000) / 100;
   audit.push(`--- RESULTS ---`);
   audit.push(`Final VC: ${currentCuota.toFixed(4)}, Since inception: ${sinceInception.toFixed(2)}%`);
-  audit.push(`Daily values count: ${dailyValues.length}`);
-  audit.push(`Last portfolio value: ${dailyValues[dailyValues.length - 1].portfolioValue.toFixed(2)}`);
+  audit.push(`Daily values count: ${dailyValues.length}, Last data date: ${lastDataDate}`);
+  audit.push(`Last portfolio value: ${lastDailyEntry.portfolioValue.toFixed(2)}`);
 
-  const nowCL = new Date(todayChile() + "T12:00:00");
+  const refDate = new Date(lastDataDate + "T12:00:00");
   const periodDates: Record<string, string> = {
-    mtd: localDateStr(new Date(nowCL.getFullYear(), nowCL.getMonth(), 0)),
-    ytd: `${nowCL.getFullYear() - 1}-12-31`,
-    m3: localDateStr(new Date(new Date(nowCL).setMonth(nowCL.getMonth() - 3))),
-    m6: localDateStr(new Date(new Date(nowCL).setMonth(nowCL.getMonth() - 6))),
-    y1: localDateStr(new Date(new Date(nowCL).setFullYear(nowCL.getFullYear() - 1))),
-    y3: localDateStr(new Date(new Date(nowCL).setFullYear(nowCL.getFullYear() - 3))),
-    y5: localDateStr(new Date(new Date(nowCL).setFullYear(nowCL.getFullYear() - 5))),
+    mtd: localDateStr(new Date(refDate.getFullYear(), refDate.getMonth(), 0)),
+    ytd: `${refDate.getFullYear() - 1}-12-31`,
+    m3: localDateStr(new Date(new Date(refDate).setMonth(refDate.getMonth() - 3))),
+    m6: localDateStr(new Date(new Date(refDate).setMonth(refDate.getMonth() - 6))),
+    y1: localDateStr(new Date(new Date(refDate).setFullYear(refDate.getFullYear() - 1))),
+    y3: localDateStr(new Date(new Date(refDate).setFullYear(refDate.getFullYear() - 3))),
+    y5: localDateStr(new Date(new Date(refDate).setFullYear(refDate.getFullYear() - 5))),
   };
 
   const periodReturns: Record<string, number | null> = {};

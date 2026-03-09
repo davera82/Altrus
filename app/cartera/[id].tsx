@@ -141,8 +141,8 @@ function todayLocal(): string {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
 
-function getReturnPeriodRange(key: string, inceptionDate: string | null): string {
-  const now = new Date();
+function getReturnPeriodRange(key: string, inceptionDate: string | null, lastDataDate?: string | null): string {
+  const now = lastDataDate ? new Date(lastDataDate + "T12:00:00") : new Date();
   const fmtD = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(2)}`;
   const endStr = fmtD(now);
   let start: Date;
@@ -799,7 +799,7 @@ export default function PortfolioDetailScreen() {
           <View style={styles.returnsGrid}>
             {activeReturnPeriods.map((p) => {
               const val = activeReturns[p.key];
-              const dateRange = getReturnPeriodRange(p.key, portfolio.inceptionDate);
+              const dateRange = getReturnPeriodRange(p.key, portfolio.inceptionDate, twrData?.lastDataDate);
               return (
                 <View key={p.key} style={[styles.returnCell, { borderColor: colors.separator }]}>
                   <Text style={[styles.returnLabel, { color: colors.textSecondary }]}>{p.label}</Text>
