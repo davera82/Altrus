@@ -694,10 +694,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/portfolios/:id", async (req, res) => {
+  app.get("/api/portfolios/:id", authRequired, async (req: AuthRequest, res) => {
     try {
       const portfolio = await storage.getPortfolio(req.params.id);
       if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+      if (portfolio.userId !== req.userId) return res.status(403).json({ error: "Sin acceso a esta cartera" });
       const holdings = await storage.getHoldings(portfolio.id);
 
       let data;
@@ -713,12 +714,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let dolarObservado: number | null = null;
       try {
-        const mkt = await getMarketData();
-        for (const sec of mkt.sections) {
-          for (const q of (sec.items || sec.quotes || [])) {
-            if (q.symbol === "DOLAR_OBS") { dolarObservado = q.price; break; }
+        const mktPromise = getMarketData();
+        const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000));
+        const mkt = await Promise.race([mktPromise, timeoutPromise]);
+        if (mkt && mkt.sections) {
+          for (const sec of mkt.sections) {
+            for (const q of (sec.items || sec.quotes || [])) {
+              if (q.symbol === "DOLAR_OBS") { dolarObservado = q.price; break; }
+            }
+            if (dolarObservado) break;
           }
-          if (dolarObservado) break;
         }
       } catch {}
 
@@ -1246,10 +1251,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/portfolios/:id/twr", async (req, res) => {
+  app.get("/api/portfolios/:id/twr", authRequired, async (req: AuthRequest, res) => {
     try {
       const portfolio = await storage.getPortfolio(req.params.id);
       if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+      if (portfolio.userId !== req.userId) return res.status(403).json({ error: "Sin acceso a esta cartera" });
 
       let data;
       data = await getFFMMData();
@@ -1300,8 +1306,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/portfolios/:id", async (req, res) => {
+  app.put("/api/portfolios/:id", authRequired, async (req: AuthRequest, res) => {
     try {
+      const portfolio = await storage.getPortfolio(req.params.id);
+      if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+      if (portfolio.userId !== req.userId) return res.status(403).json({ error: "Sin acceso a esta cartera" });
       const { name, description, inceptionDate, currency } = req.body;
       const updateData: any = {};
       if (name !== undefined) updateData.name = name;
@@ -1316,8 +1325,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/portfolios/:id", async (req, res) => {
+  app.delete("/api/portfolios/:id", authRequired, async (req: AuthRequest, res) => {
     try {
+      const portfolio = await storage.getPortfolio(req.params.id);
+      if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+      if (portfolio.userId !== req.userId) return res.status(403).json({ error: "Sin acceso a esta cartera" });
       const deleted = await storage.deletePortfolio(req.params.id);
       if (!deleted) return res.status(404).json({ error: "Cartera no encontrada" });
       res.json({ success: true });
@@ -1352,8 +1364,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/portfolios/:id/holdings", async (req, res) => {
+  app.post("/api/portfolios/:id/holdings", authRequired, async (req: AuthRequest, res) => {
     try {
+      const portfolio = await storage.getPortfolio(req.params.id);
+      if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+      if (portfolio.userId !== req.userId) return res.status(403).json({ error: "Sin acceso a esta cartera" });
       const { foRun, serie, purchaseDate, amountInvested, units, valorCuota, notes } = req.body;
       if (!foRun || !serie || !purchaseDate) {
         return res.status(400).json({ error: "foRun, serie y purchaseDate son requeridos" });
@@ -1424,8 +1439,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/portfolios/:id/holdings/:holdingId", async (req, res) => {
+  app.delete("/api/portfolios/:id/holdings/:holdingId", authRequired, async (req: AuthRequest, res) => {
     try {
+      const portfolio = await storage.getPortfolio(req.params.id);
+      if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+      if (portfolio.userId !== req.userId) return res.status(403).json({ error: "Sin acceso a esta cartera" });
       const deleted = await storage.removeHolding(req.params.holdingId);
       if (!deleted) return res.status(404).json({ error: "Fondo no encontrado en cartera" });
       res.json({ success: true });
@@ -1434,8 +1452,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/portfolios/:id/holdings/:holdingId/redeem", async (req, res) => {
+  app.post("/api/portfolios/:id/holdings/:holdingId/redeem", authRequired, async (req: AuthRequest, res) => {
     try {
+      const portfolio = await storage.getPortfolio(req.params.id);
+      if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+      if (portfolio.userId !== req.userId) return res.status(403).json({ error: "Sin acceso a esta cartera" });
       const { amount, units, valorCuota, date, notes } = req.body;
       if (!date) {
         return res.status(400).json({ error: "date es requerido" });
@@ -1507,10 +1528,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/portfolios/:id/transactions", async (req, res) => {
+  app.get("/api/portfolios/:id/transactions", authRequired, async (req: AuthRequest, res) => {
     try {
       const portfolio = await storage.getPortfolio(req.params.id);
       if (!portfolio) return res.status(404).json({ error: "Cartera no encontrada" });
+      if (portfolio.userId !== req.userId) return res.status(403).json({ error: "Sin acceso a esta cartera" });
 
       const fromDate = req.query.from as string | undefined;
       const toDate = req.query.to as string | undefined;

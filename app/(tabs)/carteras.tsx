@@ -108,7 +108,7 @@ export default function CarterasScreen() {
   const renderPortfolio = ({ item }: { item: PortfolioSummary }) => (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
-      onPress={() => router.push(`/cartera/${item.id}`)}
+      onPress={() => router.push({ pathname: `/cartera/${item.id}`, params: { name: item.name } })}
       activeOpacity={0.7}
       accessibilityLabel={`Cartera ${item.name}, ${item.holdingsCount} fondos`}
       accessibilityRole="button"

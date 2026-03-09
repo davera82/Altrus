@@ -196,7 +196,7 @@ function fmtPct(val: number | null): string {
 
 
 export default function PortfolioDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, name: routeName } = useLocalSearchParams<{ id: string; name?: string }>();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
@@ -617,11 +617,27 @@ export default function PortfolioDetailScreen() {
     }
   }, [txFrom, txTo, id]);
 
+  const headerName = data?.portfolio?.name || (typeof routeName === "string" ? routeName : "") || "Cartera";
+
   if (isLoading && !data) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
-        <ActivityIndicator size="large" color={Colors.petrol} style={{ marginTop: 100 }} />
+        <View style={[styles.header, { backgroundColor: colors.headerBg, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
+          <View style={styles.headerRow}>
+            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Volver" accessibilityRole="button">
+              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+            <View style={styles.headerTitleWrap}>
+              <Text style={styles.headerTitle} numberOfLines={1}>{headerName}</Text>
+              <Text style={styles.headerSub}>Cargando...</Text>
+            </View>
+            <View style={styles.gearBtn}>
+              <Ionicons name="settings-outline" size={20} color="rgba(255,255,255,0.4)" />
+            </View>
+          </View>
+        </View>
+        <ActivityIndicator size="large" color={Colors.petrol} style={{ marginTop: 60 }} />
       </View>
     );
   }
@@ -630,6 +646,19 @@ export default function PortfolioDetailScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
+        <View style={[styles.header, { backgroundColor: colors.headerBg, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
+          <View style={styles.headerRow}>
+            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Volver" accessibilityRole="button">
+              <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+            <View style={styles.headerTitleWrap}>
+              <Text style={styles.headerTitle} numberOfLines={1}>{headerName}</Text>
+            </View>
+            <View style={styles.gearBtn}>
+              <Ionicons name="settings-outline" size={20} color="rgba(255,255,255,0.4)" />
+            </View>
+          </View>
+        </View>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 32 }}>
           <Ionicons name="warning-outline" size={48} color={colors.textTertiary} />
           <Text style={{ color: colors.text, fontSize: 18, fontFamily: "Inter_600SemiBold", marginTop: 16, textAlign: "center" }}>
