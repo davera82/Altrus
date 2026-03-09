@@ -11,7 +11,7 @@ function todayChile(): string {
 function localDateStr(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
-import { getFFMMData, getAGFList, getCategoriaList, getCategoriaDetalleList } from "./ffmm-fetcher";
+import { getFFMMData, getAGFList, getCategoriaList, getCategoriaDetalleList, getFechaCierre } from "./ffmm-fetcher";
 import { fetchCarteraForFund, getCachedCartera, fetchCarteraBatch, setFundNameMap, setFundCurrencyMap } from "./ffmm-cartera";
 import { getFolletoUrl } from "./cmf-folleto-fetcher";
 import { getMarketData } from "./market-data-fetcher";
@@ -259,9 +259,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalFondosUnicos: new Set(data.map((f) => f.foRun)).size,
         totalAGFs: agfs.length,
         fechaReporte: fechaFormatted,
-        fechaCierre: fechaValorCuotaFormatted || fechaCierreFormatted || fechaFormatted,
+        fechaCierre: getFechaCierre() || fechaValorCuotaFormatted || fechaCierreFormatted || fechaFormatted,
         fechaRaw: fechaReporte,
-        fechaValorCuota: fechaValorCuotaFormatted || undefined,
+        fechaValorCuota: getFechaCierre() || fechaValorCuotaFormatted || undefined,
         fechaStats: fechaStatsFormatted || undefined,
         source,
       });

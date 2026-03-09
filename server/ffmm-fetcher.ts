@@ -9,6 +9,7 @@ const CACHE_TTL = 60 * 60 * 1000;
 const STALE_CACHE_TTL = 24 * 60 * 60 * 1000;
 
 let cachedData: CMFFondo[] | null = null;
+let cachedFechaCierre: string | null = null;
 let lastFetchTime = 0;
 let scheduledRefreshTimer: NodeJS.Timeout | null = null;
 
@@ -76,6 +77,8 @@ interface FIFund {
 }
 
 interface FIRentabilidadesResponse {
+  fecha_cierre?: string;
+  last_computed?: string;
   funds: Record<string, {
     rut: string;
     name: string;
@@ -182,12 +185,19 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
   }
 
   let rentLastComputedDate = "";
-  if (rentResponse && (rentResponse as any).last_computed) {
-    const lc = (rentResponse as any).last_computed as string;
+  if (rentResponse?.last_computed) {
+    const lc = rentResponse.last_computed;
     const dateMatch = lc.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (dateMatch) {
       rentLastComputedDate = `${dateMatch[3]}/${dateMatch[2]}/${dateMatch[1]}`;
     }
+  }
+
+  if (rentResponse?.fecha_cierre) {
+    cachedFechaCierre = rentResponse.fecha_cierre;
+    console.log(`[FFMM] fecha_cierre from API: ${cachedFechaCierre}`);
+  } else {
+    cachedFechaCierre = rentLastComputedDate || null;
   }
 
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -314,6 +324,10 @@ function isWithinActiveWindow(): boolean {
   return h >= PEAK_START && h < MIDDAY_END;
 }
 
+export function getFechaCierre(): string | null {
+  return cachedFechaCierre;
+}
+
 export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
   if (!forceRefresh && cachedData && cachedData.length > 0 && (Date.now() - lastFetchTime < CACHE_TTL)) {
     return cachedData;
@@ -326,10 +340,14 @@ export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
       if (cacheAge < CACHE_TTL) {
         const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
         const parsed = JSON.parse(jsonData);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          cachedData = parsed;
+        const entries = Array.isArray(parsed) ? parsed : parsed?.data;
+        if (Array.isArray(entries) && entries.length > 0) {
+          cachedData = entries;
+          if (!Array.isArray(parsed) && parsed?.fechaCierre) {
+            cachedFechaCierre = parsed.fechaCierre;
+          }
           lastFetchTime = Date.now();
-          console.log(`[FFMM] Loaded ${cachedData!.length} entries from file cache`);
+          console.log(`[FFMM] Loaded ${cachedData!.length} entries from file cache (fechaCierre: ${cachedFechaCierre})`);
           return cachedData!;
         } else {
           console.warn(`[FFMM] File cache is empty, ignoring and fetching fresh data`);
@@ -342,11 +360,11 @@ export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
     cachedData = await fetchAllFFMMData();
     lastFetchTime = Date.now();
     if (cachedData.length > 0) {
-      fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
+      fs.writeFileSync(CACHE_JSON, JSON.stringify({ data: cachedData, fechaCierre: cachedFechaCierre }));
     } else {
       console.warn("[FFMM] Fetched 0 entries, not overwriting cache file");
     }
-    console.log(`[FFMM] Fetched and cached ${cachedData.length} fund entries from FI-API`);
+    console.log(`[FFMM] Fetched and cached ${cachedData.length} fund entries from FI-API (fechaCierre: ${cachedFechaCierre})`);
     return cachedData;
   } catch (err) {
     console.error("[FFMM] Error fetching FI-API data:", err);
@@ -358,11 +376,15 @@ export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
         if (cacheAge < STALE_CACHE_TTL) {
           const jsonData = fs.readFileSync(CACHE_JSON, "utf-8");
           const parsed = JSON.parse(jsonData);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            cachedData = parsed;
+          const entries = Array.isArray(parsed) ? parsed : parsed?.data;
+          if (Array.isArray(entries) && entries.length > 0) {
+            cachedData = entries;
+            if (!Array.isArray(parsed) && parsed?.fechaCierre) {
+              cachedFechaCierre = parsed.fechaCierre;
+            }
             lastFetchTime = Date.now();
             const ageMin = Math.round(cacheAge / 60000);
-            console.log(`[FFMM] Falling back to stale file cache (${cachedData!.length} entries, ${ageMin}min old)`);
+            console.log(`[FFMM] Falling back to stale file cache (${cachedData!.length} entries, ${ageMin}min old, fechaCierre: ${cachedFechaCierre})`);
             return cachedData!;
           }
         }
@@ -379,9 +401,9 @@ async function scheduledRefresh() {
   console.log(`[FFMM-Scheduler] Triggered refresh at ${chile.toLocaleString("es-CL")}`);
   try {
     cachedData = await fetchAllFFMMData();
-    fs.writeFileSync(CACHE_JSON, JSON.stringify(cachedData));
+    fs.writeFileSync(CACHE_JSON, JSON.stringify({ data: cachedData, fechaCierre: cachedFechaCierre }));
     lastFetchTime = Date.now();
-    console.log(`[FFMM-Scheduler] Refreshed ${cachedData.length} fund entries`);
+    console.log(`[FFMM-Scheduler] Refreshed ${cachedData.length} fund entries (fechaCierre: ${cachedFechaCierre})`);
   } catch (err: any) {
     console.error("[FFMM-Scheduler] Refresh failed:", err.message);
   }
