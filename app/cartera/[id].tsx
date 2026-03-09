@@ -180,8 +180,8 @@ function fmtCurrency(val: number, currency: string = "CLP"): string {
   const sign = val < 0 ? "-" : "";
   if (currency === "USD") {
     const abs = Math.abs(val);
-    const formatted = abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return `${sign}$${formatted}`;
+    const formatted = abs.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${sign}US$ ${formatted}`;
   }
   const abs = Math.abs(Math.round(val));
   const formatted = abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -191,7 +191,11 @@ function fmtCurrency(val: number, currency: string = "CLP"): string {
 function fmtPct(val: number | null): string {
   if (val == null || !isFinite(val) || isNaN(val)) return "—";
   const sign = val > 0 ? "+" : "";
-  return `${sign}${val.toFixed(2)}%`;
+  return `${sign}${val.toFixed(2).replace(".", ",")}%`;
+}
+
+function parseLocalNum(s: string): number {
+  return parseFloat(s.replace(/\./g, "").replace(",", "."));
 }
 
 
@@ -381,7 +385,7 @@ export default function PortfolioDetailScreen() {
 
   const handleAddFund = useCallback(() => {
     if (!selectedFoRun || !selectedSerie || !purchaseDate || !cuotas || !fetchedVC) return;
-    const parsedCuotas = parseFloat(cuotas);
+    const parsedCuotas = parseLocalNum(cuotas);
     if (isNaN(parsedCuotas) || parsedCuotas <= 0) return;
     addHoldingMutation.mutate({
       foRun: selectedFoRun,
@@ -426,7 +430,7 @@ export default function PortfolioDetailScreen() {
 
   const computedMonto = useMemo(() => {
     if (!fetchedVC || !cuotas) return null;
-    const c = parseFloat(cuotas);
+    const c = parseLocalNum(cuotas);
     if (isNaN(c) || c <= 0) return null;
     return c * fetchedVC.price;
   }, [fetchedVC, cuotas]);
@@ -576,14 +580,14 @@ export default function PortfolioDetailScreen() {
 
   const redeemComputedMonto = useMemo(() => {
     if (!redeemVC || !redeemCuotas) return null;
-    const c = parseFloat(redeemCuotas);
+    const c = parseLocalNum(redeemCuotas);
     if (isNaN(c) || c <= 0) return null;
     return c * redeemVC.price;
   }, [redeemVC, redeemCuotas]);
 
   const redeemCuotasValid = useMemo(() => {
     if (!redeemCuotas) return true;
-    const c = parseFloat(redeemCuotas);
+    const c = parseLocalNum(redeemCuotas);
     if (isNaN(c) || c <= 0) return false;
     if (redeemAvailableUnits != null) {
       return c <= redeemAvailableUnits * 1.001;
@@ -593,7 +597,7 @@ export default function PortfolioDetailScreen() {
 
   const handleRedeem = useCallback(() => {
     if (!redeemHoldingId || !redeemCuotas || !redeemDate || !redeemVC) return;
-    const c = parseFloat(redeemCuotas);
+    const c = parseLocalNum(redeemCuotas);
     if (isNaN(c) || c <= 0) return;
     if (redeemAvailableUnits != null && c > redeemAvailableUnits * 1.001) {
       setRedeemError("Cantidad de cuotas excede el saldo disponible");
@@ -747,7 +751,7 @@ export default function PortfolioDetailScreen() {
       <View style={[styles.hbarTrack, { backgroundColor: isDark ? "#1E3050" : "#E2E8F0" }]}>
         <View style={[styles.hbarFill, { width: `${Math.min(pct, 100)}%`, backgroundColor: color }]} />
       </View>
-      <Text style={[styles.hbarPct, { color: colors.text }]}>{pct.toFixed(1)}%</Text>
+      <Text style={[styles.hbarPct, { color: colors.text }]}>{pct.toFixed(1).replace(".", ",")}%</Text>
     </View>
   );
 
@@ -766,7 +770,7 @@ export default function PortfolioDetailScreen() {
             <Text style={styles.headerTitle} numberOfLines={1}>{portfolio.name}</Text>
             <Text style={styles.headerSub}>
               {metrics.holdingsCount} fondo{metrics.holdingsCount !== 1 ? "s" : ""}
-              {metrics.dolarObservado ? ` · USD ${metrics.dolarObservado.toFixed(0)}` : ""}
+              {metrics.dolarObservado ? ` · USD ${Math.round(metrics.dolarObservado).toLocaleString("es-CL")}` : ""}
             </Text>
           </View>
           <TouchableOpacity onPress={handleOpenAdmin} style={styles.gearBtn} accessibilityLabel="Opciones de cartera" accessibilityRole="button">
@@ -814,7 +818,7 @@ export default function PortfolioDetailScreen() {
                 <Text style={[styles.fxYtdLabel, { color: colors.textSecondary }]}>Valor Cuota</Text>
               </View>
               <Text style={[styles.fxYtdValue, { color: Colors.petrol }]}>
-                {twrData.currentCuota.toFixed(2)}
+                {twrData.currentCuota.toFixed(2).replace(".", ",")}
               </Text>
             </View>
           )}
@@ -980,7 +984,7 @@ export default function PortfolioDetailScreen() {
                               ]} />
                             </View>
                             <Text style={[styles.divBarVal, { color: isPos ? colors.positive : colors.negative }]}>
-                              {bar.value >= 0 ? "+" : ""}{bar.value.toFixed(2)}%
+                              {bar.value >= 0 ? "+" : ""}{bar.value.toFixed(2).replace(".", ",")}%
                             </Text>
                           </View>
                         </View>
@@ -991,14 +995,14 @@ export default function PortfolioDetailScreen() {
                         <View style={styles.contribFooterItem}>
                           <Text style={[styles.contribFooterLabel, { color: colors.textSecondary }]}>Σ Fondos</Text>
                           <Text style={[styles.contribFooterVal, { color: (customReturns.consolidated?.assetContribution ?? 0) >= 0 ? colors.positive : colors.negative }]}>
-                            {(customReturns.consolidated?.assetContribution ?? 0) >= 0 ? "+" : ""}{(customReturns.consolidated?.assetContribution ?? 0).toFixed(2)}%
+                            {(customReturns.consolidated?.assetContribution ?? 0) >= 0 ? "+" : ""}{(customReturns.consolidated?.assetContribution ?? 0).toFixed(2).replace(".", ",")}%
                           </Text>
                         </View>
                         {fxTotal !== 0 && (
                           <View style={styles.contribFooterItem}>
                             <Text style={[styles.contribFooterLabel, { color: colors.textSecondary }]}>FX</Text>
                             <Text style={[styles.contribFooterVal, { color: fxTotal >= 0 ? colors.positive : colors.negative }]}>
-                              {fxTotal >= 0 ? "+" : ""}{fxTotal.toFixed(2)}%
+                              {fxTotal >= 0 ? "+" : ""}{fxTotal.toFixed(2).replace(".", ",")}%
                             </Text>
                           </View>
                         )}
@@ -1023,7 +1027,7 @@ export default function PortfolioDetailScreen() {
                         <Text style={[styles.customHoldingName, { color: colors.text }]} numberOfLines={1}>{h.nombre}</Text>
                         <Text style={[styles.customHoldingMeta, { color: colors.textSecondary }]}>
                           Serie {h.serie} · {h.moneda}
-                          {h.startPrice != null && h.endPrice != null ? ` · ${h.startPrice.toFixed(2)} → ${h.endPrice.toFixed(2)}` : ""}
+                          {h.startPrice != null && h.endPrice != null ? ` · ${h.startPrice.toFixed(2).replace(".", ",")} → ${h.endPrice.toFixed(2).replace(".", ",")}` : ""}
                         </Text>
                       </View>
                       <View style={styles.customHoldingReturns}>
@@ -1050,13 +1054,13 @@ export default function PortfolioDetailScreen() {
             <View style={styles.riskItem}>
               <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>TAC Pond.</Text>
               <Text style={[styles.riskValue, { color: colors.warning }]}>
-                {metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"}
+                {metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2).replace(".", ",")}%` : "—"}
               </Text>
             </View>
             <View style={styles.riskItem}>
               <Text style={[styles.riskLabel, { color: colors.textSecondary }]}>Vol. Real</Text>
               <Text style={[styles.riskValue, { color: colors.text }]}>
-                {realVolatility != null ? `${realVolatility.toFixed(2)}%` : "—"}
+                {realVolatility != null ? `${realVolatility.toFixed(2).replace(".", ",")}%` : "—"}
               </Text>
             </View>
           </View>
@@ -1147,7 +1151,7 @@ export default function PortfolioDetailScreen() {
                   <Text style={[styles.rankText, { color: i < 3 ? "#FFF" : colors.textSecondary }]}>{i + 1}</Text>
                 </View>
                 <Text style={[styles.topHoldingName, { color: colors.text }]} numberOfLines={1}>{th.nombre}</Text>
-                <Text style={[styles.topHoldingPct, { color: colors.textSecondary }]}>{th.pct.toFixed(1)}%</Text>
+                <Text style={[styles.topHoldingPct, { color: colors.textSecondary }]}>{th.pct.toFixed(1).replace(".", ",")}%</Text>
               </View>
             ))}
           </SectionCard>
@@ -1177,7 +1181,7 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.tableCell, styles.tableSerieCol, { color: colors.textSecondary }]}>{h.serie}</Text>
                     <Text style={[styles.tableCell, styles.tableCol, { color: colors.textSecondary }]}>{h.moneda}</Text>
                     <Text style={[styles.tableCell, styles.tableColSm, { color: colors.textSecondary }]}>
-                      {h.weightPct != null ? `${h.weightPct.toFixed(1)}%` : "—"}
+                      {h.weightPct != null ? `${h.weightPct.toFixed(1).replace(".", ",")}%` : "—"}
                     </Text>
                     {metrics.applicableReturnPeriods.map((p) => {
                       const val = h[p.key];
@@ -1187,9 +1191,9 @@ export default function PortfolioDetailScreen() {
                         </Text>
                       );
                     })}
-                    <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning }]}>{h.tac != null ? `${h.tac.toFixed(2)}%` : "—"}</Text>
+                    <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning }]}>{h.tac != null ? `${h.tac.toFixed(2).replace(".", ",")}%` : "—"}</Text>
                     <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.srri != null ? `${h.srri}/7` : "—"}</Text>
-                    <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.volatilidad != null ? `${h.volatilidad.toFixed(1)}%` : "—"}</Text>
+                    <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>{h.volatilidad != null ? `${h.volatilidad.toFixed(1).replace(".", ",")}%` : "—"}</Text>
                   </View>
                 );
               })}
@@ -1209,11 +1213,11 @@ export default function PortfolioDetailScreen() {
                   );
                 })}
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.warning, fontFamily: "Inter_700Bold" }]}>
-                  {metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2)}%` : "—"}
+                  {metrics.weightedTac != null ? `${metrics.weightedTac.toFixed(2).replace(".", ",")}%` : "—"}
                 </Text>
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.text }]}>—</Text>
                 <Text style={[styles.tableCell, styles.tableCol, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-                  {realVolatility != null ? `${realVolatility.toFixed(1)}%` : "—"}
+                  {realVolatility != null ? `${realVolatility.toFixed(1).replace(".", ",")}%` : "—"}
                 </Text>
               </View>
             </View>
@@ -1249,7 +1253,7 @@ export default function PortfolioDetailScreen() {
                   </View>
                   <View style={styles.holdingStat}>
                     <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>Peso</Text>
-                    <Text style={[styles.holdingStatVal, { color: colors.text }]}>{h.weightPct != null ? `${h.weightPct.toFixed(1)}%` : "—"}</Text>
+                    <Text style={[styles.holdingStatVal, { color: colors.text }]}>{h.weightPct != null ? `${h.weightPct.toFixed(1).replace(".", ",")}%` : "—"}</Text>
                   </View>
                   <View style={styles.holdingStat}>
                     <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>
@@ -1261,7 +1265,7 @@ export default function PortfolioDetailScreen() {
                   </View>
                   <View style={styles.holdingStat}>
                     <Text style={[styles.holdingStatLabel, { color: colors.textTertiary }]}>TAC</Text>
-                    <Text style={[styles.holdingStatVal, { color: colors.warning }]}>{h.tac != null ? `${h.tac.toFixed(2)}%` : "—"}</Text>
+                    <Text style={[styles.holdingStatVal, { color: colors.warning }]}>{h.tac != null ? `${h.tac.toFixed(2).replace(".", ",")}%` : "—"}</Text>
                   </View>
                 </View>
               </View>
@@ -1508,7 +1512,7 @@ export default function PortfolioDetailScreen() {
                     <Text style={{ color: colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Valor Cuota al {new Date(fetchedVC.date + "T12:00:00").toLocaleDateString("es-CL")}</Text>
                     <Text style={{ color: Colors.petrol, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
                       {(selectedFund?.series.find(s => s.serie === selectedSerie)?.moneda || selectedFund?.moneda || "CLP") === "USD"
-                        ? `US$ ${fetchedVC.price.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
+                        ? `US$ ${fetchedVC.price.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
                         : `$ ${fetchedVC.price.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`}
                     </Text>
                   </View>
@@ -1517,11 +1521,11 @@ export default function PortfolioDetailScreen() {
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Cantidad de Cuotas</Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: colors.searchBg, borderColor: colors.searchBorder, color: colors.text, opacity: fetchedVC ? 1 : 0.5 }]}
-                  placeholder="Ej: 150.5432"
+                  placeholder="Ej: 150,5432"
                   placeholderTextColor={colors.textTertiary}
                   value={cuotas}
-                  onChangeText={setCuotas}
-                  keyboardType="numeric"
+                  onChangeText={(t) => setCuotas(t.replace(".", ","))}
+                  keyboardType="decimal-pad"
                   editable={!!fetchedVC}
                 />
 
@@ -1530,7 +1534,7 @@ export default function PortfolioDetailScreen() {
                     <Text style={{ color: colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Monto de la Operación</Text>
                     <Text style={{ color: isDark ? "#60A5FA" : "#1D4ED8", fontSize: 18, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
                       {(selectedFund?.series.find(s => s.serie === selectedSerie)?.moneda || selectedFund?.moneda || "CLP") === "USD"
-                        ? `US$ ${computedMonto.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        ? `US$ ${computedMonto.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                         : `$ ${Math.round(computedMonto).toLocaleString("es-CL")}`}
                     </Text>
                     <Text style={{ color: colors.textTertiary, fontSize: 10, marginTop: 2 }}>
@@ -1729,7 +1733,7 @@ export default function PortfolioDetailScreen() {
                           <Text style={{ color: colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Valor Cuota al {new Date(redeemVC.date + "T12:00:00").toLocaleDateString("es-CL")}</Text>
                           <Text style={{ color: Colors.petrol, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
                             {redeemHolding.moneda === "USD"
-                              ? `US$ ${redeemVC.price.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
+                              ? `US$ ${redeemVC.price.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`
                               : `$ ${redeemVC.price.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`}
                           </Text>
                         </View>
@@ -1764,9 +1768,9 @@ export default function PortfolioDetailScreen() {
                           opacity: redeemVC ? 1 : 0.5,
                         }]}
                         value={redeemCuotas}
-                        onChangeText={(t) => { setRedeemCuotas(t); setRedeemError(""); }}
-                        keyboardType="numeric"
-                        placeholder="Ej: 150.5432"
+                        onChangeText={(t) => { setRedeemCuotas(t.replace(".", ",")); setRedeemError(""); }}
+                        keyboardType="decimal-pad"
+                        placeholder="Ej: 150,5432"
                         placeholderTextColor={colors.textTertiary}
                         editable={!!redeemVC}
                       />
@@ -1781,7 +1785,7 @@ export default function PortfolioDetailScreen() {
                           <Text style={{ color: colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Monto del Rescate</Text>
                           <Text style={{ color: colors.negative, fontSize: 18, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
                             {redeemHolding.moneda === "USD"
-                              ? `US$ ${redeemComputedMonto.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                              ? `US$ ${redeemComputedMonto.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                               : `$ ${Math.round(redeemComputedMonto).toLocaleString("es-CL")}`}
                           </Text>
                           <Text style={{ color: colors.textTertiary, fontSize: 10, marginTop: 2 }}>

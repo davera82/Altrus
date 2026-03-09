@@ -246,7 +246,7 @@ export default function ComparadorScreen() {
     if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
     const num = Number(v);
     return {
-      text: `${num >= 0 ? "+" : ""}${num.toFixed(2)}%`,
+      text: `${num >= 0 ? "+" : ""}${num.toFixed(2).replace(".", ",")}%`,
       color: num >= 0 ? colors.positive : colors.negative,
     };
   };
@@ -264,14 +264,14 @@ export default function ComparadorScreen() {
 
   const volFormatter = (v: string | number | null) => {
     if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
-    return { text: `${Number(v).toFixed(2)}%`, color: getSrriColor(null, isDark) };
+    return { text: `${Number(v).toFixed(2).replace(".", ",")}%`, color: getSrriColor(null, isDark) };
   };
 
   const rarFormatter = (v: string | number | null) => {
     if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
     const num = Number(v);
     return {
-      text: num.toFixed(2),
+      text: num.toFixed(2).replace(".", ","),
       color: num >= 0 ? colors.positive : colors.negative,
     };
   };
@@ -529,7 +529,7 @@ export default function ComparadorScreen() {
               isDark={isDark}
               formatter={(v) => {
                 if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
-                return { text: Number(v).toFixed(2), color: getSharpeColor(Number(v), isDark) };
+                return { text: Number(v).toFixed(2).replace(".", ","), color: getSharpeColor(Number(v), isDark) };
               }}
             />
 
@@ -633,8 +633,8 @@ export default function ComparadorScreen() {
                       isDark={isDark}
                       formatter={(v) => {
                         if (v === null || v === undefined) return { text: "N/D", color: colors.textTertiary };
-                        const years = (Number(v) / 365).toFixed(1);
-                        return { text: `${years} anos`, color: Colors.petrol };
+                        const years = (Number(v) / 365).toFixed(1).replace(".", ",");
+                        return { text: `${years} años`, color: Colors.petrol };
                       }}
                     />
                   </View>

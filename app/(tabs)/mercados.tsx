@@ -79,22 +79,22 @@ function formatTimeAgo(dateStr: string): string {
 
 function formatValue(price: number, type: string, currency: string): string {
   if (type === "indicator") {
-    if (currency === "%") return `${price.toFixed(1)}%`;
+    if (currency === "%") return `${price.toFixed(1).replace(".", ",")}%`;
     return price.toLocaleString("es-CL", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   }
   if (type === "bond") {
-    return price.toFixed(2);
+    return price.toFixed(2).replace(".", ",");
   }
   if (type === "crypto") {
-    return price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return price.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   if (type === "index") {
-    return price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return price.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   if (type === "commodity") {
-    return price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+    return price.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   }
-  return price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  return price.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 }
 
 function getSectionIcon(title: string): string {
@@ -175,7 +175,7 @@ const MarketRow = React.memo(({ item, isLast, hasVarColumn, colors, isDark, flas
         <Text style={[styles.colVar, styles.rowVar, { color: varColor }]}>
           {item.type === "indicator" ? "" :
             isZero ? "0,00" :
-            `${isPositive ? "+" : ""}${item.changePercent.toFixed(2)}`
+            `${isPositive ? "+" : ""}${item.changePercent.toFixed(2).replace(".", ",")}`
           }
         </Text>
       )}

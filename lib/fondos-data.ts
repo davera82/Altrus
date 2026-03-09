@@ -230,8 +230,8 @@ function calcAntiguedad(fechaInicio: string): number {
 export function formatAntiguedad(anos: number | null): string {
   if (anos === null) return "N/D";
   if (anos < 1) return `${Math.round(anos * 12)} meses`;
-  if (anos < 2) return `${anos.toFixed(1)} año`;
-  return `${anos.toFixed(1)} años`;
+  if (anos < 2) return `${anos.toFixed(1).replace(".", ",")} año`;
+  return `${anos.toFixed(1).replace(".", ",")} años`;
 }
 
 export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
@@ -341,7 +341,7 @@ export function getRiskFromRent(fondo: CMFFondo | FondoAgrupado): string {
 
 export function formatVolatilidad(value: number | null): string {
   if (value === null || value === undefined) return "N/D";
-  return `${value.toFixed(2)}%`;
+  return `${value.toFixed(2).replace(".", ",")}%`;
 }
 
 export function formatSrri(value: number | null): string {
@@ -375,12 +375,12 @@ export function getRiskColor(riesgo: string, isDark: boolean): string {
 
 export function formatTac(value: number | null): string {
   if (value === null || value === undefined) return "N/D";
-  return `${value.toFixed(2)}%`;
+  return `${value.toFixed(2).replace(".", ",")}%`;
 }
 
 export function formatRent(value: number | null): string {
   if (value === null || value === undefined) return "N/D";
-  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+  return `${value >= 0 ? "+" : ""}${value.toFixed(2).replace(".", ",")}%`;
 }
 
 export function getRentColor(
@@ -401,8 +401,8 @@ export function getRentColor(
 export function formatPatrimonio(value: number | null, moneda?: string): string {
   if (value === null || value === undefined) return "N/D";
   const prefix = moneda === "USD" ? "USD " : "$";
-  if (value >= 1e12) return `${prefix}${(value / 1e12).toFixed(1)}T`;
-  if (value >= 1e9) return `${prefix}${(value / 1e9).toFixed(1)}B`;
+  if (value >= 1e12) return `${prefix}${(value / 1e12).toFixed(1).replace(".", ",")}T`;
+  if (value >= 1e9) return `${prefix}${(value / 1e9).toFixed(1).replace(".", ",")}B`;
   if (value >= 1e6) return `${prefix}${(value / 1e6).toFixed(0)}M`;
   if (value >= 1e3) return `${prefix}${(value / 1e3).toFixed(0)}K`;
   return `${prefix}${value.toFixed(0)}`;

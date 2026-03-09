@@ -227,7 +227,7 @@ function RankingCard({
           ]}
         >
           {isRar
-            ? (sortVal !== null ? sortVal.toFixed(2) : "N/D")
+            ? (sortVal !== null ? sortVal.toFixed(2).replace(".", ",") : "N/D")
             : formatRent(sortVal)}
         </Text>
         <Text style={[styles.rankValueLabel, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
@@ -235,7 +235,7 @@ function RankingCard({
         </Text>
         {!isRar && fondo.bestRar !== null && (
           <Text style={[styles.rankRarSub, { color: getRentColor(fondo.bestRar, isDark), fontFamily: "Inter_500Medium" }]}>
-            RAR {fondo.bestRar.toFixed(2)}
+            RAR {fondo.bestRar.toFixed(2).replace(".", ",")}
           </Text>
         )}
         {isRar && fondo.bestRent1a !== null && (

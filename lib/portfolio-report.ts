@@ -52,7 +52,7 @@ function fPSigned(val: number | null): string {
 
 function fC(val: number, currency: string = "CLP"): string {
   if (currency === "USD") {
-    return "US$ " + val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return "US$ " + val.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   return "$ " + Math.round(val).toLocaleString("es-CL");
 }
@@ -129,7 +129,7 @@ function legendHTML(slices: { label: string; pct: number; color: string }[]): st
   return slices.map(s =>
     `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
       <div style="width:10px;height:10px;border-radius:2px;background:${s.color};flex-shrink:0;"></div>
-      <span style="font-size:8.5px;color:#475569;line-height:1.3;">${s.label}: <strong>${s.pct.toFixed(1)}%</strong></span>
+      <span style="font-size:8.5px;color:#475569;line-height:1.3;">${s.label}: <strong>${s.pct.toFixed(1).replace(".", ",")}%</strong></span>
     </div>`
   ).join("");
 }
@@ -236,7 +236,7 @@ export function generatePortfolioReportHTML(data: ReportData): string {
     return `<tr${bg}>
       <td style="text-align:center;font-weight:600;color:${i < 3 ? "#D4A017" : "#64748B"};width:30px;">${i + 1}</td>
       <td>${th.nombre}</td>
-      <td style="text-align:right;font-weight:600;font-variant-numeric:tabular-nums;">${th.pct.toFixed(1)}%</td>
+      <td style="text-align:right;font-weight:600;font-variant-numeric:tabular-nums;">${th.pct.toFixed(1).replace(".", ",")}%</td>
     </tr>`;
   }).join("");
 
@@ -263,7 +263,7 @@ export function generatePortfolioReportHTML(data: ReportData): string {
           <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:#CBD5E1;"></div>
           <div style="position:absolute;${isPos ? 'left:50%' : `right:50%`};top:1px;height:12px;width:${barWidth}%;background:${barColor};border-radius:2px;"></div>
         </div>
-        <div style="width:55px;text-align:right;font-size:8px;font-weight:600;color:${barColor};font-variant-numeric:tabular-nums;">${bar.value >= 0 ? '+' : ''}${bar.value.toFixed(2)}%</div>
+        <div style="width:55px;text-align:right;font-size:8px;font-weight:600;color:${barColor};font-variant-numeric:tabular-nums;">${bar.value >= 0 ? '+' : ''}${bar.value.toFixed(2).replace(".", ",")}%</div>
       </div>`;
     }).join("");
     const fromLabel = cr.fromDate ? new Date(cr.fromDate + "T12:00:00").toLocaleDateString("es-CL") : "";
@@ -273,9 +273,9 @@ export function generatePortfolioReportHTML(data: ReportData): string {
     <div style="margin-bottom:16px;">
       ${barRows}
       <div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:2px solid #1E3A5F;">
-        <div style="font-size:8px;color:#64748B;">\u03A3 Fondos: <strong style="color:${assetC >= 0 ? '#16A34A' : '#DC2626'}">${assetC >= 0 ? '+' : ''}${assetC.toFixed(2)}%</strong></div>
-        <div style="font-size:8px;color:#64748B;">FX: <strong style="color:${fxC >= 0 ? '#16A34A' : '#DC2626'}">${fxC >= 0 ? '+' : ''}${fxC.toFixed(2)}%</strong></div>
-        <div style="font-size:9px;font-weight:700;color:#1E3A5F;">= Rent. Total: <span style="color:${totalC >= 0 ? '#16A34A' : '#DC2626'}">${totalC >= 0 ? '+' : ''}${totalC.toFixed(2)}%</span></div>
+        <div style="font-size:8px;color:#64748B;">\u03A3 Fondos: <strong style="color:${assetC >= 0 ? '#16A34A' : '#DC2626'}">${assetC >= 0 ? '+' : ''}${assetC.toFixed(2).replace(".", ",")}%</strong></div>
+        <div style="font-size:8px;color:#64748B;">FX: <strong style="color:${fxC >= 0 ? '#16A34A' : '#DC2626'}">${fxC >= 0 ? '+' : ''}${fxC.toFixed(2).replace(".", ",")}%</strong></div>
+        <div style="font-size:9px;font-weight:700;color:#1E3A5F;">= Rent. Total: <span style="color:${totalC >= 0 ? '#16A34A' : '#DC2626'}">${totalC >= 0 ? '+' : ''}${totalC.toFixed(2).replace(".", ",")}%</span></div>
       </div>
     </div>`;
   }
@@ -670,7 +670,7 @@ body {
       <div class="risk-label">SRRI</div>
     </div>
     ${metrics.twr?.currentCuota != null ? `<div class="risk-box" style="border-color:#D4A017;">
-      <div class="risk-val" style="color:#16A34A;">${metrics.twr.currentCuota.toFixed(2)}</div>
+      <div class="risk-val" style="color:#16A34A;">${metrics.twr.currentCuota.toFixed(2).replace(".", ",")}</div>
       <div class="risk-label">Valor Cuota</div>
     </div>` : ""}
     ${metrics.dolarObservado ? `<div class="risk-box">

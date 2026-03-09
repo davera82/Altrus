@@ -114,7 +114,7 @@ const PERIOD_LABELS: { key: keyof FISerieReturn; label: string }[] = [
 
 function fmtRent(v: number | null): string {
   if (v === null || v === undefined) return "—";
-  return `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
+  return `${v >= 0 ? "+" : ""}${v.toFixed(2).replace(".", ",")}%`;
 }
 
 function rentColor(v: number | null, isDark: boolean): string {
@@ -495,7 +495,7 @@ export default function FIFundDetailScreen() {
                 </View>
                 <View style={st.dividendDetails}>
                   <Text style={[st.dividendLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
-                    Factor: {Number(div.factor).toFixed(8)}
+                    Factor: {Number(div.factor).toFixed(8).replace(".", ",")}
                   </Text>
                   <Text style={[st.dividendLabel, { color: colors.textSecondary, fontFamily: "Inter_400Regular" }]}>
                     Series: {div.series_affected.join(", ")}
@@ -529,7 +529,7 @@ export default function FIFundDetailScreen() {
                     </View>
                   </View>
                   <Text style={[st.assetPct, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-                    {v.toFixed(2)}%
+                    {v.toFixed(2).replace(".", ",")}%
                   </Text>
                 </View>
               ))}
@@ -547,7 +547,7 @@ export default function FIFundDetailScreen() {
                     <View style={[st.riskBarFill, { width: Math.min(v, 100) + "%", backgroundColor: Colors.petrol }]} />
                   </View>
                   <Text style={[st.riskPct, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>
-                    {v.toFixed(1)}%
+                    {v.toFixed(1).replace(".", ",")}%
                   </Text>
                 </View>
               </View>
@@ -573,7 +573,7 @@ export default function FIFundDetailScreen() {
                   </Text>
                 </View>
                 <Text style={[st.issuerPct, { color: colors.text, fontFamily: "Inter_700Bold" }]}>
-                  {iss.percentage.toFixed(2)}%
+                  {iss.percentage.toFixed(2).replace(".", ",")}%
                 </Text>
               </View>
             ))}

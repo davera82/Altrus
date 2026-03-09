@@ -482,7 +482,7 @@ export default function FondoDetailScreen() {
           )}
           <InfoRow
             label="Monto Mínimo"
-            value={selectedSerie.minAmount !== null && selectedSerie.minAmount !== undefined ? (selectedSerie.minAmountMoneda === "USD" ? `USD ${selectedSerie.minAmount.toLocaleString("en-US")}` : `$${selectedSerie.minAmount.toLocaleString("es-CL")}`) : "Sin mínimo"}
+            value={selectedSerie.minAmount !== null && selectedSerie.minAmount !== undefined ? (selectedSerie.minAmountMoneda === "USD" ? `USD ${selectedSerie.minAmount.toLocaleString("es-CL")}` : `$${selectedSerie.minAmount.toLocaleString("es-CL")}`) : "Sin mínimo"}
             isDark={isDark}
           />
           <InfoRow label="RUN" value={String(selectedSerie.foRun)} isDark={isDark} />
@@ -549,7 +549,7 @@ export default function FondoDetailScreen() {
                 RAR
               </Text>
               <Text style={[styles.riskMetricValue, { color: selectedSerie.indRarPond !== null ? getRentColor(selectedSerie.indRarPond, isDark) : colors.textTertiary, fontFamily: "Inter_700Bold" }]}>
-                {selectedSerie.indRarPond !== null ? selectedSerie.indRarPond.toFixed(2) : "N/D"}
+                {selectedSerie.indRarPond !== null ? selectedSerie.indRarPond.toFixed(2).replace(".", ",") : "N/D"}
               </Text>
             </View>
             <View style={[styles.riskMetricDivider, { backgroundColor: colors.separator }]} />
@@ -689,7 +689,7 @@ export default function FondoDetailScreen() {
                     {carteraData.plazoPromedioDias} dias
                     {carteraData.plazoPromedioDias >= 365 && (
                       <Text style={[styles.plazoYears, { color: colors.textSecondary, fontFamily: "Inter_500Medium" }]}>
-                        {" "}({(carteraData.plazoPromedioDias / 365).toFixed(1)} anos)
+                        {" "}({(carteraData.plazoPromedioDias / 365).toFixed(1).replace(".", ",")} años)
                       </Text>
                     )}
                   </Text>
@@ -801,7 +801,7 @@ export default function FondoDetailScreen() {
                 Sharpe Ratio
               </Text>
               <Text style={[styles.consistValue, { color: getSharpeColor(fondo.consistencia.sharpe, isDark), fontFamily: "Inter_700Bold" }]}>
-                {fondo.consistencia.sharpe !== null ? fondo.consistencia.sharpe.toFixed(2) : "N/D"}
+                {fondo.consistencia.sharpe !== null ? fondo.consistencia.sharpe.toFixed(2).replace(".", ",") : "N/D"}
               </Text>
               <Text style={[styles.consistSub, { color: getSharpeColor(fondo.consistencia.sharpe, isDark), fontFamily: "Inter_500Medium" }]}>
                 {getSharpeLabel(fondo.consistencia.sharpe)}
@@ -825,7 +825,7 @@ export default function FondoDetailScreen() {
                 RAR
               </Text>
               <Text style={[styles.consistValue, { color: selectedSerie.indRarPond !== null ? getRentColor(selectedSerie.indRarPond, isDark) : colors.textTertiary, fontFamily: "Inter_700Bold" }]}>
-                {selectedSerie.indRarPond !== null ? selectedSerie.indRarPond.toFixed(2) : "N/D"}
+                {selectedSerie.indRarPond !== null ? selectedSerie.indRarPond.toFixed(2).replace(".", ",") : "N/D"}
               </Text>
               <Text style={[styles.consistSub, { color: colors.textTertiary, fontFamily: "Inter_500Medium" }]}>
                 Rent. Aj. Riesgo
