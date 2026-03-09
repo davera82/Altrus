@@ -1854,10 +1854,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         const twr = await calculateTWR(portfolioId, fundMap, foRunCurrencies2);
         if (twr && twr.dailyValues.length > 0) {
-          const startIdx = twr.dailyValues.findIndex(d => d.date >= fromDate);
-          const baseCuota = startIdx > 0
-            ? twr.dailyValues[startIdx - 1].cuota
-            : (startIdx === 0 ? twr.dailyValues[0].cuota : null);
+          const baseEntry = [...twr.dailyValues].filter(d => d.date <= fromDate).pop();
+          const baseCuota = baseEntry?.cuota ?? null;
           const endDay = [...twr.dailyValues].reverse().find(d => d.date <= toDate);
           if (baseCuota && baseCuota > 0 && endDay) {
             twrCustomReturn = Math.round(((endDay.cuota / baseCuota) - 1) * 10000) / 100;
