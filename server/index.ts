@@ -4,6 +4,7 @@ import { registerRoutes, prefetchAllCarteras } from "./routes";
 import { startScheduler } from "./ffmm-fetcher";
 import { initFIFetcher } from "./fi-fetcher";
 import { initFIReturns } from "./fi-returns-calculator";
+import http from "http";
 
 import * as fs from "fs";
 import * as path from "path";
@@ -112,7 +113,34 @@ function getAppName(): string {
   }
 }
 
-function serveExpoManifest(platform: string, res: Response) {
+function proxyToMetro(req: Request, res: Response) {
+  const metroPort = process.env.METRO_PORT || "8099";
+  const options: http.RequestOptions = {
+    hostname: "127.0.0.1",
+    port: parseInt(metroPort),
+    path: req.originalUrl,
+    method: req.method,
+    headers: { ...req.headers, host: `127.0.0.1:${metroPort}` },
+  };
+
+  const proxyReq = http.request(options, (proxyRes) => {
+    res.writeHead(proxyRes.statusCode || 200, proxyRes.headers);
+    proxyRes.pipe(res, { end: true });
+  });
+
+  proxyReq.on("error", (err) => {
+    log(`[Metro-Proxy] Error: ${err.message}`);
+    res.status(502).json({ error: "Metro dev server not reachable" });
+  });
+
+  req.pipe(proxyReq, { end: true });
+}
+
+function serveExpoManifest(platform: string, req: Request, res: Response) {
+  if (process.env.NODE_ENV === "development") {
+    return proxyToMetro(req, res);
+  }
+
   const manifestPath = path.resolve(
     process.cwd(),
     "static-build",
@@ -235,6 +263,19 @@ function configureExpoAndLanding(app: express.Application) {
       return next();
     }
 
+    if (process.env.NODE_ENV === "development") {
+      const shouldProxy = req.path.endsWith(".bundle") ||
+        req.path.endsWith(".map") ||
+        req.path === "/status" ||
+        req.path === "/symbolicate" ||
+        req.path === "/logs" ||
+        req.path.startsWith("/node_modules/") ||
+        req.path.startsWith("/__expo");
+      if (shouldProxy) {
+        return proxyToMetro(req, res);
+      }
+    }
+
     if (req.path !== "/" && req.path !== "/manifest" && req.path !== "/privacy" && req.path !== "/terms") {
       return next();
     }
@@ -245,7 +286,7 @@ function configureExpoAndLanding(app: express.Application) {
 
     const platform = req.header("expo-platform");
     if (platform && (platform === "ios" || platform === "android")) {
-      return serveExpoManifest(platform, res);
+      return serveExpoManifest(platform, req, res);
     }
 
     if (req.path === "/") {
