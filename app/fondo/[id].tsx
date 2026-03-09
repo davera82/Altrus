@@ -842,6 +842,9 @@ export default function FondoDetailScreen() {
               Rentabilidad por Serie
             </Text>
           </View>
+          <Text style={[styles.rentDateLabel, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
+            Rentabilidades al {fondo.series[0]?.fechaValorCuota || "—"}
+          </Text>
 
           {fondo.series.length > 3 && (
             <View style={styles.scrollHint}>
@@ -1117,6 +1120,7 @@ const styles = StyleSheet.create({
   },
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 },
   sectionTitle: { fontSize: 16, flex: 1 },
+  rentDateLabel: { fontSize: 12, marginTop: -12, marginBottom: 12, marginLeft: 26 },
   seriesRow: { gap: 10 },
   serieChip: {
     borderRadius: 12,
