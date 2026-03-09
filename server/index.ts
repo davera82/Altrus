@@ -136,9 +136,75 @@ function proxyToMetro(req: Request, res: Response) {
   req.pipe(proxyReq, { end: true });
 }
 
+function proxyManifestWithRewrite(req: Request, res: Response) {
+  const metroPort = process.env.METRO_PORT || "8099";
+  const options: http.RequestOptions = {
+    hostname: "127.0.0.1",
+    port: parseInt(metroPort),
+    path: req.originalUrl,
+    method: req.method,
+    headers: { ...req.headers, host: `127.0.0.1:${metroPort}` },
+  };
+
+  const proxyReq = http.request(options, (proxyRes) => {
+    const chunks: Buffer[] = [];
+    proxyRes.on("data", (chunk: Buffer) => chunks.push(chunk));
+    proxyRes.on("end", () => {
+      let body = Buffer.concat(chunks).toString("utf-8");
+      try {
+        const manifest = JSON.parse(body);
+        const replitDomain = process.env.REPLIT_DEV_DOMAIN;
+        const backendPort = process.env.PORT || "5000";
+        const publicHost = replitDomain ? `${replitDomain}:${backendPort}` : null;
+
+        if (publicHost) {
+          if (manifest.launchAsset?.url) {
+            manifest.launchAsset.url = manifest.launchAsset.url
+              .replace(`${replitDomain}/`, `${publicHost}/`)
+              .replace(`${replitDomain}:${metroPort}/`, `${publicHost}/`);
+          }
+          if (manifest.extra?.expoClient) {
+            manifest.extra.expoClient.hostUri = publicHost;
+          }
+          if (manifest.extra?.expoGo) {
+            manifest.extra.expoGo.debuggerHost = publicHost;
+          }
+          const rewriteUrls = (obj: Record<string, unknown>) => {
+            for (const key in obj) {
+              if (typeof obj[key] === "string" && (obj[key] as string).includes(`${replitDomain}/`)) {
+                obj[key] = (obj[key] as string)
+                  .replace(`${replitDomain}/`, `${publicHost}/`)
+                  .replace(`${replitDomain}:${metroPort}/`, `${publicHost}/`);
+              } else if (typeof obj[key] === "object" && obj[key] !== null) {
+                rewriteUrls(obj[key] as Record<string, unknown>);
+              }
+            }
+          };
+          rewriteUrls(manifest);
+        }
+        body = JSON.stringify(manifest);
+      } catch {
+      }
+
+      const headers = { ...proxyRes.headers };
+      delete headers["content-length"];
+      headers["content-length"] = Buffer.byteLength(body).toString();
+      res.writeHead(proxyRes.statusCode || 200, headers);
+      res.end(body);
+    });
+  });
+
+  proxyReq.on("error", (err) => {
+    log(`[Metro-Proxy] Manifest error: ${err.message}`);
+    res.status(502).json({ error: "Metro dev server not reachable" });
+  });
+
+  req.pipe(proxyReq, { end: true });
+}
+
 function serveExpoManifest(platform: string, req: Request, res: Response) {
   if (process.env.NODE_ENV === "development") {
-    return proxyToMetro(req, res);
+    return proxyManifestWithRewrite(req, res);
   }
 
   const manifestPath = path.resolve(
