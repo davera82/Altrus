@@ -196,8 +196,6 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
   if (rentResponse?.fecha_cierre) {
     cachedFechaCierre = rentResponse.fecha_cierre;
     console.log(`[FFMM] fecha_cierre from API: ${cachedFechaCierre}`);
-  } else {
-    cachedFechaCierre = rentLastComputedDate || null;
   }
 
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -256,7 +254,7 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
       const serieMoneda = rent?.moneda ?? stats?.moneda ?? fund.moneda ?? "CLP";
       const fundMoneda = fund.moneda || "CLP";
 
-      const fechaValorCuotaRaw = rent?.fecha_valor_cuota || rentLastComputedDate || undefined;
+      const fechaValorCuotaRaw = rent?.fecha_valor_cuota || undefined;
       const valorCuotaActual = rent?.valor_cuota_actual ?? null;
 
       const cacheKey = `${foRun}-${serieName}`;
@@ -301,6 +299,24 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
         tipoFondo: null,
         registroCMF: null,
       });
+    }
+  }
+
+  if (!cachedFechaCierre) {
+    const serieDates = fondos
+      .map(f => f.fechaValorCuota)
+      .filter((d): d is string => !!d && d !== "");
+    if (serieDates.length > 0) {
+      const parseDateDMY = (d: string): number => {
+        if (d.includes("/")) {
+          const p = d.split("/");
+          return new Date(+p[2], +p[1] - 1, +p[0]).getTime();
+        }
+        return 0;
+      };
+      serieDates.sort((a, b) => parseDateDMY(b) - parseDateDMY(a));
+      cachedFechaCierre = serieDates[0];
+      console.log(`[FFMM] fecha_cierre derived from serie fecha_valor_cuota: ${cachedFechaCierre}`);
     }
   }
 
