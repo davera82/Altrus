@@ -420,19 +420,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const hashed = await bcrypt.hash(password, 10);
       const user = await storage.createUser({ email, password: hashed });
 
-      const { generateToken: genEmailToken, getTokenExpiry, sendVerificationEmail } = await import("./email-service");
-      const verificationToken = genEmailToken();
+      const { generateToken: genEmailToken, hashToken, getTokenExpiry, sendVerificationEmail } = await import("./email-service");
+      const rawVerificationToken = genEmailToken();
       await storage.updateUser(user.id, {
-        verificationToken,
+        verificationToken: hashToken(rawVerificationToken),
         verificationTokenExpires: getTokenExpiry(24),
       });
-      sendVerificationEmail(email, verificationToken).catch((e) => console.error("[Auth] Verification email error:", e));
+      const emailSent = await sendVerificationEmail(email, rawVerificationToken).catch((e) => { console.error("[Auth] Verification email error:", e); return false; });
 
       const token = generateToken(user.id);
       res.json({
         token,
         user: { id: user.id, email: user.email, subscriptionTier: user.subscriptionTier, emailVerified: false },
-        emailVerificationSent: true,
+        emailVerificationSent: emailSent === true,
       });
     } catch (err: any) {
       res.status(500).json({ error: "Error al crear cuenta", message: err.message });
@@ -444,7 +444,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { token } = req.query;
       if (!token || typeof token !== "string") return res.status(400).send("Token inválido");
 
-      const user = await storage.getUserByVerificationToken(token);
+      const { hashToken } = await import("./email-service");
+      const user = await storage.getUserByVerificationToken(hashToken(token));
       if (!user) return res.status(400).send(renderResultPage("Error", "El enlace de verificación no es válido o ya fue utilizado.", false));
 
       if (user.verificationTokenExpires && new Date() > user.verificationTokenExpires) {
@@ -469,14 +470,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user) return res.status(404).json({ error: "Usuario no encontrado" });
       if (user.emailVerified) return res.json({ message: "El email ya está verificado" });
 
-      const { generateToken: genEmailToken, getTokenExpiry, sendVerificationEmail } = await import("./email-service");
-      const verificationToken = genEmailToken();
+      const { generateToken: genEmailToken, hashToken, getTokenExpiry, sendVerificationEmail } = await import("./email-service");
+      const rawVerificationToken = genEmailToken();
       await storage.updateUser(user.id, {
-        verificationToken,
+        verificationToken: hashToken(rawVerificationToken),
         verificationTokenExpires: getTokenExpiry(24),
       });
 
-      const sent = await sendVerificationEmail(user.email, verificationToken);
+      const sent = await sendVerificationEmail(user.email, rawVerificationToken);
       res.json({ sent, message: sent ? "Email de verificación enviado" : "No se pudo enviar el email. Verifica la configuración." });
     } catch (err: any) {
       res.status(500).json({ error: "Error al reenviar verificación", message: err.message });
@@ -493,14 +494,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ message: "Si el email existe, recibirás un enlace para restablecer tu contraseña" });
       }
 
-      const { generateToken: genEmailToken, getTokenExpiry, sendPasswordResetEmail } = await import("./email-service");
-      const resetToken = genEmailToken();
+      const { generateToken: genEmailToken, hashToken, getTokenExpiry, sendPasswordResetEmail } = await import("./email-service");
+      const rawResetToken = genEmailToken();
       await storage.updateUser(user.id, {
-        resetToken,
+        resetToken: hashToken(rawResetToken),
         resetTokenExpires: getTokenExpiry(1),
       });
 
-      sendPasswordResetEmail(user.email, resetToken).catch((e) => console.error("[Auth] Reset email error:", e));
+      sendPasswordResetEmail(user.email, rawResetToken).catch((e) => console.error("[Auth] Reset email error:", e));
       res.json({ message: "Si el email existe, recibirás un enlace para restablecer tu contraseña" });
     } catch (err: any) {
       res.status(500).json({ error: "Error al procesar solicitud", message: err.message });
@@ -512,7 +513,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { token } = req.query;
       if (!token || typeof token !== "string") return res.status(400).send(renderResultPage("Error", "Token inválido.", false));
 
-      const user = await storage.getUserByResetToken(token);
+      const { hashToken } = await import("./email-service");
+      const user = await storage.getUserByResetToken(hashToken(token));
       if (!user) return res.status(400).send(renderResultPage("Error", "El enlace de restablecimiento no es válido o ya fue utilizado.", false));
 
       if (user.resetTokenExpires && new Date() > user.resetTokenExpires) {
@@ -531,7 +533,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!token || !password) return res.status(400).json({ error: "Token y nueva contraseña son requeridos" });
       if (password.length < 6) return res.status(400).json({ error: "La contraseña debe tener al menos 6 caracteres" });
 
-      const user = await storage.getUserByResetToken(token);
+      const { hashToken } = await import("./email-service");
+      const user = await storage.getUserByResetToken(hashToken(token));
       if (!user) return res.status(400).json({ error: "Token inválido o ya utilizado" });
 
       if (user.resetTokenExpires && new Date() > user.resetTokenExpires) {
