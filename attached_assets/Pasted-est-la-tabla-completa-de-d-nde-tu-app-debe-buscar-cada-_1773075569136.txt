@@ -1,0 +1,26 @@
+está la tabla completa de dónde tu app debe buscar cada dato, con las fechas correspondientes:
+
+Fondos de Inversión (FI)
+Dato	Endpoint	Fecha de los datos	Campo de fecha en la respuesta
+Listado de fondos (RUT, nombre, administradora, tipo, moneda, categoría, series)	GET /fondos	Fecha del último scraping CMF	No tiene campo de fecha explícito. Se actualiza diariamente.
+Detalle de un fondo (series, último VC, patrimonio, partícipes)	GET /fondos/{rut}	Último valor cuota disponible por serie	series.{serie}.fecha y series.{serie}.valor_libro
+Valor cuota histórico (hasta 3 años, diario, por serie)	GET /valor-cuota/{rut}	Cada registro tiene su propia fecha	series.{serie}[].fecha (DD/MM/YYYY)
+Rentabilidades (MTD, YTD, 3M, 6M, 1A, 3A, 5A)	GET /rentabilidades o GET /rentabilidades/{rut}	Último valor cuota real usado en el cálculo	series.{serie}.fecha_valor_cuota — fecha exacta del dato usado. Cada período tiene fecha_inicio y fecha_fin.
+Dividendos detectados	GET /dividendos	Cada dividendo tiene su propia fecha	dividends[].fecha
+Cartera / Portfolio (emisores, distribución, riesgo)	GET /portfolio/{rut}	Período trimestral (YYYYMM)	periodo en la respuesta
+Fondos Mutuos (FFMM)
+Dato	Endpoint	Fecha de los datos	Campo de fecha en la respuesta
+Listado de fondos (RUT, nombre, administradora, tipo, categoría, moneda, series)	GET /ffmm	Fecha del último fetch AAFM	No tiene campo de fecha explícito. Se actualiza diariamente.
+Detalle de un fondo (series, valor cuota, patrimonio)	GET /ffmm/{rut}	Último valor cuota disponible por serie	series.{serie}.fecha y series.{serie}.valor_libro
+Valor cuota histórico (hasta 3 años, diario, por serie)	GET /ffmm/valor-cuota/{rut}	Cada registro tiene su propia fecha	series.{serie}[].fecha (DD/MM/YYYY)
+Rentabilidades (MTD, YTD, 3M, 6M, 1A, 3A, 5A)	GET /ffmm/rentabilidades o GET /ffmm/rentabilidades/{rut}	Cierre del día anterior al fetch (la AAFM entrega datos al cierre de ayer)	fecha_cierre (nivel raíz) — la fecha de cierre global. series.{serie}.fecha_valor_cuota — misma fecha por serie.
+Estadísticas (TAC, volatilidad, SRRI, RAR, performance)	GET /ffmm/stats o GET /ffmm/stats/{rut}	Fecha del último fetch AAFM	last_computed (timestamp ISO del fetch)
+Cartera / Portfolio (emisores, distribución)	GET /ffmm/portfolio/{rut}	Período mensual (YYYYMM, ~35 días atrás)	periodo en la respuesta
+Campos de fecha clave para tu app
+Campo	Dónde aparece	Qué significa	Ejemplo
+fecha_valor_cuota	Cada serie en rentabilidades FI y FFMM	La fecha del dato real con el que se calcularon las rentabilidades	05/03/2026
+fecha_cierre	Nivel raíz en /ffmm/rentabilidades	Fecha de cierre a la que corresponden los datos AAFM (= día anterior al fetch)	08/03/2026
+fecha_inicio / fecha_fin	Cada período de rentabilidad FI	Rango real de fechas usado para calcular ese período específico	05/03/2025 → 05/03/2026
+last_computed	Nivel raíz en rentabilidades y stats	Momento exacto (timestamp ISO) en que se ejecutó el cálculo o fetch	2026-03-09T16:37:13
+valor_cuota_actual	Cada serie en rentabilidades FI y FFMM	El valor cuota correspondiente a fecha_valor_cuota	1068.0611
+Para FI, la fecha clave es fecha_valor_cuota por serie (es el dato real de la CMF usado en el cálculo). Para FFMM, la fecha clave es fecha_cierre (el cierre del día anterior, que es lo que entrega la AAFM).

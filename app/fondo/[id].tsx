@@ -307,7 +307,7 @@ export default function FondoDetailScreen() {
   const insets = useSafeAreaInsets();
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
 
-  const { fondosAgrupados, addToCompare, compareList } = useFondos();
+  const { fondosAgrupados, addToCompare, compareList, fechaCierre } = useFondos();
   const fondo = fondosAgrupados.find((f) => String(f.foRun) === id);
   const [selectedSerieIdx, setSelectedSerieIdx] = useState(0);
   const [folletoLoading, setFolletoLoading] = useState(false);
@@ -843,7 +843,7 @@ export default function FondoDetailScreen() {
             </Text>
           </View>
           <Text style={[styles.rentDateLabel, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-            Rentabilidades al {fondo.series[0]?.fechaValorCuota || "—"}
+            Rentabilidades al {fechaCierre || "—"}
           </Text>
 
           {fondo.series.length > 3 && (
