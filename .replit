@@ -6,9 +6,9 @@ channel = "stable-24_05"
 packages = ["chromium"]
 
 [deployment]
-deploymentTarget = "cloudrun"
-build = ["sh", "-c", "npm run expo:static:build && npm run server:build"]
-run = ["npm", "run", "server:prod"]
+deploymentTarget = "autoscale"
+build = ["bash", "-c", "npm run expo:static:build && npm run server:build"]
+run = ["bash", "-c", "node server_dist/index.js"]
 
 [[ports]]
 localPort = 5000
