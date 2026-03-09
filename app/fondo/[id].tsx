@@ -487,18 +487,23 @@ export default function FondoDetailScreen() {
             isDark={isDark}
           />
           <InfoRow label="RUN" value={String(selectedSerie.foRun)} isDark={isDark} />
-          <InfoRow label="Fecha Cierre Datos" value={
-            selectedSerie.fechaReporte
-              ? (() => {
-                  const fr = selectedSerie.fechaReporte;
-                  const y = parseInt(fr.slice(0, 4));
-                  const m = parseInt(fr.slice(4, 6)) - 1;
-                  const d = parseInt(fr.slice(6, 8));
-                  const cierre = new Date(y, m, d);
-                  cierre.setDate(cierre.getDate() - 1);
-                  return `${String(cierre.getDate()).padStart(2, "0")}/${String(cierre.getMonth() + 1).padStart(2, "0")}/${cierre.getFullYear()}`;
-                })()
-              : "N/D"
+          <InfoRow label="Fecha Valor Cuota" value={
+            selectedSerie.fechaValorCuota
+              ? selectedSerie.fechaValorCuota
+              : selectedSerie.fechaReporte
+                ? (() => {
+                    const fr = selectedSerie.fechaReporte;
+                    if (fr.length === 8) {
+                      const y = parseInt(fr.slice(0, 4));
+                      const m = parseInt(fr.slice(4, 6)) - 1;
+                      const d = parseInt(fr.slice(6, 8));
+                      const cierre = new Date(y, m, d);
+                      cierre.setDate(cierre.getDate() - 1);
+                      return `${String(cierre.getDate()).padStart(2, "0")}/${String(cierre.getMonth() + 1).padStart(2, "0")}/${cierre.getFullYear()}`;
+                    }
+                    return fr;
+                  })()
+                : "N/D"
           } isDark={isDark} />
         </View>
 

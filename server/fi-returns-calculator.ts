@@ -12,6 +12,11 @@ export interface FIFundReturns {
   lastComputed: string | null;
 }
 
+export interface FIPeriodDates {
+  fechaInicio: string;
+  fechaFin: string;
+}
+
 export interface FISerieReturn {
   serie: string;
   moneda: string;
@@ -31,6 +36,7 @@ export interface FISerieReturn {
   rent3aPrecio: number | null;
   rent5a: number | null;
   rent5aPrecio: number | null;
+  periodDates?: Record<string, FIPeriodDates>;
 }
 
 interface ReturnsCacheData {
@@ -73,6 +79,15 @@ function mapApiReturns(apiData: any, rut: string): FIFundReturns | null {
     const sd = serieData as any;
     const r = sd.rentabilidades || {};
 
+    const periodDates: Record<string, FIPeriodDates> = {};
+    const periodKeys = ["MTD", "3M", "6M", "YTD", "1A", "3A", "5A"];
+    for (const pk of periodKeys) {
+      const p = r[pk];
+      if (p && typeof p === "object" && p.fecha_inicio && p.fecha_fin) {
+        periodDates[pk] = { fechaInicio: p.fecha_inicio, fechaFin: p.fecha_fin };
+      }
+    }
+
     seriesReturns.push({
       serie: serieName,
       moneda: sd.moneda || "",
@@ -92,6 +107,7 @@ function mapApiReturns(apiData: any, rut: string): FIFundReturns | null {
       rent3aPrecio: toPrecioPercent(r["3A"]),
       rent5a: toPercent(r["5A"]),
       rent5aPrecio: toPrecioPercent(r["5A"]),
+      periodDates: Object.keys(periodDates).length > 0 ? periodDates : undefined,
     });
   }
 

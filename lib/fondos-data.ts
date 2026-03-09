@@ -32,6 +32,8 @@ export interface CMFFondo {
   minAmountMoneda: string;
   tipoInversion: "Nacional" | "Internacional" | "Money Market" | "Otros";
   fechaStats?: string;
+  fechaValorCuota?: string;
+  valorCuotaActual?: number | null;
   fechaInicio: string | null;
   tipoFondo: string | null;
   registroCMF: string | null;
@@ -56,6 +58,7 @@ export interface FondoAgrupado {
   tipoFondo: string | null;
   antiguedadAnos: number | null;
   reglamentoCMFUrl: string | null;
+  fechaValorCuota: string | null;
   series: CMFFondo[];
   bestRentMtd: number | null;
   bestRent3m: number | null;
@@ -89,6 +92,7 @@ export interface CMFResponse {
   fechaReporte: string;
   fechaCierre: string;
   fechaRaw: string;
+  fechaValorCuota?: string;
   fechaStats?: string;
 }
 
@@ -266,6 +270,11 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       tipoFondo: first.tipoFondo,
       antiguedadAnos: first.fechaInicio ? calcAntiguedad(first.fechaInicio) : null,
       reglamentoCMFUrl: `https://www.cmfchile.cl/institucional/inc/reglamento/reg_int_ffmm.php?run_ffmm=${foRun}`,
+      fechaValorCuota: series.reduce<string | null>((best, s) => {
+        if (!s.fechaValorCuota) return best;
+        if (!best) return s.fechaValorCuota;
+        return s.fechaValorCuota > best ? s.fechaValorCuota : best;
+      }, null),
       series: series.sort((a, b) => a.serie.localeCompare(b.serie)),
       bestRentMtd: bestOf(series, "rentMtd"),
       bestRent3m: bestOf(series, "rent3m"),

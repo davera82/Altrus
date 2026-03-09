@@ -55,6 +55,11 @@ const ASSET_LABELS: Record<string, string> = {
   BEXT: "Bonos Extranjeros",
 };
 
+interface FIPeriodDates {
+  fechaInicio: string;
+  fechaFin: string;
+}
+
 interface FISerieReturn {
   serie: string;
   moneda: string;
@@ -74,6 +79,7 @@ interface FISerieReturn {
   rent3aPrecio: number | null;
   rent5a: number | null;
   rent5aPrecio: number | null;
+  periodDates?: Record<string, FIPeriodDates>;
 }
 
 interface FIReturnsData {
@@ -389,7 +395,11 @@ export default function FIFundDetailScreen() {
             isDark={isDark}
           />
           <InfoRow label="Total Instrumentos" value={String(summary.total_instruments)} isDark={isDark} />
-          <InfoRow label="Últ. Valor Cuota" value={market.date || "—"} isDark={isDark} />
+          <InfoRow label="Fecha Valor Cuota" value={
+            (returnsData?.series && returnsData.series.length > 0 && returnsData.series[0].lastDate)
+              ? returnsData.series[0].lastDate
+              : market.date || "—"
+          } isDark={isDark} />
           <InfoRow label="Cartera Disponible" value={formatPeriodo(meta.periodo)} isDark={isDark} />
         </SectionCard>
 
@@ -435,12 +445,33 @@ export default function FIFundDetailScreen() {
                 </View>
               </ScrollView>
               <View style={[st.retDateInfo, { borderTopColor: colors.separator }]}>
-                <View style={st.retDateRow}>
-                  <Ionicons name="calendar-outline" size={12} color={colors.textTertiary} />
-                  <Text style={[st.returnsMeta, { color: colors.textTertiary }]}>
-                    Último valor cuota: {returnsData.series[0]?.lastDate || "—"}
-                  </Text>
-                </View>
+                {returnsData.series.map((sr) => (
+                  <View key={sr.serie} style={st.retDateRow}>
+                    <Ionicons name="calendar-outline" size={12} color={colors.textTertiary} />
+                    <Text style={[st.returnsMeta, { color: colors.textTertiary }]}>
+                      {returnsData.series.length > 1 ? `${sr.serie}: ` : ""}Valor cuota al {sr.lastDate || "—"}
+                      {sr.valorCuota ? ` — $${sr.valorCuota.toLocaleString("es-CL", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}` : ""}
+                    </Text>
+                  </View>
+                ))}
+                {(() => {
+                  const firstSerie = returnsData.series[0];
+                  const pd = firstSerie?.periodDates;
+                  if (!pd || Object.keys(pd).length === 0) return null;
+                  const periodOrder = ["MTD", "YTD", "3M", "6M", "1A", "3A", "5A"];
+                  const entries = periodOrder
+                    .filter((k) => pd[k])
+                    .map((k) => `${k}: ${pd[k].fechaInicio} → ${pd[k].fechaFin}`);
+                  if (entries.length === 0) return null;
+                  return (
+                    <View style={st.retDateRow}>
+                      <Ionicons name="time-outline" size={12} color={colors.textTertiary} />
+                      <Text style={[st.returnsMeta, { color: colors.textTertiary }]}>
+                        {entries.join("  |  ")}
+                      </Text>
+                    </View>
+                  );
+                })()}
                 <View style={st.retDateRow}>
                   <Ionicons name="shield-checkmark-outline" size={12} color={Colors.petrol} />
                   <Text style={[st.returnsMeta, { color: Colors.petrol }]}>

@@ -85,6 +85,8 @@ interface FIRentabilidadesResponse {
     series: Record<string, {
       moneda: string;
       tipo: string;
+      fecha_valor_cuota?: string;
+      valor_cuota_actual?: number;
       rentabilidades: {
         MTD?: { valor: number | null };
         "3M"?: { valor: number | null };
@@ -235,6 +237,9 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
       const serieMoneda = rent?.moneda ?? stats?.moneda ?? fund.moneda ?? "CLP";
       const fundMoneda = fund.moneda || "CLP";
 
+      const fechaValorCuotaRaw = rent?.fecha_valor_cuota || undefined;
+      const valorCuotaActual = rent?.valor_cuota_actual ?? null;
+
       const cacheKey = `${foRun}-${serieName}`;
 
       fondos.push({
@@ -248,6 +253,8 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
         claseInversionista: mapClaseInversionista(isInstitutional, tipo),
         serieDigital: false,
         fechaReporte: todayStr,
+        fechaValorCuota: fechaValorCuotaRaw,
+        valorCuotaActual: valorCuotaActual,
         moneda: fundMoneda,
         rentMtd,
         rent3m,

@@ -531,6 +531,12 @@ export default function DashboardScreen() {
         </Pressable>
       </View>
 
+      {fechaCierre ? (
+        <Text style={[styles.headerDateText, { color: headerSubColor, fontFamily: "Inter_400Regular" }]}>
+          Rentabilidades al {fechaCierre}
+        </Text>
+      ) : null}
+
       <SearchBarWithSuggestions
         fondos={fondosAgrupados}
         isDark={isDark}
@@ -1000,6 +1006,7 @@ const styles = StyleSheet.create({
   headerStatValue: { fontSize: 20, color: Colors.petrolLight },
 
   headerStatLabel: { fontSize: 11, color: "#94A3B8", marginTop: 2 },
+  headerDateText: { fontSize: 11, textAlign: "center" as const, marginBottom: 8, opacity: 0.7 },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",

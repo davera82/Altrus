@@ -187,6 +187,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const categoriasDetalle = getCategoriaDetalleList(data);
       const monedas = [...new Set(data.map((f) => f.moneda || "CLP"))].sort();
 
+      const realDates = data
+        .map((f) => f.fechaValorCuota)
+        .filter((d): d is string => !!d);
+      let fechaValorCuotaFormatted = "";
+      if (realDates.length > 0) {
+        const sorted = [...new Set(realDates)].sort().reverse();
+        const latest = sorted[0];
+        if (latest.includes("/")) {
+          fechaValorCuotaFormatted = latest;
+        } else if (latest.includes("-")) {
+          const parts = latest.split("-");
+          fechaValorCuotaFormatted = `${parts[2]}/${parts[1]}/${parts[0]}`;
+        } else if (latest.length === 8) {
+          fechaValorCuotaFormatted = `${latest.slice(6, 8)}/${latest.slice(4, 6)}/${latest.slice(0, 4)}`;
+        }
+      }
+
       const fechaReporte = data.length > 0 ? data[0].fechaReporte : "";
       let fechaFormatted = "";
       let fechaCierreFormatted = "";
@@ -225,8 +242,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalFondosUnicos: new Set(data.map((f) => f.foRun)).size,
         totalAGFs: agfs.length,
         fechaReporte: fechaFormatted,
-        fechaCierre: fechaCierreFormatted || fechaFormatted,
+        fechaCierre: fechaValorCuotaFormatted || fechaCierreFormatted || fechaFormatted,
         fechaRaw: fechaReporte,
+        fechaValorCuota: fechaValorCuotaFormatted || undefined,
         fechaStats: fechaStatsFormatted || undefined,
         source,
       });
