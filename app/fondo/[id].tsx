@@ -480,7 +480,6 @@ export default function FondoDetailScreen() {
           {fondo.tipoFondo && (
             <InfoRow label="Tipo Legal" value={fondo.tipoFondo} isDark={isDark} />
           )}
-          <InfoRow label="Antigüedad" value={formatAntiguedad(fondo.antiguedadAnos)} isDark={isDark} />
           <InfoRow
             label="Monto Mínimo"
             value={selectedSerie.minAmount !== null && selectedSerie.minAmount !== undefined ? (selectedSerie.minAmountMoneda === "USD" ? `USD ${selectedSerie.minAmount.toLocaleString("en-US")}` : `$${selectedSerie.minAmount.toLocaleString("es-CL")}`) : "Sin mínimo"}
