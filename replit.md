@@ -38,6 +38,8 @@ The application comprises a frontend developed with Expo + React Native and a ba
 
 **Data Model:**
 - `CMFFondo` and `FondoAgrupado` objects represent individual and grouped fund series, respectively, identified by `foRun`.
+- `CMFFondo` includes `fechaValorCuota` (real date of quota value used for return calculations) and `valorCuotaActual` per serie.
+- `FISerieReturn` includes `periodDates` with `fechaInicio`/`fechaFin` per return period (MTD, YTD, 3M, 6M, 1A, 3A, 5A).
 - Risk data includes TAC, SRRI, and Volatilidad.
 - Returns are covered for MTD, 3M, 6M, YTD, 1Y, 3Y, 5Y.
 - Currency formatting adheres to Chilean standards ($9.200.000) for CLP and US format for USD, with all monetary displays convertible to a "master currency."

@@ -192,16 +192,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .filter((d): d is string => !!d);
       let fechaValorCuotaFormatted = "";
       if (realDates.length > 0) {
-        const sorted = [...new Set(realDates)].sort().reverse();
-        const latest = sorted[0];
-        if (latest.includes("/")) {
-          fechaValorCuotaFormatted = latest;
-        } else if (latest.includes("-")) {
-          const parts = latest.split("-");
-          fechaValorCuotaFormatted = `${parts[2]}/${parts[1]}/${parts[0]}`;
-        } else if (latest.length === 8) {
-          fechaValorCuotaFormatted = `${latest.slice(6, 8)}/${latest.slice(4, 6)}/${latest.slice(0, 4)}`;
-        }
+        const parseDateStr = (d: string): number => {
+          if (d.includes("/")) {
+            const p = d.split("/");
+            return new Date(+p[2], +p[1] - 1, +p[0]).getTime();
+          }
+          if (d.includes("-")) {
+            return new Date(d).getTime();
+          }
+          if (d.length === 8) {
+            return new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)).getTime();
+          }
+          return 0;
+        };
+        const formatDateStr = (d: string): string => {
+          if (d.includes("/")) return d;
+          if (d.includes("-")) {
+            const parts = d.split("-");
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+          }
+          if (d.length === 8) {
+            return `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.slice(0, 4)}`;
+          }
+          return d;
+        };
+        const unique = [...new Set(realDates)];
+        unique.sort((a, b) => parseDateStr(b) - parseDateStr(a));
+        fechaValorCuotaFormatted = formatDateStr(unique[0]);
       }
 
       const fechaReporte = data.length > 0 ? data[0].fechaReporte : "";

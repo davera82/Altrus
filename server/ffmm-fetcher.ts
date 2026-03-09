@@ -148,7 +148,7 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
 
   const [fundsResult, rentResult, statsResult] = await Promise.allSettled([
     fetchJSON<{ funds: Record<string, FIFund> }>(`${FI_API_BASE}/ffmm`),
-    fetchJSON<FIRentabilidadesResponse>(`${FI_API_BASE}/ffmm/rentabilidades`),
+    fetchJSON<FIRentabilidadesResponse & { last_computed?: string }>(`${FI_API_BASE}/ffmm/rentabilidades`),
     fetchJSON<FIStatsResponse>(`${FI_API_BASE}/ffmm/stats`),
   ]);
 
@@ -179,6 +179,15 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
 
   if (fundsList.length === 0 && (rentCount > 0 || statsCount > 0)) {
     throw new Error(`[FFMM] API returned 0 funds but ${rentCount} returns/${statsCount} stats — likely transient error`);
+  }
+
+  let rentLastComputedDate = "";
+  if (rentResponse && (rentResponse as any).last_computed) {
+    const lc = (rentResponse as any).last_computed as string;
+    const dateMatch = lc.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (dateMatch) {
+      rentLastComputedDate = `${dateMatch[3]}/${dateMatch[2]}/${dateMatch[1]}`;
+    }
   }
 
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -237,7 +246,7 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
       const serieMoneda = rent?.moneda ?? stats?.moneda ?? fund.moneda ?? "CLP";
       const fundMoneda = fund.moneda || "CLP";
 
-      const fechaValorCuotaRaw = rent?.fecha_valor_cuota || undefined;
+      const fechaValorCuotaRaw = rent?.fecha_valor_cuota || rentLastComputedDate || undefined;
       const valorCuotaActual = rent?.valor_cuota_actual ?? null;
 
       const cacheKey = `${foRun}-${serieName}`;

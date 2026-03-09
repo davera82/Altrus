@@ -273,7 +273,20 @@ export function agruparFondos(fondos: CMFFondo[]): FondoAgrupado[] {
       fechaValorCuota: series.reduce<string | null>((best, s) => {
         if (!s.fechaValorCuota) return best;
         if (!best) return s.fechaValorCuota;
-        return s.fechaValorCuota > best ? s.fechaValorCuota : best;
+        const parseDate = (d: string): number => {
+          if (d.includes("/")) {
+            const p = d.split("/");
+            return new Date(+p[2], +p[1] - 1, +p[0]).getTime();
+          }
+          if (d.includes("-")) {
+            return new Date(d).getTime();
+          }
+          if (d.length === 8) {
+            return new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)).getTime();
+          }
+          return 0;
+        };
+        return parseDate(s.fechaValorCuota) > parseDate(best) ? s.fechaValorCuota : best;
       }, null),
       series: series.sort((a, b) => a.serie.localeCompare(b.serie)),
       bestRentMtd: bestOf(series, "rentMtd"),
