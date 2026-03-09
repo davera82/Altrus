@@ -11,6 +11,7 @@ interface AuthUser {
   id: string;
   email: string;
   subscriptionTier: "basico" | "pro" | "asesor";
+  emailVerified?: boolean;
 }
 
 interface AuthContextValue {
@@ -19,10 +20,11 @@ interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string) => Promise<{ emailVerificationSent: boolean }>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   updateTier: (tier: "basico" | "pro" | "asesor") => void;
+  resendVerification: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -131,6 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(data.token);
     loginRevenueCat(data.user.id);
     queryClient.clear();
+    return { emailVerificationSent: data.emailVerificationSent || false };
   }, [apiFetch]);
 
   const logout = useCallback(async () => {
@@ -159,6 +162,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser((prev) => prev ? { ...prev, subscriptionTier: tier } : null);
   }, []);
 
+  const resendVerification = useCallback(async () => {
+    if (!token) return false;
+    try {
+      const res = await apiFetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      return data.sent === true;
+    } catch {
+      return false;
+    }
+  }, [token, apiFetch]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -171,6 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         refreshUser,
         updateTier,
+        resendVerification,
       }}
     >
       {children}

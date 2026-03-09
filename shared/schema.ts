@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, decimal, integer, date } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, decimal, integer, date, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -11,6 +11,11 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
   subscriptionTier: text("subscription_tier").default("basico").notNull(),
   revenuecatId: text("revenuecat_id"),
+  emailVerified: boolean("email_verified").default(false).notNull(),
+  verificationToken: text("verification_token"),
+  verificationTokenExpires: timestamp("verification_token_expires"),
+  resetToken: text("reset_token"),
+  resetTokenExpires: timestamp("reset_token_expires"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

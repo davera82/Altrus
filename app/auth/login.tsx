@@ -147,6 +147,17 @@ export default function LoginScreen() {
         </Pressable>
 
         <Pressable
+          onPress={() => router.push("/auth/forgot-password")}
+          style={styles.forgotBtn}
+          accessibilityRole="link"
+          accessibilityLabel="Recuperar contraseña"
+        >
+          <Text style={[styles.forgotText, { color: Colors.petrol }]}>
+            ¿Olvidó su contraseña?
+          </Text>
+        </Pressable>
+
+        <Pressable
           onPress={() => router.replace("/auth/register")}
           style={styles.linkBtn}
           accessibilityRole="link"
@@ -178,6 +189,8 @@ const styles = StyleSheet.create({
   eyeBtn: { position: "absolute", right: 12, top: 12 },
   btn: { backgroundColor: Colors.petrol, height: 50, borderRadius: 12, justifyContent: "center", alignItems: "center", marginTop: 8 },
   btnText: { color: "#FFFFFF", fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  forgotBtn: { marginTop: 16, alignItems: "flex-end" },
+  forgotText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   linkBtn: { marginTop: 24, alignItems: "center" },
   linkText: { fontSize: 14, fontFamily: "Inter_400Regular" },
 });

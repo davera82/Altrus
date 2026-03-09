@@ -42,6 +42,8 @@ export default function RegisterScreen() {
 
   const webTop = Platform.OS === "web" ? 67 : 0;
 
+  const [showVerifyNotice, setShowVerifyNotice] = useState(false);
+
   const handleRegister = async () => {
     if (!email.trim() || !password || !confirmPassword) {
       setError("Complete todos los campos");
@@ -58,13 +60,40 @@ export default function RegisterScreen() {
     setError("");
     setLoading(true);
     try {
-      await register(email.trim(), password);
+      const result = await register(email.trim(), password);
+      if (result.emailVerificationSent) {
+        setShowVerifyNotice(true);
+      }
     } catch (e: any) {
       setError(e.message || "Error al crear cuenta");
     } finally {
       setLoading(false);
     }
   };
+
+  if (showVerifyNotice) {
+    return (
+      <View style={[styles.container, { backgroundColor: isDark ? Colors.navy : "#F8FAFC", paddingTop: insets.top + webTop }]}>
+        <View style={styles.content}>
+          <View style={styles.iconCircle}>
+            <Ionicons name="mail-outline" size={40} color={Colors.petrol} />
+          </View>
+          <Text style={[styles.title, { color: isDark ? Colors.text : "#1E293B" }]}>
+            Verifica tu email
+          </Text>
+          <Text style={[styles.subtitle, { color: isDark ? Colors.textSecondary : "#64748B", marginBottom: 32, lineHeight: 22 }]}>
+            Hemos enviado un enlace de verificación a {email.trim()}. Revisa tu bandeja de entrada para confirmar tu cuenta.
+          </Text>
+          <Pressable
+            onPress={() => router.replace("/")}
+            style={({ pressed }) => [styles.btn, { opacity: pressed ? 0.8 : 1 }]}
+          >
+            <Text style={styles.btnText}>Continuar a la App</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? Colors.navy : "#F8FAFC", paddingTop: insets.top + webTop }]}>
@@ -191,6 +220,7 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: "center" },
   content: { paddingHorizontal: 32 },
+  iconCircle: { width: 80, height: 80, borderRadius: 40, backgroundColor: "rgba(27,58,75,0.1)", justifyContent: "center", alignItems: "center", alignSelf: "center", marginBottom: 24 },
   logo: { width: 368, height: 115, alignSelf: "flex-start", marginBottom: 24 },
   title: { fontSize: 28, fontFamily: "Inter_700Bold", textAlign: "center", marginBottom: 8 },
   subtitle: { fontSize: 15, fontFamily: "Inter_400Regular", textAlign: "center", marginBottom: 32 },

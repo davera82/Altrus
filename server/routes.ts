@@ -24,6 +24,51 @@ import { getDolarHistorico, getDolarForDates, findClosestDolar } from "./dolar-h
 import { calculateTWR, computePositionValues, computeDailyAttribution } from "./portfolio-engine";
 import { storage } from "./storage";
 
+function renderResultPage(title: string, message: string, success: boolean): string {
+  const color = success ? "#22C55E" : "#EF4444";
+  const icon = success ? "&#10004;" : "&#10006;";
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} — Altrus</title></head>
+<body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0A1628;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh">
+<div style="text-align:center;max-width:400px;padding:40px 24px">
+<div style="font-size:48px;color:${color};margin-bottom:16px">${icon}</div>
+<h1 style="font-size:24px;color:#fff;margin:0 0 12px">${title}</h1>
+<p style="font-size:15px;color:#94A3B8;line-height:1.6;margin:0">${message}</p>
+</div></body></html>`;
+}
+
+function renderResetPasswordForm(token: string): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Restablecer Contraseña — Altrus</title></head>
+<body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0A1628;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh">
+<div style="max-width:400px;width:100%;padding:40px 24px">
+<h1 style="font-size:24px;color:#1B3A4B;text-align:center;margin-bottom:8px">Altrus</h1>
+<h2 style="font-size:20px;color:#fff;text-align:center;margin-bottom:24px">Nueva Contraseña</h2>
+<div id="form-container">
+<input type="password" id="password" placeholder="Nueva contraseña (mín. 6 caracteres)" style="width:100%;box-sizing:border-box;height:48px;background:#111B2E;border:1px solid #1E2D45;border-radius:12px;padding:0 16px;color:#fff;font-size:15px;margin-bottom:12px" />
+<input type="password" id="confirm" placeholder="Confirmar contraseña" style="width:100%;box-sizing:border-box;height:48px;background:#111B2E;border:1px solid #1E2D45;border-radius:12px;padding:0 16px;color:#fff;font-size:15px;margin-bottom:16px" />
+<div id="error" style="color:#EF4444;font-size:13px;margin-bottom:12px;display:none"></div>
+<button onclick="submitReset()" style="width:100%;height:50px;background:#1B3A4B;border:none;border-radius:12px;color:#fff;font-size:16px;font-weight:600;cursor:pointer">Restablecer Contraseña</button>
+</div>
+<div id="result" style="display:none;text-align:center"></div>
+</div>
+<script>
+async function submitReset(){
+  var pw=document.getElementById('password').value;
+  var cf=document.getElementById('confirm').value;
+  var err=document.getElementById('error');
+  if(!pw||pw.length<6){err.textContent='La contraseña debe tener al menos 6 caracteres';err.style.display='block';return}
+  if(pw!==cf){err.textContent='Las contraseñas no coinciden';err.style.display='block';return}
+  err.style.display='none';
+  try{
+    var r=await fetch('/api/auth/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:'${token}',password:pw})});
+    var d=await r.json();
+    if(r.ok){document.getElementById('form-container').style.display='none';document.getElementById('result').innerHTML='<div style="font-size:48px;color:#22C55E;margin-bottom:16px">&#10004;</div><h2>Contraseña Actualizada</h2><p style="color:#94A3B8">Tu contraseña ha sido restablecida exitosamente. Ya puedes iniciar sesión en la aplicación.</p>';document.getElementById('result').style.display='block'}
+    else{err.textContent=d.error||'Error';err.style.display='block'}
+  }catch(e){err.textContent='Error de conexión';err.style.display='block'}
+}
+</script>
+</body></html>`;
+}
+
 const reglamentoCache = new Map<number, { url: string; ts: number }>();
 const REGLAMENTO_CACHE_TTL = 12 * 60 * 60 * 1000;
 
@@ -374,10 +419,135 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const hashed = await bcrypt.hash(password, 10);
       const user = await storage.createUser({ email, password: hashed });
+
+      const { generateToken: genEmailToken, getTokenExpiry, sendVerificationEmail } = await import("./email-service");
+      const verificationToken = genEmailToken();
+      await storage.updateUser(user.id, {
+        verificationToken,
+        verificationTokenExpires: getTokenExpiry(24),
+      });
+      sendVerificationEmail(email, verificationToken).catch((e) => console.error("[Auth] Verification email error:", e));
+
       const token = generateToken(user.id);
-      res.json({ token, user: { id: user.id, email: user.email, subscriptionTier: user.subscriptionTier } });
+      res.json({
+        token,
+        user: { id: user.id, email: user.email, subscriptionTier: user.subscriptionTier, emailVerified: false },
+        emailVerificationSent: true,
+      });
     } catch (err: any) {
       res.status(500).json({ error: "Error al crear cuenta", message: err.message });
+    }
+  });
+
+  app.get("/api/auth/verify-email", async (req, res) => {
+    try {
+      const { token } = req.query;
+      if (!token || typeof token !== "string") return res.status(400).send("Token inválido");
+
+      const user = await storage.getUserByVerificationToken(token);
+      if (!user) return res.status(400).send(renderResultPage("Error", "El enlace de verificación no es válido o ya fue utilizado.", false));
+
+      if (user.verificationTokenExpires && new Date() > user.verificationTokenExpires) {
+        return res.status(400).send(renderResultPage("Enlace Expirado", "El enlace de verificación ha expirado. Solicita uno nuevo desde la aplicación.", false));
+      }
+
+      await storage.updateUser(user.id, {
+        emailVerified: true,
+        verificationToken: null,
+        verificationTokenExpires: null,
+      });
+
+      res.send(renderResultPage("Email Confirmado", "Tu correo electrónico ha sido verificado exitosamente. Ya puedes volver a la aplicación.", true));
+    } catch (err: any) {
+      res.status(500).send(renderResultPage("Error", "Ocurrió un error al verificar tu email. Intenta nuevamente.", false));
+    }
+  });
+
+  app.post("/api/auth/resend-verification", authRequired, async (req: AuthRequest, res) => {
+    try {
+      const user = await storage.getUser(req.userId!);
+      if (!user) return res.status(404).json({ error: "Usuario no encontrado" });
+      if (user.emailVerified) return res.json({ message: "El email ya está verificado" });
+
+      const { generateToken: genEmailToken, getTokenExpiry, sendVerificationEmail } = await import("./email-service");
+      const verificationToken = genEmailToken();
+      await storage.updateUser(user.id, {
+        verificationToken,
+        verificationTokenExpires: getTokenExpiry(24),
+      });
+
+      const sent = await sendVerificationEmail(user.email, verificationToken);
+      res.json({ sent, message: sent ? "Email de verificación enviado" : "No se pudo enviar el email. Verifica la configuración." });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al reenviar verificación", message: err.message });
+    }
+  });
+
+  app.post("/api/auth/forgot-password", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) return res.status(400).json({ error: "Email es requerido" });
+
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.json({ message: "Si el email existe, recibirás un enlace para restablecer tu contraseña" });
+      }
+
+      const { generateToken: genEmailToken, getTokenExpiry, sendPasswordResetEmail } = await import("./email-service");
+      const resetToken = genEmailToken();
+      await storage.updateUser(user.id, {
+        resetToken,
+        resetTokenExpires: getTokenExpiry(1),
+      });
+
+      sendPasswordResetEmail(user.email, resetToken).catch((e) => console.error("[Auth] Reset email error:", e));
+      res.json({ message: "Si el email existe, recibirás un enlace para restablecer tu contraseña" });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al procesar solicitud", message: err.message });
+    }
+  });
+
+  app.get("/api/auth/reset-password-page", async (req, res) => {
+    try {
+      const { token } = req.query;
+      if (!token || typeof token !== "string") return res.status(400).send(renderResultPage("Error", "Token inválido.", false));
+
+      const user = await storage.getUserByResetToken(token);
+      if (!user) return res.status(400).send(renderResultPage("Error", "El enlace de restablecimiento no es válido o ya fue utilizado.", false));
+
+      if (user.resetTokenExpires && new Date() > user.resetTokenExpires) {
+        return res.status(400).send(renderResultPage("Enlace Expirado", "El enlace ha expirado. Solicita uno nuevo desde la aplicación.", false));
+      }
+
+      res.send(renderResetPasswordForm(token));
+    } catch (err: any) {
+      res.status(500).send(renderResultPage("Error", "Ocurrió un error. Intenta nuevamente.", false));
+    }
+  });
+
+  app.post("/api/auth/reset-password", async (req, res) => {
+    try {
+      const { token, password } = req.body;
+      if (!token || !password) return res.status(400).json({ error: "Token y nueva contraseña son requeridos" });
+      if (password.length < 6) return res.status(400).json({ error: "La contraseña debe tener al menos 6 caracteres" });
+
+      const user = await storage.getUserByResetToken(token);
+      if (!user) return res.status(400).json({ error: "Token inválido o ya utilizado" });
+
+      if (user.resetTokenExpires && new Date() > user.resetTokenExpires) {
+        return res.status(400).json({ error: "El enlace ha expirado. Solicita uno nuevo." });
+      }
+
+      const hashed = await bcrypt.hash(password, 10);
+      await storage.updateUser(user.id, {
+        password: hashed,
+        resetToken: null,
+        resetTokenExpires: null,
+      });
+
+      res.json({ message: "Contraseña actualizada exitosamente" });
+    } catch (err: any) {
+      res.status(500).json({ error: "Error al restablecer contraseña", message: err.message });
     }
   });
 
@@ -393,7 +563,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!valid) return res.status(401).json({ error: "Credenciales inválidas" });
 
       const token = generateToken(user.id);
-      res.json({ token, user: { id: user.id, email: user.email, subscriptionTier: user.subscriptionTier } });
+      res.json({ token, user: { id: user.id, email: user.email, subscriptionTier: user.subscriptionTier, emailVerified: user.emailVerified } });
     } catch (err: any) {
       res.status(500).json({ error: "Error al iniciar sesión", message: err.message });
     }
@@ -403,7 +573,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const user = await storage.getUser(req.userId!);
       if (!user) return res.status(404).json({ error: "Usuario no encontrado" });
-      res.json({ id: user.id, email: user.email, subscriptionTier: user.subscriptionTier });
+      res.json({ id: user.id, email: user.email, subscriptionTier: user.subscriptionTier, emailVerified: user.emailVerified });
     } catch (err: any) {
       res.status(500).json({ error: "Error al obtener usuario", message: err.message });
     }

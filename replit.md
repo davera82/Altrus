@@ -29,7 +29,7 @@ The application comprises a frontend developed with Expo + React Native and a ba
 - **Portfolio Engine:** `server/portfolio-engine.ts` calculates Time-Weighted Returns (TWR) using a quota-based valuation model. It includes `computePositionValues` for market value calculation, volatility analysis, and daily attribution for contribution analysis. A **T+1 FX Rule** is applied for CLP portfolios with USD funds, using the next business day's Dólar Observado for valuation on report dates.
 - **AI Chat Assistant:** "Altrus," powered by OpenAI (gpt-5.2), is integrated via `server/chat-handler.ts` for fund data summaries and streams SSE responses.
 - **Data Reconciliation:** Implements fuzzy matching for CMF `serie` names and includes FX fallback mechanisms when forward rates or API cuota prices are unavailable.
-- **Authentication & Subscription:** JWT-based authentication secures access. A 3-tier subscription model (Básico / Pro / Asesor) is implemented via RevenueCat, gating features:
+- **Authentication & Subscription:** JWT-based authentication with email verification and password reset. Users receive a verification email upon registration (via Resend). Password reset flow sends a time-limited link (1 hour) to the user's email. The `RESEND_API_KEY` environment variable must be set for email delivery; `FROM_EMAIL` can optionally be set for the sender address. A 3-tier subscription model (Básico / Pro / Asesor) is implemented via RevenueCat, gating features:
     - **Básico** (default): FM dashboard list, mercados, educación. No ranking, FI, carteras, chat, or PDF reports.
     - **Pro**: All Básico + FI dashboard, ranking, comparador, 2 carteras, chat IA (5 consultas/día).
     - **Asesor**: All Pro + 50 carteras, chat IA ilimitado, reportes PDF.

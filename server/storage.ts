@@ -24,7 +24,10 @@ const db = drizzle(pool);
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByVerificationToken(token: string): Promise<User | undefined>;
+  getUserByResetToken(token: string): Promise<User | undefined>;
   createUser(user: InsertUser & { password: string }): Promise<User>;
+  updateUser(id: string, data: Partial<Record<string, any>>): Promise<User | undefined>;
   updateUserSubscription(id: string, tier: string, revenuecatId?: string): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
   getPortfolios(userId?: string): Promise<Portfolio[]>;
@@ -54,12 +57,27 @@ class DatabaseStorage implements IStorage {
     return user;
   }
 
+  async getUserByVerificationToken(token: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.verificationToken, token));
+    return user;
+  }
+
+  async getUserByResetToken(token: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.resetToken, token));
+    return user;
+  }
+
   async createUser(insertUser: InsertUser & { password: string }): Promise<User> {
     const [user] = await db.insert(users).values({
       email: insertUser.email.toLowerCase(),
       password: insertUser.password,
     }).returning();
     return user;
+  }
+
+  async updateUser(id: string, data: Partial<Record<string, any>>): Promise<User | undefined> {
+    const [updated] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return updated;
   }
 
   async updateUserSubscription(id: string, tier: string, revenuecatId?: string): Promise<User | undefined> {
