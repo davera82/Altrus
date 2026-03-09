@@ -49,16 +49,16 @@ const SORT_OPTIONS: { key: SortField; label: string }[] = [
   { key: "rent5a", label: "5A" },
 ];
 
-type FISortField = "bestRent1a" | "bestRentMtd" | "bestRent3m" | "bestRent6m" | "bestRentYtd" | "bestRent3a" | "bestRent5a";
+type FISortField = "bestRent1aPrecio" | "bestRentMtdPrecio" | "bestRent3mPrecio" | "bestRent6mPrecio" | "bestRentYtdPrecio" | "bestRent3aPrecio" | "bestRent5aPrecio";
 
 const FI_SORT_OPTIONS: { key: FISortField; label: string }[] = [
-  { key: "bestRentMtd", label: "MTD" },
-  { key: "bestRent3m", label: "3M" },
-  { key: "bestRent6m", label: "6M" },
-  { key: "bestRentYtd", label: "YTD" },
-  { key: "bestRent1a", label: "1A" },
-  { key: "bestRent3a", label: "3A" },
-  { key: "bestRent5a", label: "5A" },
+  { key: "bestRentMtdPrecio", label: "MTD" },
+  { key: "bestRent3mPrecio", label: "3M" },
+  { key: "bestRent6mPrecio", label: "6M" },
+  { key: "bestRentYtdPrecio", label: "YTD" },
+  { key: "bestRent1aPrecio", label: "1A" },
+  { key: "bestRent3aPrecio", label: "3A" },
+  { key: "bestRent5aPrecio", label: "5A" },
 ];
 
 interface FIRankedFund {
@@ -75,6 +75,13 @@ interface FIRankedFund {
   bestRent1a: number | null;
   bestRent3a: number | null;
   bestRent5a: number | null;
+  bestRentMtdPrecio: number | null;
+  bestRent3mPrecio: number | null;
+  bestRent6mPrecio: number | null;
+  bestRentYtdPrecio: number | null;
+  bestRent1aPrecio: number | null;
+  bestRent3aPrecio: number | null;
+  bestRent5aPrecio: number | null;
   nSeries: number;
 }
 
@@ -531,7 +538,7 @@ export default function RankingScreen() {
     return base.length;
   }, [fondosAgrupados, selectedCategoria, selectedCatAafm, selectedMoneda, selectedAgfs, selectedSrri, selectedPerformance]);
 
-  const [fiSortField, setFiSortField] = useState<FISortField>("bestRent1a");
+  const [fiSortField, setFiSortField] = useState<FISortField>("bestRent1aPrecio");
   const [fiSelectedTipo, setFiSelectedTipo] = useState("Todos");
   const [fiSelectedAdmin, setFiSelectedAdmin] = useState("Todos");
   const [fiSelectedAcafi, setFiSelectedAcafi] = useState("Todos");
@@ -720,7 +727,7 @@ export default function RankingScreen() {
           </Text>
         </View>
         <Text style={[styles.listHeaderSub, { color: colors.textTertiary, fontFamily: "Inter_400Regular" }]}>
-          Ordenados por rentabilidad {FI_SORT_OPTIONS.find((o) => o.key === fiSortField)?.label} (Valor Cuota)
+          Ordenados por rentabilidad {FI_SORT_OPTIONS.find((o) => o.key === fiSortField)?.label} (Valor Cuota, sin dividendos)
         </Text>
       </View>
     </View>
