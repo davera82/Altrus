@@ -329,30 +329,26 @@ function configureExpoAndLanding(app: express.Application) {
       return next();
     }
 
-    if (process.env.NODE_ENV === "development") {
-      const shouldProxy = req.path.endsWith(".bundle") ||
-        req.path.endsWith(".map") ||
-        req.path === "/status" ||
-        req.path === "/symbolicate" ||
-        req.path === "/logs" ||
-        req.path.startsWith("/node_modules/") ||
-        req.path.startsWith("/__expo");
-      if (shouldProxy) {
-        return proxyToMetro(req, res);
-      }
-    }
-
-    if (req.path !== "/" && req.path !== "/manifest" && req.path !== "/privacy" && req.path !== "/terms") {
-      return next();
-    }
-
     if (req.path === "/privacy" || req.path === "/terms") {
       return serveLegalPage(req, res, req.path === "/privacy" ? "privacy" : "terms", appName);
+    }
+
+    if (req.path === "/landing") {
+      return serveLandingPage({
+        req,
+        res,
+        landingPageTemplate,
+        appName,
+      });
     }
 
     const platform = req.header("expo-platform");
     if (platform && (platform === "ios" || platform === "android")) {
       return serveExpoManifest(platform, req, res);
+    }
+
+    if (process.env.NODE_ENV === "development") {
+      return proxyToMetro(req, res);
     }
 
     if (req.path === "/") {
