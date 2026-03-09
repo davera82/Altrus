@@ -489,7 +489,9 @@ export default function DashboardScreen() {
           f.categoriaDetalle.toLowerCase().includes(q)
       );
     }
-    return result.sort((a, b) => (b.bestRent1a ?? -Infinity) - (a.bestRent1a ?? -Infinity));
+    const fundNameOnly = (f: typeof result[0]) =>
+      f.nombre.startsWith(f.agf) ? f.nombre.slice(f.agf.length).trim() : f.nombre;
+    return result.sort((a, b) => fundNameOnly(a).localeCompare(fundNameOnly(b), "es"));
   }, [fondosAgrupados, selectedAgf, selectedCategoria, selectedCatAafm, selectedMoneda, selectedSrri, selectedPerformance, search]);
 
   const webTopPadding = Platform.OS === "web" ? 67 : 0;
