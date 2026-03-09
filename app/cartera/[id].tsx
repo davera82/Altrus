@@ -623,7 +623,7 @@ export default function PortfolioDetailScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
-        <View style={[styles.header, { backgroundColor: colors.headerBg, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
+        <View style={[styles.header, { backgroundColor: Colors.petrol, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
           <View style={styles.headerRow}>
             <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Volver" accessibilityRole="button">
               <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
@@ -646,7 +646,7 @@ export default function PortfolioDetailScreen() {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
-        <View style={[styles.header, { backgroundColor: colors.headerBg, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
+        <View style={[styles.header, { backgroundColor: Colors.petrol, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
           <View style={styles.headerRow}>
             <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Volver" accessibilityRole="button">
               <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
@@ -757,7 +757,7 @@ export default function PortfolioDetailScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      <View style={[styles.header, { backgroundColor: colors.headerBg, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
+      <View style={[styles.header, { backgroundColor: Colors.petrol, paddingTop: isWeb ? 67 : insets.top + 8 }]}>
         <View style={styles.headerRow}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Volver" accessibilityRole="button">
             <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
