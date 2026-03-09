@@ -244,8 +244,10 @@ export function generatePortfolioReportHTML(data: ReportData): string {
   if (data.customReturns?.consolidated) {
     const cr = data.customReturns;
     const assetC = cr.consolidated.assetContribution ?? 0;
-    const fxC = cr.consolidated.fxContribution ?? 0;
-    const totalC = assetC + fxC;
+    const rawFxC = cr.consolidated.fxContribution ?? 0;
+    const twrTotal = cr.consolidated.twrReturnPct;
+    const totalC = twrTotal != null ? twrTotal : (assetC + rawFxC);
+    const fxC = twrTotal != null ? (twrTotal - assetC) : rawFxC;
     const fundBars = (cr.holdings || [])
       .filter((h: any) => h.returnPct != null && h.contribution != null)
       .map((h: any) => ({ label: h.nombre as string, value: h.contribution as number }));

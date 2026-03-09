@@ -912,11 +912,11 @@ export default function PortfolioDetailScreen() {
                     <Text style={[styles.customConsLabel, { color: colors.textSecondary }]}>Patrimonio Final</Text>
                     <Text style={[styles.customConsValue, { color: colors.text }]}>{fmt(customReturns.periodSummary.patrimonioFinal)} {displayCurrency}</Text>
                   </View>
-                  {(customReturns.consolidated?.returnPct ?? customReturns.periodSummary.rentabilidadNeta) != null && (
+                  {(customReturns.consolidated?.twrReturnPct ?? customReturns.consolidated?.returnPct ?? customReturns.periodSummary.rentabilidadNeta) != null && (
                     <View style={[styles.customConsRow, { borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8, marginTop: 4 }]}>
-                      <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Rentabilidad Cartera</Text>
-                      <Text style={[styles.customConsValue, { color: (customReturns.consolidated?.returnPct ?? customReturns.periodSummary.rentabilidadNeta) >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
-                        {fmtPct(customReturns.consolidated?.returnPct ?? customReturns.periodSummary.rentabilidadNeta)}
+                      <Text style={[styles.customConsLabel, { color: colors.textSecondary, fontFamily: "Inter_600SemiBold" }]}>Rentabilidad Cartera (TWR)</Text>
+                      <Text style={[styles.customConsValue, { color: (customReturns.consolidated?.twrReturnPct ?? customReturns.consolidated?.returnPct ?? customReturns.periodSummary.rentabilidadNeta) >= 0 ? colors.positive : colors.negative, fontFamily: "Inter_700Bold" }]}>
+                        {fmtPct(customReturns.consolidated?.twrReturnPct ?? customReturns.consolidated?.returnPct ?? customReturns.periodSummary.rentabilidadNeta)}
                       </Text>
                     </View>
                   )}
@@ -942,9 +942,11 @@ export default function PortfolioDetailScreen() {
               {(() => {
                 const withData = customReturns.holdings?.filter((h: any) => h.returnPct != null) || [];
                 if (withData.length === 0) return null;
-                const fxTotal = customReturns.consolidated?.fxContribution || 0;
+                const rawFxTotal = customReturns.consolidated?.fxContribution || 0;
                 const assetTotal = customReturns.consolidated?.assetContribution ?? 0;
-                const totalReturn = assetTotal + fxTotal;
+                const twrTotal = customReturns.consolidated?.twrReturnPct;
+                const totalReturn = twrTotal != null ? twrTotal : (assetTotal + rawFxTotal);
+                const fxTotal = twrTotal != null ? (twrTotal - assetTotal) : rawFxTotal;
                 const allBars: { label: string; value: number; foRun: number | null; isFx: boolean }[] = [
                   ...withData.map((h: any) => ({ label: h.nombre as string, value: (h.contribution || 0) as number, foRun: h.foRun as number, isFx: false })),
                   { label: "FX Contribution", value: fxTotal, foRun: null, isFx: true },
