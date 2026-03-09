@@ -46,6 +46,9 @@ The application comprises a frontend developed with Expo + React Native and a ba
 ## External Dependencies
 - **CMF (Comisión para el Mercado Financiero):** Source for internal regulations PDFs.
 - **FI API (`FI-API.replit.app`):** Primary source for all fund data (FFMM and FI funds), including lists, rentabilidades, stats, historical `valor cuota`, and portfolio compositions.
+  - **FI returns:** `fecha_valor_cuota` and `valor_cuota_actual` reflect the real data used in return calculations. Each return period includes `fecha_inicio` and `fecha_fin` fields.
+  - **FFMM returns:** `/ffmm/rentabilidades` now includes `fecha_valor_cuota` and `valor_cuota_actual` per serie. 100% of series have dates. Intelligent series name matching handles variants (e.g., INSTITUCIO vs INSTITUCIONAL).
+  - **FI ranking sort:** Uses `bestRent*Precio` fields (valor cuota sin dividendos) for ordering.
 - **mindicador.cl:** Provides historical Dólar Observado and other Chilean market indicators.
 - **OpenAI (gpt-5.2):** Powers the "Altrus" AI chat assistant.
 - **PostgreSQL:** Database for portfolio management features, managed with Drizzle ORM.
