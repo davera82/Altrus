@@ -46,13 +46,8 @@ export default function ForgotPasswordScreen() {
     setError("");
     setLoading(true);
     try {
-      let url: string;
-      if (Platform.OS === "web") {
-        url = "/api/auth/forgot-password";
-      } else {
-        const baseUrl = getApiUrl();
-        url = `${baseUrl}api/auth/forgot-password`;
-      }
+      const baseUrl = getApiUrl();
+      const url = `${baseUrl}api/auth/forgot-password`;
       const res = await globalThis.fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
