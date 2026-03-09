@@ -1344,15 +1344,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { serie, date } = req.query as { serie: string; date: string };
       if (!serie || !date) return res.status(400).json({ error: "serie y date son requeridos" });
 
-      const series = await getValorCuota(foRun, serie, date, date);
+      const extendedFrom = (() => {
+        const d = new Date(date + "T12:00:00");
+        d.setDate(d.getDate() - 10);
+        return localDateStr(d);
+      })();
+
+      let series: Awaited<ReturnType<typeof getValorCuota>> = [];
+      try {
+        series = await getValorCuota(foRun, serie, date, date);
+      } catch {
+        series = [];
+      }
+
       if (series.length === 0 || series[0].days.length === 0) {
-        const extended = await getValorCuota(foRun, serie, (() => {
-          const d = new Date(date + "T12:00:00");
-          d.setDate(d.getDate() - 10);
-          return localDateStr(d);
-        })(), date);
+        let extended: typeof series = [];
+        try {
+          extended = await getValorCuota(foRun, serie, extendedFrom, date);
+        } catch {
+          extended = [];
+        }
         if (extended.length === 0 || extended[0].days.length === 0) {
-          return res.status(404).json({ error: "No se encontró valor cuota para la fecha indicada" });
+          return res.status(404).json({ error: "No se encontró valor cuota para la fecha indicada. Si es fin de semana o feriado, intente con el día hábil anterior." });
         }
         const lastDay = extended[0].days[extended[0].days.length - 1];
         return res.json({ price: lastDay.price, date: lastDay.date, serie: extended[0].serieName });
