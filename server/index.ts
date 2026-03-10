@@ -405,7 +405,7 @@ function setupErrorHandler(app: express.Application) {
 
   setupErrorHandler(app);
 
-  const port = 5000;
+  const port = parseInt(process.env.PORT || "5000", 10);
   server.listen(
     {
       port,
@@ -414,16 +414,19 @@ function setupErrorHandler(app: express.Application) {
     },
     () => {
       log(`express server serving on port ${port}`);
-      startScheduler();
-      setTimeout(() => {
-        prefetchAllCarteras().catch(err => {
-          console.error("[Startup] Background cartera prefetch error:", err.message);
-        });
-      }, 5000);
-      setTimeout(() => {
-        initFIFetcher();
-        initFIReturns();
-      }, 8000);
+
+      setImmediate(() => {
+        startScheduler();
+        setTimeout(() => {
+          prefetchAllCarteras().catch(err => {
+            console.error("[Startup] Background cartera prefetch error:", err.message);
+          });
+        }, 5000);
+        setTimeout(() => {
+          initFIFetcher();
+          initFIReturns();
+        }, 8000);
+      });
     },
   );
 })();

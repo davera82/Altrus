@@ -7,8 +7,8 @@ packages = ["chromium"]
 
 [deployment]
 deploymentTarget = "autoscale"
-build = ["bash", "-c", "node scripts/build.js && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=server_dist"]
-run = ["sh", "-c", "bash -c \"PORT=3000 NODE_ENV=production node server_dist/index.js\""]
+build = ["bash", "-c", "node scripts/build.js && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outfile=server_dist/index.mjs"]
+run = ["bash", "-c", "PORT=3000 NODE_ENV=production node server_dist/index.mjs"]
 
 [[ports]]
 localPort = 3000
@@ -56,6 +56,10 @@ args = "Start App"
 task = "workflow.run"
 args = "Start Frontend"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start Backend"
+
 [[workflows.workflow]]
 name = "Start App"
 author = "agent"
@@ -76,8 +80,11 @@ mode = "sequential"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "npm run server:dev"
+args = "PORT=5000 npm run server:dev"
 waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
 
 [[workflows.workflow]]
 name = "Start Frontend"
