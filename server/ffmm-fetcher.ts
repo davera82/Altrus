@@ -193,9 +193,18 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
     }
   }
 
+  let rentFechaCierre: string | null = null;
   if (rentResponse?.fecha_cierre) {
-    cachedFechaCierre = rentResponse.fecha_cierre;
+    rentFechaCierre = rentResponse.fecha_cierre;
+    cachedFechaCierre = rentFechaCierre;
     console.log(`[FFMM] fecha_cierre from API: ${cachedFechaCierre}`);
+  } else if (rentLastComputedDate) {
+    const p = rentLastComputedDate.split("/");
+    const lcDate = new Date(+p[2], +p[1] - 1, +p[0]);
+    lcDate.setDate(lcDate.getDate() - 1);
+    rentFechaCierre = `${String(lcDate.getDate()).padStart(2, "0")}/${String(lcDate.getMonth() + 1).padStart(2, "0")}/${lcDate.getFullYear()}`;
+    cachedFechaCierre = rentFechaCierre;
+    console.log(`[FFMM] fecha_cierre derived from last_computed (${rentLastComputedDate}) - 1 día = ${cachedFechaCierre}`);
   }
 
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -259,7 +268,7 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
       const serieMoneda = rent?.moneda ?? stats?.moneda ?? fund.moneda ?? "CLP";
       const fundMoneda = fund.moneda || "CLP";
 
-      const fechaValorCuotaRaw = rent?.fecha_valor_cuota || fundSerieFechaMap.get(serieName) || undefined;
+      const fechaValorCuotaRaw = rent?.fecha_valor_cuota || rentFechaCierre || fundSerieFechaMap.get(serieName) || undefined;
       const valorCuotaActual = rent?.valor_cuota_actual ?? null;
 
       const cacheKey = `${foRun}-${serieName}`;
@@ -305,14 +314,6 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
         registroCMF: null,
       });
     }
-  }
-
-  if (!cachedFechaCierre && rentLastComputedDate) {
-    const p = rentLastComputedDate.split("/");
-    const lcDate = new Date(+p[2], +p[1] - 1, +p[0]);
-    lcDate.setDate(lcDate.getDate() - 1);
-    cachedFechaCierre = `${String(lcDate.getDate()).padStart(2, "0")}/${String(lcDate.getMonth() + 1).padStart(2, "0")}/${lcDate.getFullYear()}`;
-    console.log(`[FFMM] fecha_cierre fallback from last_computed (${rentLastComputedDate}) - 1 día = ${cachedFechaCierre}`);
   }
 
   console.log(`[FFMM] Built ${fondos.length} fund-series entries`);
