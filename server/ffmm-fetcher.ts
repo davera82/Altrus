@@ -307,37 +307,12 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
   }
 
   cachedFechaCierre = null;
-  const serieDates = fondos
-    .map(f => f.fechaValorCuota)
-    .filter((d): d is string => !!d && d !== "");
-  if (serieDates.length > 0) {
-    const parseAnyDate = (d: string): number => {
-      if (d.includes("/")) {
-        const p = d.split("/");
-        return new Date(+p[2], +p[1] - 1, +p[0]).getTime();
-      }
-      if (d.includes("-")) {
-        return new Date(d).getTime();
-      }
-      if (d.length === 8) {
-        return new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)).getTime();
-      }
-      return 0;
-    };
-    const toDMY = (d: string): string => {
-      if (d.includes("/")) return d;
-      if (d.includes("-")) {
-        const p = d.split("-");
-        return `${p[2]}/${p[1]}/${p[0]}`;
-      }
-      if (d.length === 8) {
-        return `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.slice(0, 4)}`;
-      }
-      return d;
-    };
-    serieDates.sort((a, b) => parseAnyDate(b) - parseAnyDate(a));
-    cachedFechaCierre = toDMY(serieDates[0]);
-    console.log(`[FFMM] fecha_cierre from real valor cuota data: ${cachedFechaCierre}`);
+  if (rentLastComputedDate) {
+    const p = rentLastComputedDate.split("/");
+    const lcDate = new Date(+p[2], +p[1] - 1, +p[0]);
+    lcDate.setDate(lcDate.getDate() - 1);
+    cachedFechaCierre = `${String(lcDate.getDate()).padStart(2, "0")}/${String(lcDate.getMonth() + 1).padStart(2, "0")}/${lcDate.getFullYear()}`;
+    console.log(`[FFMM] fecha_cierre = last_computed (${rentLastComputedDate}) - 1 día = ${cachedFechaCierre}`);
   }
 
   console.log(`[FFMM] Built ${fondos.length} fund-series entries`);
