@@ -1,3 +1,5 @@
+import { ALTRUS_LOGO_BASE64 } from "./altrus-logo-base64";
+
 interface ReportData {
   portfolio: { id: string; name: string; description: string | null; createdAt: string; currency?: string; inceptionDate?: string };
   holdings: any[];
@@ -127,37 +129,15 @@ function donutSVG(slices: { label: string; pct: number; color: string }[], size:
 
 function legendHTML(slices: { label: string; pct: number; color: string }[]): string {
   return slices.map(s =>
-    `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+    `<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">
       <div style="width:10px;height:10px;border-radius:2px;background:${s.color};flex-shrink:0;"></div>
       <span style="font-size:8.5px;color:#475569;line-height:1.3;">${s.label}: <strong>${s.pct.toFixed(1).replace(".", ",")}%</strong></span>
     </div>`
   ).join("");
 }
 
-const COLORS = ["#1E3A5F", "#1B3A4B", "#D4A017", "#EF4444", "#8B5CF6", "#EC4899", "#0891B2", "#65A30D", "#EA580C", "#64748B"];
+const COLORS = ["#1B3A4B", "#D4A017", "#2C5282", "#0891B2", "#8B5CF6", "#EC4899", "#65A30D", "#EA580C", "#EF4444", "#64748B"];
 const SRRI_COLORS = ["#16A34A", "#22C55E", "#3B82F6", "#60A5FA", "#EAB308", "#F97316", "#DC2626"];
-
-function altrusLogoSVG(): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 100 100" style="flex-shrink:0;">
-    <defs>
-      <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" style="stop-color:#D4A017;stop-opacity:1" />
-        <stop offset="100%" style="stop-color:#B8860B;stop-opacity:1" />
-      </linearGradient>
-      <linearGradient id="arrowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" style="stop-color:#1E3A5F;stop-opacity:1" />
-        <stop offset="100%" style="stop-color:#2C5282;stop-opacity:1" />
-      </linearGradient>
-    </defs>
-    <path d="M50 5 L90 25 L90 55 Q90 80 50 95 Q10 80 10 55 L10 25 Z" fill="none" stroke="url(#shieldGrad)" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M25 60 L40 45 L55 55 L80 22" fill="none" stroke="url(#arrowGrad)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-    <polygon points="75,15 85,20 78,27" fill="#1E3A5F"/>
-    <path d="M50 72 Q45 65 42 68 Q38 72 42 74 Q44 75 48 72 L50 72 Z" fill="url(#shieldGrad)" />
-    <path d="M50 72 Q55 65 58 68 Q62 72 58 74 Q56 75 52 72 L50 72 Z" fill="url(#shieldGrad)" />
-    <line x1="50" y1="72" x2="50" y2="82" stroke="url(#shieldGrad)" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="M45 80 Q50 75 55 80" fill="none" stroke="url(#shieldGrad)" stroke-width="2" stroke-linecap="round"/>
-  </svg>`;
-}
 
 export function generatePortfolioReportHTML(data: ReportData): string {
   const { portfolio, holdings, metrics } = data;
@@ -172,8 +152,8 @@ export function generatePortfolioReportHTML(data: ReportData): string {
   const otrosPct = Math.round(metrics.allocation.otros * 1000) / 10;
 
   const allocSlices = [
-    { label: "Renta Fija", pct: rfPct, color: "#1E3A5F" },
-    { label: "Renta Variable", pct: rvPct, color: "#1B3A4B" },
+    { label: "Renta Fija", pct: rfPct, color: "#1B3A4B" },
+    { label: "Renta Variable", pct: rvPct, color: "#2C5282" },
     { label: "Otros / Caja", pct: otrosPct, color: "#D4A017" },
   ].filter(s => s.pct > 0);
 
@@ -214,7 +194,6 @@ export function generatePortfolioReportHTML(data: ReportData): string {
       ${cells}
     </tr>`;
   }).join("");
-
 
   const holdingsDetailRows = holdings.map((h: any, idx: number) => {
     const bg = idx % 2 === 1 ? ' style="background:#F8FAFC;"' : '';
@@ -274,10 +253,10 @@ export function generatePortfolioReportHTML(data: ReportData): string {
     <div class="section-title">An\u00e1lisis de Contribuci\u00f3n${fromLabel ? ` (${fromLabel} \u2013 ${toLabel})` : ''}</div>
     <div style="margin-bottom:16px;">
       ${barRows}
-      <div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:2px solid #1E3A5F;">
+      <div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:2px solid #1B3A4B;">
         <div style="font-size:8px;color:#64748B;">\u03A3 Fondos: <strong style="color:${assetC >= 0 ? '#16A34A' : '#DC2626'}">${assetC >= 0 ? '+' : ''}${assetC.toFixed(2).replace(".", ",")}%</strong></div>
         <div style="font-size:8px;color:#64748B;">FX: <strong style="color:${fxC >= 0 ? '#16A34A' : '#DC2626'}">${fxC >= 0 ? '+' : ''}${fxC.toFixed(2).replace(".", ",")}%</strong></div>
-        <div style="font-size:9px;font-weight:700;color:#1E3A5F;">= Rent. Total: <span style="color:${totalC >= 0 ? '#16A34A' : '#DC2626'}">${totalC >= 0 ? '+' : ''}${totalC.toFixed(2).replace(".", ",")}%</span></div>
+        <div style="font-size:9px;font-weight:700;color:#1B3A4B;">= Rent. Total: <span style="color:${totalC >= 0 ? '#16A34A' : '#DC2626'}">${totalC >= 0 ? '+' : ''}${totalC.toFixed(2).replace(".", ",")}%</span></div>
       </div>
     </div>`;
   }
@@ -312,20 +291,6 @@ export function generatePortfolioReportHTML(data: ReportData): string {
     ${data.transactions.length > 30 ? `<div style="font-size:7px;color:#94A3B8;margin-top:4px;text-align:center;">Mostrando las primeras 30 de ${data.transactions.length} transacciones.</div>` : ''}`;
   }
 
-  const headerBlock = `<div class="header">
-    <div class="header-left">
-      <div class="header-name">${portfolio.name}</div>
-      <div class="header-date">${longDate}</div>
-    </div>
-    <div class="header-right">
-      <div>
-        <div class="logo">ALTRUS</div>
-        <div class="logo-sub">FONDOS MUTUOS CHILE</div>
-      </div>
-      ${altrusLogoSVG()}
-    </div>
-  </div>`;
-
   const twrPeriods = [
     { key: "mtd", label: "MTD" },
     { key: "m3", label: "3M" },
@@ -341,40 +306,47 @@ export function generatePortfolioReportHTML(data: ReportData): string {
     : metrics.applicableReturnPeriods;
   const returnValues = useTWR ? metrics.twr!.returns : metrics.weightedReturns;
 
+  const headerBlock = `<div class="header">
+    <div class="header-left">
+      <img src="${ALTRUS_LOGO_BASE64}" alt="Altrus" class="header-logo" />
+      <div class="header-tag">FONDOS MUTUOS CHILE</div>
+    </div>
+    <div class="header-right">
+      <div class="header-portfolio">${portfolio.name}</div>
+      <div class="header-date">Informe al ${longDate}</div>
+    </div>
+  </div>`;
+
+  const footerBlock = (extra?: string) => `<div class="footer">
+    <div class="footer-left">Altrus &mdash; Informe de Portafolio &mdash; Confidencial</div>
+    <div class="footer-center">${extra || ''}</div>
+    <div class="footer-right">${longDate}</div>
+  </div>`;
+
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <style>
 @page {
-  margin: 28mm 20mm 20mm 20mm;
+  margin: 0;
   size: A4;
-  @bottom-left {
-    content: "Informe de Portafolio - Altrus - Confidencial";
-    font-size: 7px;
-    color: #94A3B8;
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  }
-  @bottom-center {
-    content: "P\u00e1gina " counter(page) " de " counter(pages);
-    font-size: 7px;
-    color: #64748B;
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    font-weight: 600;
-  }
 }
 
 * { margin:0; padding:0; box-sizing:border-box; }
 body {
   font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   color: #1E293B;
-  font-size: 9.5px;
+  font-size: 9px;
   line-height: 1.5;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
 
-.page { page-break-after: always; padding: 0; }
+.page {
+  page-break-after: always;
+  padding: 36px 42px 28px 42px;
+}
 .page:last-child { page-break-after: auto; }
 
 .keep-together { page-break-inside: avoid; }
@@ -383,121 +355,125 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-bottom: 14px;
-  border-bottom: 3px solid #D4A017;
-  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 2.5px solid #D4A017;
+  margin-bottom: 26px;
 }
-.header-left { display: flex; flex-direction: column; }
-.header-name {
-  font-size: 20px;
-  font-weight: 800;
-  color: #1E3A5F;
-  letter-spacing: 0.5px;
+.header-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
-.header-date {
-  font-size: 9px;
-  color: #64748B;
-  margin-top: 3px;
+.header-logo {
+  height: 38px;
+  width: auto;
+  border-radius: 4px;
+}
+.header-tag {
+  font-size: 6.5px;
+  color: #94A3B8;
+  letter-spacing: 2.5px;
+  font-weight: 600;
+  margin-top: 4px;
+  text-transform: uppercase;
 }
 .header-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  text-align: right;
 }
-.logo {
-  font-size: 20px;
+.header-portfolio {
+  font-size: 17px;
   font-weight: 800;
-  color: #1E3A5F;
-  letter-spacing: 3px;
-  text-align: right;
+  color: #1B3A4B;
+  letter-spacing: 0.3px;
+  line-height: 1.2;
 }
-.logo-sub {
-  font-size: 7px;
-  color: #94A3B8;
-  letter-spacing: 2px;
+.header-date {
+  font-size: 8.5px;
+  color: #64748B;
+  margin-top: 4px;
   font-weight: 500;
-  margin-top: 2px;
-  text-align: right;
 }
 
 .section-title {
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 10px;
+  font-weight: 700;
   color: #FFFFFF;
-  background: linear-gradient(90deg, #1E3A5F, #2C5282);
-  padding: 7px 14px;
-  margin: 22px 0 14px 0;
+  background: #1B3A4B;
+  padding: 6px 14px;
+  margin: 20px 0 14px 0;
   letter-spacing: 0.5px;
   text-transform: uppercase;
   border-radius: 3px;
 }
+
 .sub-title {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 700;
-  color: #1E3A5F;
+  color: #1B3A4B;
   margin-bottom: 8px;
   text-transform: uppercase;
   letter-spacing: 0.3px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid #E2E8F0;
+  padding-bottom: 5px;
+  border-bottom: 1.5px solid #E2E8F0;
 }
 
 .summary-cards {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 20px;
 }
 .summary-card {
   flex: 1;
-  background: #F8FAFC;
+  background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%);
   border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  padding: 16px 12px;
+  border-top: 3px solid #D4A017;
+  border-radius: 6px;
+  padding: 14px 10px;
   text-align: center;
 }
 .summary-card-val {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
-  color: #1E3A5F;
+  color: #1B3A4B;
   font-variant-numeric: tabular-nums;
 }
 .summary-card-label {
-  font-size: 7.5px;
+  font-size: 7px;
   color: #64748B;
   margin-top: 5px;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .returns-row {
   display: flex;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .return-box {
   flex: 1;
   border: 1.5px solid #D4A017;
-  border-radius: 8px;
-  padding: 12px 6px;
+  border-radius: 6px;
+  padding: 10px 6px;
   text-align: center;
   background: linear-gradient(180deg, #FFFDF5, #FFFFFF);
 }
 .return-val {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 .return-label {
-  font-size: 7.5px;
+  font-size: 7px;
   color: #64748B;
-  margin-top: 4px;
+  margin-top: 3px;
   text-transform: uppercase;
   letter-spacing: 0.3px;
   font-weight: 600;
 }
 .return-note {
-  font-size: 7.5px;
+  font-size: 7px;
   color: #94A3B8;
   margin-top: 4px;
   margin-bottom: 14px;
@@ -506,44 +482,39 @@ body {
 
 .risk-grid {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 16px;
 }
 .risk-box {
   flex: 1;
   background: #F8FAFC;
   border-radius: 6px;
-  padding: 12px 8px;
+  padding: 10px 8px;
   text-align: center;
   border: 1px solid #E2E8F0;
 }
 .risk-val {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .risk-label {
-  font-size: 7px;
+  font-size: 6.5px;
   color: #64748B;
-  margin-top: 4px;
+  margin-top: 3px;
   text-transform: uppercase;
   letter-spacing: 0.2px;
-  font-weight: 500;
+  font-weight: 600;
 }
-
-.two-col { display: flex; gap: 24px; margin-bottom: 16px; }
-.two-col > div { flex: 1; }
-.three-col { display: flex; gap: 16px; margin-bottom: 16px; }
-.three-col > div { flex: 1; }
 
 .chart-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 16px;
   margin-bottom: 16px;
 }
 .chart-grid-item {
-  width: calc(50% - 10px);
+  width: calc(50% - 8px);
   padding: 12px;
   background: #FAFBFC;
   border: 1px solid #E2E8F0;
@@ -554,44 +525,38 @@ body {
 .chart-block { display: flex; align-items: center; gap: 14px; }
 .chart-legend { flex: 1; }
 
-.dist-table { width: 100%; border-collapse: collapse; font-size: 8.5px; }
-.dist-table td { padding: 4px 6px; border-bottom: 1px solid #F1F5F9; }
-.dist-table .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
-.dist-table tr:last-child td { border-bottom: none; font-weight: 700; }
-
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 8.5px;
+  font-size: 8px;
   margin-bottom: 14px;
   page-break-inside: avoid;
   border: 0.5pt solid #CBD5E1;
 }
 .data-table th {
-  padding: 7px 8px;
+  padding: 6px 6px;
   text-align: left;
-  font-size: 7.5px;
-  color: #1E3A5F;
+  font-size: 7px;
+  color: #FFFFFF;
   text-transform: uppercase;
   letter-spacing: 0.3px;
-  border-bottom: 1pt solid #1E3A5F;
-  border-right: 0.5pt solid #E2E8F0;
   font-weight: 700;
-  background: #F1F5F9;
+  background: #1B3A4B;
+  border-right: 0.5pt solid rgba(255,255,255,0.15);
 }
 .data-table th:last-child { border-right: none; }
 .data-table td {
-  padding: 5px 8px;
+  padding: 5px 6px;
   border-bottom: 0.5pt solid #E2E8F0;
   border-right: 0.5pt solid #F1F5F9;
-  font-size: 8.5px;
+  font-size: 8px;
   font-variant-numeric: tabular-nums;
 }
 .data-table td:last-child { border-right: none; }
 .data-table tr { page-break-inside: avoid; }
 .data-table .fund-name {
   font-weight: 600;
-  max-width: 150px;
+  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -602,6 +567,7 @@ body {
   padding: 12px 16px;
   background: #FFFBEB;
   border: 1px solid #FDE68A;
+  border-left: 3px solid #D4A017;
   border-radius: 4px;
   font-size: 6.5px;
   color: #92400E;
@@ -610,13 +576,21 @@ body {
 }
 
 .footer {
-  margin-top: 18px;
-  text-align: center;
-  font-size: 7px;
-  color: #94A3B8;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 24px;
   padding-top: 10px;
   border-top: 1px solid #E2E8F0;
+  font-size: 6.5px;
+  color: #94A3B8;
 }
+.footer-left { }
+.footer-center { font-weight: 500; }
+.footer-right { font-weight: 600; color: #64748B; }
+
+.gold-accent { color: #D4A017; }
+.navy-text { color: #1B3A4B; }
 </style>
 </head>
 <body>
@@ -691,9 +665,7 @@ body {
     </tbody>
   </table>
 
-  <div class="footer">
-    Informe de Portafolio &mdash; Altrus &mdash; Confidencial &nbsp;&bull;&nbsp; P\u00e1gina 1 de 3 &nbsp;&bull;&nbsp; ${longDate}
-  </div>
+  ${footerBlock()}
 </div>
 
 <!-- PAGE 2: COMPOSITION -->
@@ -759,9 +731,7 @@ body {
     <tbody>${topHoldingsRows}</tbody>
   </table>` : ''}
 
-  <div class="footer">
-    Informe de Portafolio &mdash; Altrus &mdash; Confidencial &nbsp;&bull;&nbsp; P\u00e1gina 2 de 3 &nbsp;&bull;&nbsp; ${longDate}
-  </div>
+  ${footerBlock()}
 </div>
 
 <!-- PAGE 3: DETAIL & TRANSACTIONS -->
@@ -787,9 +757,7 @@ body {
     ${metrics.hasMixedCurrencies ? '<br><br>Para fondos en USD, la conversi\u00f3n a CLP utiliza el tipo de cambio d\u00f3lar observado publicado por el Banco Central de Chile.' : ''}
   </div>
 
-  <div class="footer">
-    Informe de Portafolio &mdash; Altrus &mdash; Confidencial &nbsp;&bull;&nbsp; P\u00e1gina 3 de 3 &nbsp;&bull;&nbsp; Fuentes: AAFM &middot; CMF &middot; Mindicador.cl (BCCh) &nbsp;&bull;&nbsp; ${longDate}
-  </div>
+  ${footerBlock("Fuentes: AAFM \u00b7 CMF \u00b7 Mindicador.cl (BCCh)")}
 </div>
 
 </body>
