@@ -194,8 +194,7 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
   }
 
   if (rentResponse?.fecha_cierre) {
-    cachedFechaCierre = rentResponse.fecha_cierre;
-    console.log(`[FFMM] fecha_cierre from API: ${cachedFechaCierre}`);
+    console.log(`[FFMM] fecha_cierre from API (ignored, will derive from real data): ${rentResponse.fecha_cierre}`);
   }
 
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -215,6 +214,11 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
     const seriesFromFund = fund.series || [];
     const seriesFromRent = rentFund?.series || {};
     const seriesFromStats = statsFund?.series || {};
+
+    const fundSerieFechaMap = new Map<string, string>();
+    for (const s of seriesFromFund) {
+      if (s.serie && s.fecha) fundSerieFechaMap.set(s.serie, s.fecha);
+    }
 
     const allSerieNames = new Set<string>();
     for (const s of seriesFromFund) allSerieNames.add(s.serie);
@@ -254,7 +258,7 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
       const serieMoneda = rent?.moneda ?? stats?.moneda ?? fund.moneda ?? "CLP";
       const fundMoneda = fund.moneda || "CLP";
 
-      const fechaValorCuotaRaw = rent?.fecha_valor_cuota || undefined;
+      const fechaValorCuotaRaw = rent?.fecha_valor_cuota || fundSerieFechaMap.get(serieName) || undefined;
       const valorCuotaActual = rent?.valor_cuota_actual ?? null;
 
       const cacheKey = `${foRun}-${serieName}`;
@@ -302,22 +306,38 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
     }
   }
 
-  if (!cachedFechaCierre) {
-    const serieDates = fondos
-      .map(f => f.fechaValorCuota)
-      .filter((d): d is string => !!d && d !== "");
-    if (serieDates.length > 0) {
-      const parseDateDMY = (d: string): number => {
-        if (d.includes("/")) {
-          const p = d.split("/");
-          return new Date(+p[2], +p[1] - 1, +p[0]).getTime();
-        }
-        return 0;
-      };
-      serieDates.sort((a, b) => parseDateDMY(b) - parseDateDMY(a));
-      cachedFechaCierre = serieDates[0];
-      console.log(`[FFMM] fecha_cierre derived from serie fecha_valor_cuota: ${cachedFechaCierre}`);
-    }
+  cachedFechaCierre = null;
+  const serieDates = fondos
+    .map(f => f.fechaValorCuota)
+    .filter((d): d is string => !!d && d !== "");
+  if (serieDates.length > 0) {
+    const parseAnyDate = (d: string): number => {
+      if (d.includes("/")) {
+        const p = d.split("/");
+        return new Date(+p[2], +p[1] - 1, +p[0]).getTime();
+      }
+      if (d.includes("-")) {
+        return new Date(d).getTime();
+      }
+      if (d.length === 8) {
+        return new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)).getTime();
+      }
+      return 0;
+    };
+    const toDMY = (d: string): string => {
+      if (d.includes("/")) return d;
+      if (d.includes("-")) {
+        const p = d.split("-");
+        return `${p[2]}/${p[1]}/${p[0]}`;
+      }
+      if (d.length === 8) {
+        return `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.slice(0, 4)}`;
+      }
+      return d;
+    };
+    serieDates.sort((a, b) => parseAnyDate(b) - parseAnyDate(a));
+    cachedFechaCierre = toDMY(serieDates[0]);
+    console.log(`[FFMM] fecha_cierre from real valor cuota data: ${cachedFechaCierre}`);
   }
 
   console.log(`[FFMM] Built ${fondos.length} fund-series entries`);
