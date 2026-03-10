@@ -8,7 +8,11 @@ packages = ["chromium"]
 [deployment]
 deploymentTarget = "autoscale"
 build = ["bash", "-c", "node scripts/build.js && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=server_dist"]
-run = ["bash", "-c", "NODE_ENV=production node server_dist/index.js"]
+run = ["sh", "-c", "bash -c \"PORT=3000 NODE_ENV=production node server_dist/index.js\""]
+
+[[ports]]
+localPort = 3000
+externalPort = 80
 
 [[ports]]
 localPort = 5000
@@ -19,16 +23,8 @@ localPort = 8080
 externalPort = 8080
 
 [[ports]]
-localPort = 8081
-externalPort = 80
-
-[[ports]]
 localPort = 8082
 externalPort = 3001
-
-[[ports]]
-localPort = 8083
-externalPort = 3000
 
 [[ports]]
 localPort = 8099
@@ -36,7 +32,6 @@ externalPort = 8099
 
 [[ports]]
 localPort = 8100
-externalPort = 3003
 
 [env]
 PORT = "5000"
