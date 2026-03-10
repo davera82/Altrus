@@ -121,7 +121,6 @@ const SearchBarWithSuggestions = React.memo(function SearchBarWithSuggestions({
               <View style={styles.suggestionInfo}>
                 <Text
                   style={[styles.suggestionName, { color: isDark ? "#F1F5F9" : "#1E293B", fontFamily: "Inter_600SemiBold" }]}
-                  numberOfLines={1}
                 >
                   {fondo.nombre}
                 </Text>
@@ -194,7 +193,6 @@ function FondoCard({ fondo, isDark }: { fondo: FondoAgrupado; isDark: boolean })
         <View style={styles.fondoCardInfo}>
           <Text
             style={[styles.fondoNombre, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}
-            numberOfLines={1}
           >
             {fondo.nombre}
           </Text>
@@ -318,7 +316,6 @@ function TopPerformerCard({
         </View>
         <Text
           style={[styles.topNombre, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}
-          numberOfLines={2}
         >
           {fondo.nombre}
         </Text>

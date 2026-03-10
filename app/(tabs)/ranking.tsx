@@ -188,7 +188,6 @@ function RankingCard({
       <View style={styles.rankCenter}>
         <Text
           style={[styles.rankNombre, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}
-          numberOfLines={1}
         >
           {fondo.nombre}
         </Text>
@@ -326,7 +325,6 @@ const FIRankingCard = React.memo(function FIRankingCard({
       <View style={styles.rankCenter}>
         <Text
           style={[styles.rankNombre, { color: colors.text, fontFamily: "Inter_600SemiBold" }]}
-          numberOfLines={1}
         >
           {fund.name}
         </Text>
