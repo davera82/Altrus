@@ -963,7 +963,7 @@ export default function PortfolioDetailScreen() {
                       const isPos = bar.value >= 0;
                       const barColor = isPos ? Colors.petrol : "#EF4444";
                       return (
-                        <View key={bar.foRun ?? `fx-${idx}`} style={{ marginBottom: bar.isFx ? 0 : 6 }}>
+                        <View key={`bar-${idx}`} style={{ marginBottom: bar.isFx ? 0 : 6 }}>
                           {bar.isFx && <View style={{ height: 1, backgroundColor: colors.separator, marginVertical: 6 }} />}
                           <View style={styles.divBarRow}>
                             {bar.foRun != null ? (
@@ -1441,7 +1441,7 @@ export default function PortfolioDetailScreen() {
                 />
                 <FlatList
                   data={filteredFunds}
-                  keyExtractor={(item) => String(item.foRun)}
+                  keyExtractor={(item, index) => `${item.foRun}-${item.serie || index}`}
                   style={{ maxHeight: 350 }}
                   scrollEnabled={!!filteredFunds.length}
                   renderItem={({ item }) => (
