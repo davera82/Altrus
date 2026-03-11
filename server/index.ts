@@ -417,6 +417,11 @@ function setupErrorHandler(app: express.Application) {
 
       if (process.env.NODE_ENV !== "production" && port !== 3000) {
         const server2 = http.createServer(app);
+        server2.on("error", (err: any) => {
+          if (err.code === "EADDRINUSE") {
+            log(`port 3000 already in use, skipping preview alias`);
+          }
+        });
         server2.listen({ port: 3000, host: "0.0.0.0" }, () => {
           log(`express server also serving on port 3000 (preview)`);
         });
