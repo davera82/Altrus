@@ -181,6 +181,35 @@ let batchFetchInProgress = false;
 let lastBatchFetch = 0;
 const BATCH_COOLDOWN = 30 * 60 * 1000;
 
+// Auto-refresh: trigger POST /admin/refresh on the upstream FI-API when its data is stale
+const UPSTREAM_STALE_THRESHOLD = 16 * 60 * 60 * 1000; // 16 hours = more than 1 business day
+const UPSTREAM_REFRESH_COOLDOWN = 4 * 60 * 60 * 1000; // don't spam: max once every 4h
+let lastUpstreamRefreshTriggered = 0;
+
+async function triggerUpstreamRefreshIfStale(lastComputedIso: string | undefined) {
+  if (!lastComputedIso) return;
+  const computedAt = new Date(lastComputedIso).getTime();
+  if (isNaN(computedAt)) return;
+  const age = Date.now() - computedAt;
+  const cooldownOk = Date.now() - lastUpstreamRefreshTriggered > UPSTREAM_REFRESH_COOLDOWN;
+  if (age > UPSTREAM_STALE_THRESHOLD && cooldownOk) {
+    const ageH = (age / 3600000).toFixed(1);
+    console.log(`[FI-Returns] Upstream data is ${ageH}h old (last_computed: ${lastComputedIso}). Triggering admin/refresh...`);
+    lastUpstreamRefreshTriggered = Date.now();
+    try {
+      const res = await fetch(`${FI_API_BASE}/admin/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+      const body = await res.json().catch(() => ({}));
+      console.log(`[FI-Returns] admin/refresh response (${res.status}):`, body.status || body.message || "ok");
+    } catch (err: any) {
+      console.warn(`[FI-Returns] admin/refresh failed:`, err.message);
+    }
+  }
+}
+
 export async function fetchAllFIReturns(): Promise<number> {
   if (batchFetchInProgress) return Object.keys(returnsCache).length;
   if (Date.now() - lastBatchFetch < BATCH_COOLDOWN && Object.keys(returnsCache).length > 100) {
@@ -200,6 +229,8 @@ export async function fetchAllFIReturns(): Promise<number> {
       return Object.keys(returnsCache).length;
     }
     const data = await res.json();
+    // Fire-and-forget: refresh upstream if its data is stale
+    triggerUpstreamRefreshIfStale(data.last_computed).catch(() => {});
     const funds = data.funds || {};
     let count = 0;
     for (const [numericRut, fundData] of Object.entries(funds)) {
@@ -298,6 +329,17 @@ export function buildFIRanking(fiFunds: any[]): FIRankedFund[] {
   return ranked;
 }
 
+// Returns the most recent last_computed ISO string found in the in-memory cache
+function getLatestLastComputed(): string | undefined {
+  let latest: string | undefined;
+  for (const entry of Object.values(returnsCache)) {
+    if (entry.lastComputed) {
+      if (!latest || entry.lastComputed > latest) latest = entry.lastComputed;
+    }
+  }
+  return latest;
+}
+
 export function initFIReturns() {
   const cached = loadReturnsCacheFromDisk();
   if (cached) {
@@ -311,4 +353,18 @@ export function initFIReturns() {
       console.log(`[FI-Returns] Loaded ${count} stale cached returns (${(age / 3600000).toFixed(1)}h old), will refresh on next request`);
     }
   }
+
+  // On startup: check if upstream FI-API data is stale and trigger refresh if needed
+  const lastComputed = getLatestLastComputed();
+  if (lastComputed) {
+    triggerUpstreamRefreshIfStale(lastComputed).catch(() => {});
+  }
+
+  // Periodic check every 4 hours: ensure upstream doesn't drift stale while server is running
+  setInterval(() => {
+    const lc = getLatestLastComputed();
+    if (lc) {
+      triggerUpstreamRefreshIfStale(lc).catch(() => {});
+    }
+  }, 4 * 60 * 60 * 1000);
 }
