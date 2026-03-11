@@ -35,13 +35,14 @@ let cachedFunds: FIFundSummary[] = [];
 let fetchInProgress = false;
 let lastFetchTime = 0;
 
-function loadFromDisk(): CacheData | null {
+function loadFromDisk(): { data: CacheData; stale: boolean } | null {
   try {
     if (fs.existsSync(CACHE_PATH)) {
       const raw = fs.readFileSync(CACHE_PATH, "utf-8");
       const data: CacheData = JSON.parse(raw);
-      if (Date.now() - data.timestamp < CACHE_TTL) {
-        return data;
+      if (Array.isArray(data.funds) && data.funds.length > 0) {
+        const stale = Date.now() - data.timestamp >= CACHE_TTL;
+        return { data, stale };
       }
     }
   } catch {}
@@ -131,11 +132,18 @@ export function getFIScanStatus(): { fundsFound: number; scanning: boolean; last
 }
 
 export function initFIFetcher() {
-  const diskData = loadFromDisk();
-  if (diskData) {
-    cachedFunds = diskData.funds;
-    lastFetchTime = diskData.timestamp;
-    console.log(`[FI-Fetch] Loaded ${cachedFunds.length} funds from cache (age: ${((Date.now() - diskData.timestamp) / 3600000).toFixed(1)}h)`);
+  const result = loadFromDisk();
+  if (result) {
+    const { data, stale } = result;
+    cachedFunds = data.funds;
+    lastFetchTime = data.timestamp;
+    const ageH = ((Date.now() - data.timestamp) / 3600000).toFixed(1);
+    if (stale) {
+      console.log(`[FI-Fetch] Loaded ${cachedFunds.length} funds from stale cache (${ageH}h old), refreshing in background...`);
+      scanAllFIFunds().catch((err) => console.error("[FI-Fetch] Background refresh failed:", err.message));
+    } else {
+      console.log(`[FI-Fetch] Loaded ${cachedFunds.length} funds from cache (age: ${ageH}h)`);
+    }
   } else {
     console.log("[FI-Fetch] No valid cache, fetching from API...");
     scanAllFIFunds().catch((err) => console.error("[FI-Fetch] Initial fetch failed:", err.message));

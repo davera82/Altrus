@@ -207,6 +207,16 @@ export async function fetchAllFIReturns(): Promise<number> {
       const rut = fd.rut || numericRut;
       const mapped = mapApiReturns({ fund: fd, last_computed: data.last_computed }, rut);
       if (mapped) {
+        // Never let lastDate go backwards for any series
+        const existing = returnsCache[rut];
+        if (existing) {
+          for (const newSerie of mapped.series) {
+            const existingSerie = existing.series.find((s) => s.serie === newSerie.serie);
+            if (existingSerie?.lastDate && newSerie.lastDate && newSerie.lastDate < existingSerie.lastDate) {
+              newSerie.lastDate = existingSerie.lastDate;
+            }
+          }
+        }
         returnsCache[rut] = mapped;
         count++;
       }
@@ -292,11 +302,13 @@ export function initFIReturns() {
   const cached = loadReturnsCacheFromDisk();
   if (cached) {
     const age = Date.now() - cached.timestamp;
+    // Always load from disk even if stale — prevents empty returnsCache on startup
+    returnsCache = cached.returns;
+    const count = Object.keys(returnsCache).length;
     if (age < CACHE_MAX_AGE) {
-      returnsCache = cached.returns;
-      console.log(
-        `[FI-Returns] Loaded ${Object.keys(returnsCache).length} cached returns (age: ${(age / 3600000).toFixed(1)}h)`,
-      );
+      console.log(`[FI-Returns] Loaded ${count} cached returns (age: ${(age / 3600000).toFixed(1)}h)`);
+    } else {
+      console.log(`[FI-Returns] Loaded ${count} stale cached returns (${(age / 3600000).toFixed(1)}h old), will refresh on next request`);
     }
   }
 }
