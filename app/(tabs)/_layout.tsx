@@ -29,7 +29,7 @@ function NativeTabLayout() {
         <Icon sf={{ default: "book", selected: "book.fill" }} md="school" />
         <Label>Aprende</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="comparador" hidden>
+      <NativeTabs.Trigger name="comparador">
         <Icon sf={{ default: "arrow.left.arrow.right", selected: "arrow.left.arrow.right" }} md="compare_arrows" />
         <Label>Comparar</Label>
       </NativeTabs.Trigger>
@@ -146,7 +146,6 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="comparador"
         options={{
-          href: null,
           title: "Comparar",
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name={focused ? "git-compare" : "git-compare-outline"} color={color} focused={focused} />
