@@ -415,6 +415,13 @@ function setupErrorHandler(app: express.Application) {
     () => {
       log(`express server serving on port ${port}`);
 
+      if (process.env.NODE_ENV !== "production" && port !== 3000) {
+        const server2 = http.createServer(app);
+        server2.listen({ port: 3000, host: "0.0.0.0" }, () => {
+          log(`express server also serving on port 3000 (preview)`);
+        });
+      }
+
       setImmediate(() => {
         startScheduler();
         setTimeout(() => {
