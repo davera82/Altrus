@@ -327,7 +327,7 @@ function getChileTime(): Date {
 }
 
 const PEAK_START = 9;
-const MIDDAY_END = 20;
+const MIDDAY_END = 13;
 const REFRESH_INTERVAL = 30 * 60 * 1000;
 
 function isWithinActiveWindow(): boolean {
@@ -457,13 +457,18 @@ export function startScheduler() {
   const h = chile.getHours();
   console.log(`[FFMM-Scheduler] Started. Chile time: ${chile.toLocaleString("es-CL")}`);
 
-  console.log(`[FFMM-Scheduler] Fetching fresh data on startup...`);
-  getFFMMData(true).then((data) => {
-    console.log(`[FFMM-Scheduler] Initial load: ${data.length} fund entries (fechaCierre: ${cachedFechaCierre})`);
-  }).catch((err: any) => {
-    console.error(`[FFMM-Scheduler] Initial load failed: ${err.message}`);
-  });
-  scheduleNext();
+  if (h >= PEAK_START && h < MIDDAY_END) {
+    console.log(`[FFMM-Scheduler] Within active window (9-13), refreshing now...`);
+    scheduledRefresh();
+  } else {
+    console.log(`[FFMM-Scheduler] Outside active window, loading initial data...`);
+    getFFMMData().then((data) => {
+      console.log(`[FFMM-Scheduler] Initial load: ${data.length} fund entries`);
+    }).catch((err: any) => {
+      console.error(`[FFMM-Scheduler] Initial load failed: ${err.message}`);
+    });
+    scheduleNext();
+  }
 }
 
 export function getAGFList(data: CMFFondo[]): string[] {
