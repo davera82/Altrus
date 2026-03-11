@@ -10,8 +10,25 @@ const STALE_CACHE_TTL = 24 * 60 * 60 * 1000;
 
 let cachedData: CMFFondo[] | null = null;
 let cachedFechaCierre: string | null = null;
+let bestFechaCierre: string | null = null;   // never regresses
 let lastFetchTime = 0;
 let scheduledRefreshTimer: NodeJS.Timeout | null = null;
+
+function parseDateDDMMYYYY(d: string): number {
+  const parts = d.split("/");
+  if (parts.length !== 3) return 0;
+  return new Date(+parts[2], +parts[1] - 1, +parts[0]).getTime();
+}
+
+function applyBestFechaCierre(candidate: string | null) {
+  if (!candidate) return;
+  if (!bestFechaCierre || parseDateDDMMYYYY(candidate) > parseDateDDMMYYYY(bestFechaCierre)) {
+    bestFechaCierre = candidate;
+    console.log(`[FFMM] bestFechaCierre updated → ${bestFechaCierre}`);
+  }
+  // cachedFechaCierre always uses the best date we've ever seen
+  cachedFechaCierre = bestFechaCierre;
+}
 
 function fetchJSON<T>(url: string): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -196,16 +213,15 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
   let rentFechaCierre: string | null = null;
   if (rentResponse?.fecha_cierre) {
     rentFechaCierre = rentResponse.fecha_cierre;
-    cachedFechaCierre = rentFechaCierre;
-    console.log(`[FFMM] fecha_cierre from API: ${cachedFechaCierre}`);
+    console.log(`[FFMM] fecha_cierre from API: ${rentFechaCierre}`);
   } else if (rentLastComputedDate) {
     const p = rentLastComputedDate.split("/");
     const lcDate = new Date(+p[2], +p[1] - 1, +p[0]);
     lcDate.setDate(lcDate.getDate() - 1);
     rentFechaCierre = `${String(lcDate.getDate()).padStart(2, "0")}/${String(lcDate.getMonth() + 1).padStart(2, "0")}/${lcDate.getFullYear()}`;
-    cachedFechaCierre = rentFechaCierre;
-    console.log(`[FFMM] fecha_cierre derived from last_computed (${rentLastComputedDate}) - 1 día = ${cachedFechaCierre}`);
+    console.log(`[FFMM] fecha_cierre derived from last_computed (${rentLastComputedDate}) - 1 día = ${rentFechaCierre}`);
   }
+  applyBestFechaCierre(rentFechaCierre);
 
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const fondos: CMFFondo[] = [];
@@ -341,8 +357,12 @@ export function getFechaCierre(): string | null {
 }
 
 export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
-  if (!forceRefresh && cachedData && cachedData.length > 0 && (Date.now() - lastFetchTime < CACHE_TTL)) {
-    return cachedData;
+  // Outside active window (13:00-09:00), never expire in-memory cache.
+  // AAFM does not publish new data after 13:00 — so no need to re-fetch.
+  const inMemoryValid = cachedData && cachedData.length > 0 &&
+    (!isWithinActiveWindow() || Date.now() - lastFetchTime < CACHE_TTL);
+  if (!forceRefresh && inMemoryValid) {
+    return cachedData!;
   }
 
   if (!forceRefresh && fs.existsSync(CACHE_JSON)) {
@@ -356,10 +376,12 @@ export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
         if (Array.isArray(entries) && entries.length > 0) {
           cachedData = entries;
           if (!Array.isArray(parsed) && parsed?.fechaCierre) {
-            cachedFechaCierre = parsed.fechaCierre;
+            applyBestFechaCierre(parsed.fechaCierre);
           }
           lastFetchTime = Date.now();
           console.log(`[FFMM] Loaded ${cachedData!.length} entries from file cache (fechaCierre: ${cachedFechaCierre})`);
+          // Always refresh fechaCierre from API in background — ensures it stays current
+          refreshFechaCierreOnly().catch(() => {});
           return cachedData!;
         } else {
           console.warn(`[FFMM] File cache is empty, ignoring and fetching fresh data`);
@@ -392,11 +414,13 @@ export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
           if (Array.isArray(entries) && entries.length > 0) {
             cachedData = entries;
             if (!Array.isArray(parsed) && parsed?.fechaCierre) {
-              cachedFechaCierre = parsed.fechaCierre;
+              applyBestFechaCierre(parsed.fechaCierre);
             }
             lastFetchTime = Date.now();
             const ageMin = Math.round(cacheAge / 60000);
             console.log(`[FFMM] Falling back to stale file cache (${cachedData!.length} entries, ${ageMin}min old, fechaCierre: ${cachedFechaCierre})`);
+            // Try a lightweight call to update fechaCierre without full data reload
+            refreshFechaCierreOnly().catch(() => {});
             return cachedData!;
           }
         }
@@ -405,6 +429,49 @@ export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
 
     if (cachedData) return cachedData;
     throw err;
+  }
+}
+
+/** Fetches only last_computed from the API to update fechaCierre without reloading full data */
+async function refreshFechaCierreOnly(): Promise<void> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    const res = await fetch(`${FI_API_BASE}/ffmm/rentabilidades`, {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return;
+    const data: any = await res.json();
+    let newDate: string | null = null;
+    if (data?.fecha_cierre) {
+      newDate = data.fecha_cierre;
+    } else if (data?.last_computed) {
+      const lc = data.last_computed;
+      const m = lc.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) {
+        const lcDate = new Date(+m[1], +m[2] - 1, +m[3]);
+        lcDate.setDate(lcDate.getDate() - 1);
+        newDate = `${String(lcDate.getDate()).padStart(2, "0")}/${String(lcDate.getMonth() + 1).padStart(2, "0")}/${lcDate.getFullYear()}`;
+      }
+    }
+    if (newDate) {
+      const prevBest = bestFechaCierre;
+      applyBestFechaCierre(newDate);
+      console.log(`[FFMM] fechaCierre refreshed via lightweight call: ${cachedFechaCierre}`);
+      // If the fecha improved, update the file cache so future restarts use the correct date
+      if (cachedFechaCierre !== prevBest && cachedData && cachedData.length > 0 && fs.existsSync(CACHE_JSON)) {
+        try {
+          const existing = JSON.parse(fs.readFileSync(CACHE_JSON, "utf-8"));
+          existing.fechaCierre = cachedFechaCierre;
+          fs.writeFileSync(CACHE_JSON, JSON.stringify(existing));
+          console.log(`[FFMM] File cache fechaCierre updated to ${cachedFechaCierre}`);
+        } catch {}
+      }
+    }
+  } catch {
+    // silent — this is a best-effort update
   }
 }
 
