@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "Mv28Nsm5n9f1uPFkcG7FY"
+uri = "file://ESPECIFICACIONES_TECNICAS.md"
+type = "text"
+title = "Altrus — Especificaciones Técnicas para Equipo de Desarrollo"
