@@ -14,6 +14,35 @@ let bestFechaCierre: string | null = null;   // never regresses
 let lastFetchTime = 0;
 let scheduledRefreshTimer: NodeJS.Timeout | null = null;
 
+// Auto-refresh upstream FI-API when its FFMM data is stale
+const UPSTREAM_STALE_THRESHOLD_MS = 16 * 60 * 60 * 1000; // 16h = more than 1 business day
+const UPSTREAM_REFRESH_COOLDOWN_MS = 4 * 60 * 60 * 1000; // at most once per 4h
+let lastUpstreamRefreshTriggered = 0;
+
+async function triggerUpstreamFFMMRefreshIfStale(lastComputedIso: string | undefined) {
+  if (!lastComputedIso) return;
+  const computedAt = new Date(lastComputedIso).getTime();
+  if (isNaN(computedAt)) return;
+  const age = Date.now() - computedAt;
+  const cooldownOk = Date.now() - lastUpstreamRefreshTriggered > UPSTREAM_REFRESH_COOLDOWN_MS;
+  if (age > UPSTREAM_STALE_THRESHOLD_MS && cooldownOk) {
+    const ageH = (age / 3_600_000).toFixed(1);
+    console.log(`[FFMM] Upstream FFMM data is ${ageH}h old (last_computed: ${lastComputedIso}). Triggering admin/refresh...`);
+    lastUpstreamRefreshTriggered = Date.now();
+    try {
+      const res = await fetch(`${FI_API_BASE}/admin/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+      const body = await res.json().catch(() => ({}));
+      console.log(`[FFMM] admin/refresh response (${res.status}):`, body.status || body.message || "ok");
+    } catch (err: any) {
+      console.warn(`[FFMM] admin/refresh failed:`, err.message);
+    }
+  }
+}
+
 function parseDateDDMMYYYY(d: string): number {
   const parts = d.split("/");
   if (parts.length !== 3) return 0;
@@ -200,6 +229,9 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
   if (fundsList.length === 0 && (rentCount > 0 || statsCount > 0)) {
     throw new Error(`[FFMM] API returned 0 funds but ${rentCount} returns/${statsCount} stats — likely transient error`);
   }
+
+  // Fire-and-forget: trigger upstream refresh if FFMM data is stale
+  triggerUpstreamFFMMRefreshIfStale(rentResponse?.last_computed).catch(() => {});
 
   let rentLastComputedDate = "";
   if (rentResponse?.last_computed) {
@@ -393,8 +425,13 @@ export async function getFFMMData(forceRefresh = false): Promise<CMFFondo[]> {
   try {
     cachedData = await fetchAllFFMMData();
     lastFetchTime = Date.now();
-    if (cachedData.length > 0) {
+    // Only persist to disk if we got a meaningful number of entries (guard against
+    // partial responses during upstream re-indexing overwriting a good cache)
+    const MIN_FFMM_ENTRIES = 500;
+    if (cachedData.length >= MIN_FFMM_ENTRIES) {
       fs.writeFileSync(CACHE_JSON, JSON.stringify({ data: cachedData, fechaCierre: cachedFechaCierre }));
+    } else if (cachedData.length > 0) {
+      console.warn(`[FFMM] Fetched only ${cachedData.length} entries (< ${MIN_FFMM_ENTRIES}) — skipping disk write to protect existing cache`);
     } else {
       console.warn("[FFMM] Fetched 0 entries, not overwriting cache file");
     }
@@ -444,6 +481,10 @@ async function refreshFechaCierreOnly(): Promise<void> {
     clearTimeout(timeout);
     if (!res.ok) return;
     const data: any = await res.json();
+
+    // Always check if upstream FFMM data is stale and needs a refresh
+    triggerUpstreamFFMMRefreshIfStale(data?.last_computed).catch(() => {});
+
     let newDate: string | null = null;
     if (data?.fecha_cierre) {
       newDate = data.fecha_cierre;

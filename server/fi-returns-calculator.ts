@@ -253,7 +253,14 @@ export async function fetchAllFIReturns(): Promise<number> {
       }
     }
     lastBatchFetch = Date.now();
-    saveReturnsCacheToDisk();
+    // Only persist to disk if we got a meaningful number of funds — protects against
+    // partial responses during upstream re-indexing overwriting a good cache.
+    const MIN_FUNDS_TO_SAVE = 100;
+    if (count >= MIN_FUNDS_TO_SAVE) {
+      saveReturnsCacheToDisk();
+    } else {
+      console.warn(`[FI-Returns] Batch returned only ${count} funds — skipping disk write to protect existing cache`);
+    }
     console.log(`[FI-Returns] Batch fetched ${count} funds' returns`);
     return count;
   } catch (err: any) {

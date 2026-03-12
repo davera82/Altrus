@@ -108,7 +108,13 @@ export async function scanAllFIFunds(): Promise<void> {
     results.sort((a, b) => a.name.localeCompare(b.name));
     cachedFunds = results;
     lastFetchTime = Date.now();
-    saveToDisk(results);
+
+    // Only persist to disk if we got a meaningful number of funds
+    if (results.length >= 50) {
+      saveToDisk(results);
+    } else {
+      console.warn(`[FI-Fetch] Only got ${results.length} funds — skipping disk write to protect existing cache`);
+    }
 
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
     console.log(`[FI-Fetch] Loaded ${results.length} funds in ${elapsed}s`);
