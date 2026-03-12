@@ -54,6 +54,20 @@ function applyBestFechaCierre(candidate: string | null) {
   if (!bestFechaCierre || parseDateDDMMYYYY(candidate) > parseDateDDMMYYYY(bestFechaCierre)) {
     bestFechaCierre = candidate;
     console.log(`[FFMM] bestFechaCierre updated → ${bestFechaCierre}`);
+    // Propagate the improved fecha to every fund in the in-memory cache so
+    // /api/fondos returns the fresh date immediately without a full re-fetch
+    if (cachedData && cachedData.length > 0) {
+      let updated = 0;
+      for (const f of cachedData) {
+        if (!f.fechaValorCuota || parseDateDDMMYYYY(bestFechaCierre) > parseDateDDMMYYYY(f.fechaValorCuota)) {
+          f.fechaValorCuota = bestFechaCierre;
+          updated++;
+        }
+      }
+      if (updated > 0) {
+        console.log(`[FFMM] Propagated fechaValorCuota → ${bestFechaCierre} for ${updated} funds`);
+      }
+    }
   }
   // cachedFechaCierre always uses the best date we've ever seen
   cachedFechaCierre = bestFechaCierre;

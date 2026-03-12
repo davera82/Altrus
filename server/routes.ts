@@ -294,6 +294,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      // Override per-fund fechaValorCuota with sentinel date when it's more recent.
+      // The bulk endpoint often lags behind individual CMF data; the sentinel ensures
+      // the app always shows the freshest available date.
+      const sentinelFecha = getFechaCierre();
+      const parseDDMMYYYY = (d: string): number => {
+        const p = d.split("/");
+        return p.length === 3 ? new Date(+p[2], +p[1] - 1, +p[0]).getTime() : 0;
+      };
+      if (sentinelFecha) {
+        const sentinelMs = parseDDMMYYYY(sentinelFecha);
+        for (const f of data) {
+          if (!f.fechaValorCuota || sentinelMs > parseDDMMYYYY(f.fechaValorCuota)) {
+            f.fechaValorCuota = sentinelFecha;
+          }
+        }
+      }
+
       res.json({
         fondos: data,
         agfs,
@@ -304,9 +321,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalFondosUnicos: new Set(data.map((f) => f.foRun)).size,
         totalAGFs: agfs.length,
         fechaReporte: fechaFormatted,
-        fechaCierre: getFechaCierre() || fechaValorCuotaFormatted || fechaCierreFormatted || fechaFormatted,
+        fechaCierre: sentinelFecha || fechaValorCuotaFormatted || fechaCierreFormatted || fechaFormatted,
         fechaRaw: fechaReporte,
-        fechaValorCuota: getFechaCierre() || fechaValorCuotaFormatted || undefined,
+        fechaValorCuota: sentinelFecha || fechaValorCuotaFormatted || undefined,
         fechaStats: fechaStatsFormatted || undefined,
         source,
       });
