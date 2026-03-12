@@ -192,18 +192,48 @@ function roundTo2(val: number | null): number | null {
   return Math.round(val * 100) / 100;
 }
 
+// Fetch the real latest fecha from a sentinel FFMM fund via individual CMF endpoint.
+// This bypasses the stale bulk snapshot and gives us the true current date.
+async function fetchSentinelFFMMFecha(): Promise<string | null> {
+  try {
+    const res = await fetch(`${FI_API_BASE}/ffmm/valor-cuota/8011`, {
+      headers: { Accept: "application/json", "User-Agent": "Altrus-App/1.0" },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json() as { series?: { serie: string; entries?: { fecha: string; valor_libro: number }[] }[] };
+    const series = data.series || [];
+    let latest: string | null = null;
+    for (const s of series) {
+      for (const entry of s.entries || []) {
+        if (!entry.fecha || !entry.valor_libro) continue;
+        if (!latest || parseDateDDMMYYYY(entry.fecha) > parseDateDDMMYYYY(latest)) {
+          latest = entry.fecha;
+        }
+      }
+    }
+    if (latest) console.log(`[FFMM] Sentinel fecha from /ffmm/valor-cuota/8011: ${latest}`);
+    return latest;
+  } catch (err: any) {
+    console.warn(`[FFMM] Sentinel fetch failed:`, err.message);
+    return null;
+  }
+}
+
 async function fetchAllFFMMData(): Promise<CMFFondo[]> {
   console.log("[FFMM] Fetching data from FI-API...");
 
-  const [fundsResult, rentResult, statsResult] = await Promise.allSettled([
+  const [fundsResult, rentResult, statsResult, sentinelResult] = await Promise.allSettled([
     fetchJSON<{ funds: Record<string, FIFund> }>(`${FI_API_BASE}/ffmm`),
     fetchJSON<FIRentabilidadesResponse & { last_computed?: string }>(`${FI_API_BASE}/ffmm/rentabilidades`),
     fetchJSON<FIStatsResponse>(`${FI_API_BASE}/ffmm/stats`),
+    fetchSentinelFFMMFecha(),
   ]);
 
   const fundsResponse = fundsResult.status === "fulfilled" ? fundsResult.value : null;
   const rentResponse = rentResult.status === "fulfilled" ? rentResult.value : null;
   const statsResponse = statsResult.status === "fulfilled" ? statsResult.value : null;
+  const sentinelFecha = sentinelResult.status === "fulfilled" ? sentinelResult.value : null;
 
   if (fundsResult.status === "rejected") console.warn("[FFMM] /ffmm failed:", (fundsResult.reason as Error).message);
   if (rentResult.status === "rejected") console.warn("[FFMM] /ffmm/rentabilidades failed:", (rentResult.reason as Error).message);
@@ -254,6 +284,8 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
     console.log(`[FFMM] fecha_cierre derived from last_computed (${rentLastComputedDate}) - 1 día = ${rentFechaCierre}`);
   }
   applyBestFechaCierre(rentFechaCierre);
+  // Sentinel from CMF individual endpoint may be more recent than last_computed-derived date
+  if (sentinelFecha) applyBestFechaCierre(sentinelFecha);
 
   const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const fondos: CMFFondo[] = [];
@@ -274,8 +306,10 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
     const seriesFromStats = statsFund?.series || {};
 
     const fundSerieFechaMap = new Map<string, string>();
+    const fundSerieValorMap = new Map<string, number>();
     for (const s of seriesFromFund) {
       if (s.serie && s.fecha) fundSerieFechaMap.set(s.serie, s.fecha);
+      if (s.serie && s.valor_cuota != null && s.valor_cuota > 0) fundSerieValorMap.set(s.serie, s.valor_cuota);
     }
 
     const allSerieNames = new Set<string>();
@@ -316,8 +350,14 @@ async function fetchAllFFMMData(): Promise<CMFFondo[]> {
       const serieMoneda = rent?.moneda ?? stats?.moneda ?? fund.moneda ?? "CLP";
       const fundMoneda = fund.moneda || "CLP";
 
-      const fechaValorCuotaRaw = rent?.fecha_valor_cuota || rentFechaCierre || fundSerieFechaMap.get(serieName) || undefined;
-      const valorCuotaActual = rent?.valor_cuota_actual ?? null;
+      // Use sentinel fecha (fresh from CMF) if available and more recent, otherwise fall back
+      const bulkFecha = rent?.fecha_valor_cuota || fundSerieFechaMap.get(serieName) || rentFechaCierre;
+      const sentinelIsNewer = sentinelFecha && bulkFecha
+        ? parseDateDDMMYYYY(sentinelFecha) > parseDateDDMMYYYY(bulkFecha)
+        : !!sentinelFecha;
+      const fechaValorCuotaRaw = (sentinelIsNewer ? sentinelFecha : bulkFecha) || undefined;
+      // Use valor_cuota from bulk series as fallback when rentabilidades doesn't provide it
+      const valorCuotaActual = rent?.valor_cuota_actual ?? fundSerieValorMap.get(serieName) ?? null;
 
       const cacheKey = `${foRun}-${serieName}`;
 

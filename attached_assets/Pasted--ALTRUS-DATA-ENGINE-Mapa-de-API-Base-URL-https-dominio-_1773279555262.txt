@@ -1,0 +1,278 @@
+## ALTRUS DATA ENGINE — Mapa de API
+
+Base URL: https://{dominio}/
+
+---
+
+### FONDOS DE INVERSIÓN (FI)
+Universo: 615 fondos curados. Fuente: fund_list.json (Excel maestro).
+
+---
+
+#### 1. LISTADO DE FONDOS FI
+GET /fondos
+GET /fondos?categoria=X&tipo=X&administradora=X
+GET /fondos/{rut}
+
+Respuesta:
+{
+  "total_funds": 615,
+  "funds": {
+    "{rut_num}": {
+      "rut":                string,   // ej: "7010-6"
+      "name":               string,   // nombre oficial CMF
+      "administradora":     string,
+      "tipo":               string,   // "Rescatable" | "No Rescatable"
+      "moneda":             string,   // "CLP" | "USD" | "UF"
+      "categoria_acafi":    string,   // categoría (del Excel maestro)
+      "n_series":           int,
+      "series": [
+        {
+          "serie":          string,   // nombre de la serie ej: "A", "B"
+          "moneda":         string,
+          "valor_cuota":    float,    // último valor cuota disponible
+          "fecha":          string,   // DD/MM/YYYY — fecha de ese valor cuota
+          "patrimonio":     float,
+          "aportantes":     string
+        }
+      ],
+      "ultimo_periodo_cartera": string  // período más reciente de cartera disponible
+    }
+  }
+}
+
+Actualización: solo cuando se actualiza el archivo fund_list.json (manual).
+
+---
+
+#### 2. VALOR CUOTA HISTÓRICO FI
+GET /valor-cuota/{rut}
+GET /valor-cuota/{rut}?serie=A&desde=YYYY-MM-DD
+
+Respuesta:
+{
+  "fund": {
+    "rut": string, "name": string, "administradora": string,
+    "tipo": string, "currency": string, "categoria_acafi": string
+  },
+  "series": [
+    {
+      "serie":   string,
+      "moneda":  string,
+      "entries": [
+        {
+          "fecha":          string,   // DD/MM/YYYY
+          "valor_libro":    float,    // valor cuota oficial (usar este)
+          "valor_economico":float,
+          "patrimonio":     float,
+          "activo_total":   float,
+          "aportantes":     string
+        }
+      ]
+    }
+  ],
+  "total_entries": int
+}
+
+Historial: 3 años. Fuente: CMF Chile.
+Actualización: cada 30 min entre 09:00–13:00 (días hábiles). Startup inmediato.
+Fecha del dato: entries[-1].fecha  →  último valor cuota disponible por serie.
+
+---
+
+#### 3. RENTABILIDADES FI (total return ajustado por dividendos)
+GET /rentabilidades
+GET /rentabilidades?rut=X&categoria=X
+
+Respuesta:
+{
+  "funds": {
+    "{rut_num}": {
+      "rut": string, "name": string, "administradora": string,
+      "tipo": string, "categoria_acafi": string,
+      "series": {
+        "{serie}": {
+          "moneda":           string,
+          "fecha_valor_cuota":string,   // DD/MM/YYYY — fecha del dato
+          "valor_cuota_actual":float,
+          "rentabilidades": {
+            "MTD": float,   // % mes a la fecha
+            "YTD": float,   // % año a la fecha
+            "3M":  float,   // % últimos 3 meses
+            "6M":  float,   // % últimos 6 meses
+            "1A":  float,   // % últimos 12 meses (retorno simple)
+            "3A":  float,   // % anualizado 3 años
+            "5A":  float,   // % anualizado 5 años
+          }
+        }
+      }
+    }
+  }
+}
+
+Nota: rentabilidades en porcentaje (ej: 5.23 = 5.23%). Valores null si no hay historial suficiente.
+Fuente del dato de fecha: funds.{rut}.series.{serie}.fecha_valor_cuota
+Actualización: cada 30 min entre 09:00–13:00. Startup inmediato.
+
+---
+
+#### 4. DIVIDENDOS FI
+GET /dividendos
+GET /dividendos?rut=X
+
+Respuesta:
+{
+  "total_funds_with_dividends": int,
+  "funds": {
+    "{rut_num}": {
+      "rut": string, "name": string,
+      "dividends": [
+        {
+          "fecha":           string,   // DD/MM/YYYY
+          "factor":          float,    // factor de ajuste (< 1.0)
+          "drop_pct":        string,   // ej: "2.15%"
+          "z_score":         float,
+          "series_affected": [string]
+        }
+      ]
+    }
+  }
+}
+
+Actualización: con cada recálculo de rentabilidades FI (cada 30 min entre 09:00–13:00).
+
+---
+
+#### 5. CARTERA FI
+GET /portfolio/{rut}
+
+Respuesta:
+{
+  "fund": { "rut", "name", "administradora", "tipo", "currency", "categoria_acafi" },
+  "market_data": {
+    "last_value_cuota": float,
+    "date": string,   // DD/MM/YYYY
+    "serie": string
+  },
+  "portfolio_summary": { ... }   // distribución de activos, emisores, riesgo
+}
+
+Actualización: diaria a las 10:00 AM. Fuente: CMF Chile.
+
+---
+
+### FONDOS MUTUOS (FFMM)
+Universo: 442 fondos. Fuente: AAFM (Asociación de Administradoras de Fondos Mutuos).
+
+---
+
+#### 6. LISTADO FONDOS MUTUOS
+GET /ffmm/fondos
+
+---
+
+#### 7. RENTABILIDADES FFMM
+GET /ffmm/rentabilidades
+GET /ffmm/rentabilidades/{rut}
+
+Respuesta:
+{
+  "fecha_cierre":  string,   // DD/MM/YYYY — fecha de los datos (leer AQUÍ la fecha)
+  "last_computed": string,   // ISO timestamp de cuándo se guardó
+  "total_funds":   int,
+  "funds": {
+    "{rut_num}": {
+      "rut": string, "name": string, "administradora": string,
+      "tipo_fondo":          string,
+      "categoria":           string,   // código AAFM
+      "categoria_descripcion":string,
+      "moneda":              string,
+      "series": {
+        "{serie}": {
+          "moneda":              string,
+          "tipo":                string,
+          "is_institutional":    bool,
+          "min_amount":          string,
+          "fecha_valor_cuota":   string,   // DD/MM/YYYY — fecha del VC por serie
+          "valor_cuota_actual":  float,
+          "rentabilidades": {
+            "MTD": float,  "3M": float,  "6M": float,
+            "YTD": float,  "1A": float,  "3A": float,  "5A": float
+          }
+        }
+      }
+    }
+  }
+}
+
+Fecha de los datos: response.fecha_cierre  (fecha de cierre AAFM)
+Fecha VC por serie: response.funds.{rut}.series.{serie}.fecha_valor_cuota
+Fuente: AAFM API. Actualización: cada 1 min (09:00–11:00) y cada 30 min (11:00–13:00). Startup inmediato.
+
+---
+
+#### 8. ESTADÍSTICAS FFMM
+GET /ffmm/stats
+GET /ffmm/stats/{rut}
+
+Respuesta:
+{
+  "last_computed": string,
+  "total_funds": int,
+  "funds": {
+    "{rut_num}": {
+      "rut", "name", "administradora", "tipo_fondo", "categoria", "categoria_descripcion", "moneda",
+      "series": {
+        "{serie}": {
+          "tac":            string,   // Total Annualized Cost (%)
+          "volatilidad":    string,   // % anualizada
+          "srri":           string,   // riesgo 1–7
+          "rar":            string|null,
+          "performance":    string|null,   // 1–5
+          "tipo":           string,
+          "is_institutional":bool,
+          "min_amount":     string,
+          "moneda":         string
+        }
+      }
+    }
+  }
+}
+
+Actualización: mismo ciclo que rentabilidades FFMM.
+
+---
+
+#### 9. VALOR CUOTA HISTÓRICO FFMM
+GET /ffmm/valor-cuota/{rut}
+GET /ffmm/valor-cuota/{rut}?serie=A&desde=YYYY-MM-DD
+
+Respuesta: misma estructura que valor cuota FI (endpoint 2).
+entries[-1].fecha  →  último valor cuota por serie.
+
+Historial: 3 años. Fuente: CMF Chile.
+Actualización: startup inmediato (prioridad 2) + cada 30 min entre 09:00–13:00.
+
+---
+
+#### 10. CARTERA FFMM
+GET /ffmm/portfolio/{rut}
+
+---
+
+### RESUMEN DE FECHAS A LEER POR TIPO DE DATO
+
+| Dato                     | Campo donde leer la fecha                                        |
+|--------------------------|------------------------------------------------------------------|
+| Rentabilidades FI        | funds.{rut}.series.{serie}.fecha_valor_cuota                     |
+| Valor cuota FI histórico | series[i].entries[-1].fecha                                      |
+| Rentabilidades FFMM      | response.fecha_cierre  (global) o series.{serie}.fecha_valor_cuota |
+| Valor cuota FFMM hist.   | series[i].entries[-1].fecha                                      |
+| Stats FFMM               | response.last_computed                                           |
+
+### NOTAS GENERALES
+- Todos los porcentajes de rentabilidad son valores directos (5.23 = 5.23%).
+- Fechas en formato DD/MM/YYYY salvo timestamps ISO 8601.
+- Si un período no tiene historial suficiente, el valor es null.
+- Los endpoints siempre devuelven 200 con los últimos datos disponibles en disco.
+- Los schedulers solo corren entre 09:00–13:00 hora Chile (días hábiles).

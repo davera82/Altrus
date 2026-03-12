@@ -181,6 +181,48 @@ let batchFetchInProgress = false;
 let lastBatchFetch = 0;
 const BATCH_COOLDOWN = 30 * 60 * 1000;
 
+// Parse DD/MM/YYYY → milliseconds for comparison
+function parseFechaDMY(dateStr: string): number {
+  const parts = dateStr.split("/");
+  if (parts.length !== 3) return 0;
+  return new Date(+parts[2], +parts[1] - 1, +parts[0]).getTime();
+}
+
+// Sentinel: fetch the true latest fecha from 3 liquid FI funds via individual CMF endpoint.
+// The bulk /rentabilidades may be stale; /valor-cuota/{rut} is updated every 30 min 09-13h.
+const SENTINEL_FI_RUTS = ["7010", "7015", "7252"];
+async function fetchSentinelFIFecha(): Promise<string | null> {
+  const results = await Promise.allSettled(
+    SENTINEL_FI_RUTS.map(async (rut) => {
+      const res = await fetch(`${FI_API_BASE}/valor-cuota/${rut}`, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return null;
+      const data = await res.json() as { series?: { serie: string; entries?: { fecha: string; valor_libro: number }[] }[] };
+      let latest: string | null = null;
+      for (const s of (data.series || [])) {
+        for (const entry of (s.entries || [])) {
+          if (entry.fecha && entry.valor_libro > 0) {
+            if (!latest || parseFechaDMY(entry.fecha) > parseFechaDMY(latest)) {
+              latest = entry.fecha;
+            }
+          }
+        }
+      }
+      return latest;
+    })
+  );
+  let best: string | null = null;
+  for (const r of results) {
+    if (r.status === "fulfilled" && r.value) {
+      if (!best || parseFechaDMY(r.value) > parseFechaDMY(best)) best = r.value;
+    }
+  }
+  if (best) console.log(`[FI-Returns] Sentinel fecha from individual endpoints: ${best}`);
+  return best;
+}
+
 // Auto-refresh: trigger POST /admin/refresh on the upstream FI-API when its data is stale
 const UPSTREAM_STALE_THRESHOLD = 16 * 60 * 60 * 1000; // 16 hours = more than 1 business day
 const UPSTREAM_REFRESH_COOLDOWN = 4 * 60 * 60 * 1000; // don't spam: max once every 4h
@@ -253,6 +295,37 @@ export async function fetchAllFIReturns(): Promise<number> {
       }
     }
     lastBatchFetch = Date.now();
+
+    // Refresh stale fechas via sentinel: the bulk /rentabilidades fecha_valor_cuota
+    // may lag behind CMF. /valor-cuota/{rut} individual endpoints have fresher data.
+    if (count > 0) {
+      const sentinelFecha = await fetchSentinelFIFecha().catch(() => null);
+      if (sentinelFecha) {
+        // Identify "stale" dates: dates shared by >100 series = bulk computation cutoff
+        const dateCount: Record<string, number> = {};
+        for (const ret of Object.values(returnsCache)) {
+          for (const s of ret.series) {
+            if (s.lastDate) dateCount[s.lastDate] = (dateCount[s.lastDate] || 0) + 1;
+          }
+        }
+        const staleDates = new Set(
+          Object.entries(dateCount).filter(([, c]) => c > 100).map(([d]) => d)
+        );
+        let updateCount = 0;
+        for (const ret of Object.values(returnsCache)) {
+          for (const s of ret.series) {
+            if (staleDates.has(s.lastDate) && parseFechaDMY(sentinelFecha) > parseFechaDMY(s.lastDate)) {
+              s.lastDate = sentinelFecha;
+              updateCount++;
+            }
+          }
+        }
+        if (updateCount > 0) {
+          console.log(`[FI-Returns] Sentinel updated ${updateCount} stale series dates → ${sentinelFecha}`);
+        }
+      }
+    }
+
     // Only persist to disk if we got a meaningful number of funds — protects against
     // partial responses during upstream re-indexing overwriting a good cache.
     const MIN_FUNDS_TO_SAVE = 100;
